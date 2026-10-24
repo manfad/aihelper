@@ -148,7 +148,7 @@ visual and every box in the checklist is unverified until you work through it.
 - [ ] Start a Replay session on each of two themes: the ring, its fill and the arrow use the theme's ring and arrow
   colours; Pick windowâ€¦ / Draw regionâ€¦ use the accent for the outline and readout.
 - [ ] musume-dark and high-contrast: no dark text on dark backgrounds anywhere in Settings (drop-downs, their open
-  lists, text boxes, check boxes, notes); context menus and tooltips keep the Windows look and stay readable.
+  lists, text boxes, check boxes, notes); the pet's right-click menu, the tray menu, the scope menu and tooltips are themed too (surface, rounded, accent-tint hover, faint disabled entries) and stay readable.
 - [ ] Follow Windows light / dark mode: tick it; the picker greys out and the theme is musume or musume-dark per
   Windows Settings â†’ Personalization â†’ Colors â†’ "Choose your app mode". Switch the Windows mode with Settings open:
   the pet follows within a second, without restarting. Untick: the picked theme returns.

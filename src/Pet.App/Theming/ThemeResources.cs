@@ -56,7 +56,7 @@ public static class ThemeResources
             [ThemeKeys.Shadow] = Shadow(tokens),
 
             // The scheme's text and selection defaults, read by WPF's own control templates (text selection, list
-            // highlights, check box and label text, disabled text). Menus and tooltips keep the system's look.
+            // highlights, check box and label text, disabled text). Menus and tooltips are themed by App.xaml's own templates.
             [SystemColors.HighlightBrushKey] = Solid(tokens.Accent),
             [SystemColors.HighlightTextBrushKey] = Solid(tokens.OnAccent),
             [SystemColors.InactiveSelectionHighlightBrushKey] = Solid(tokens.AccentSoft),
