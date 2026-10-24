@@ -1,0 +1,33 @@
+Correct message for this commit (it was committed with the previous commit's message by mistake; history is not rewritten):
+
+Engine: Proposing and Acting states for approved actions
+
+A step may carry an action proposal; the engine now offers it instead of
+dropping it. With actions off the proposal is dropped and the step stays
+manual. Otherwise ActionPolicy decides: Blocked raises ActionBlocked and
+the manual step is shown; else the pet moves beside the target, an invoke
+gets the step's resolved element (with its window title), the runner
+plans it (a plan with a problem counts as blocked) and the engine enters
+Proposing with ActionProposed(proposal, plan, verdict, elevated).
+
+Commands: Approve() re-checks the policy with the settings in force now;
+Approve(edited) checks the edited text and re-plans it (decision Edited;
+a refused edit keeps the card); Deny(note) shows the manual step in
+Waiting and records Denied; StopAction() kills the run and shows the
+manual step; OfferAction(proposal) is "Do it for me" from a shown step.
+Acting keeps the capture gate closed, streams ActionOutput lines, sets
+LastOutcome, writes one audit line through the new IActionAudit, then
+verifies with force (a read-only command changes nothing on screen).
+Pause, auto-pause and Stop cancel the runner; Pause resumes as Waiting.
+An undecided offer that is superseded (a new plan, Back, Stop) is
+audited as declined. With RememberApprovalsForSession an identical,
+non-elevated, non-high-risk command skips the card.
+
+The outcome goes to the model: PlanRequest and VerifyRequest gain an
+ActionOutcome, PlanRequest gains ActionsEnabled and UiInvokeEnabled, and
+the step's history line carries it when the step closes (one line per
+step, so replay numbering is unchanged). The engine takes ActionPolicy,
+the ActionRunners registry, the settings and the audit through
+GuidanceServices.Actions and knows only IActionRunner.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
