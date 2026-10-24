@@ -1,4 +1,5 @@
 using System.Globalization;
+using Pet.Common.Geometry;
 using Pet.Common.Reasoning;
 
 namespace Pet.Reasoning;
@@ -42,7 +43,8 @@ public sealed class PromptBuilder(int screenBudgetBytes = PromptBuilder.DefaultS
     /// <summary>The user-turn text of a verification call: task, history, the step as shown, the trigger, then the screen.</summary>
     public string BuildVerifyText(VerifyRequest request)
     {
-        var area = request.Screen.Area;
+        // A dialog close-up shows its own area; points in the reply are fractions of that area.
+        var area = request.ImageArea ?? request.Screen.Area;
         var step = request.Step;
         var checks = step.Expected.Checks.Count == 0
             ? "(none)"
@@ -64,6 +66,7 @@ public sealed class PromptBuilder(int screenBudgetBytes = PromptBuilder.DefaultS
             ["screen"] = ScreenPacker.Pack(request.Screen, screenBudgetBytes).Json,
             ["area"] = Invariant($"[{area.Left}, {area.Top}, {area.Right}, {area.Bottom}]"),
             ["image_size"] = Invariant($"{request.Image.Size.Width}×{request.Image.Size.Height}"),
+            ["image_note"] = request.ImageArea is null ? string.Empty : Prompts.VerifyDialogNote,
         });
     }
 
@@ -77,15 +80,29 @@ public sealed class PromptBuilder(int screenBudgetBytes = PromptBuilder.DefaultS
             ["reply"] = string.IsNullOrWhiteSpace(reply) ? "(empty)" : reply.Trim(),
         });
 
-    /// <summary>The user-turn text of a clarifying call.</summary>
-    public string BuildClarifyText(ClarifyRequest request) =>
-        Prompts.Fill(Prompts.ClarifyUserTemplate, new Dictionary<string, string>
+    /// <summary>The user-turn text of a clarifying call: candidates with their rectangles, then what the one or two images show.</summary>
+    public string BuildClarifyText(ClarifyRequest request)
+    {
+        var cropNote = request is { Crop: { } crop, CropArea: { } cropArea }
+            ? Prompts.Fill(Prompts.ClarifyCropNote, new Dictionary<string, string>
+            {
+                ["crop_area"] = Rect(cropArea),
+                ["crop_size"] = Invariant($"{crop.Size.Width}×{crop.Size.Height}"),
+            })
+            : Prompts.ClarifyNoCropNote;
+        return Prompts.Fill(Prompts.ClarifyUserTemplate, new Dictionary<string, string>
         {
             ["task"] = request.Task.Trim(),
             ["instruction"] = request.Instruction.Trim(),
-            ["candidates"] = string.Join('\n', request.Candidates.Select(c => $"- id {c.Id}: {c.Label}")),
+            ["candidates"] = string.Join('\n', request.Candidates.Select(c => c.Rect is { } rect ? $"- id {c.Id}: {c.Label} {Rect(rect)}" : $"- id {c.Id}: {c.Label}")),
             ["screen"] = ScreenPacker.Pack(request.Screen, screenBudgetBytes).Json,
+            ["area"] = Rect(request.Screen.Area),
+            ["image_size"] = Invariant($"{request.Image.Size.Width}×{request.Image.Size.Height}"),
+            ["crop_note"] = cropNote,
         });
+    }
+
+    private static string Rect(PixelRect r) => Invariant($"[{r.Left}, {r.Top}, {r.Right}, {r.Bottom}]");
 
     private static string History(IReadOnlyList<string> history) =>
         history.Count == 0 ? "(none yet)" : string.Join('\n', history.Select((line, i) => $"{i + 1}. {line}"));

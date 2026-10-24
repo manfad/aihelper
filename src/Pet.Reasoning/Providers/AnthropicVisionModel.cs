@@ -106,7 +106,7 @@ public sealed class AnthropicVisionModel : IVisionModel
     private async Task<T> AskAsync<T>(Call<T> call, ModelImage image, string text, CancellationToken cancellationToken)
         where T : class
     {
-        var first = await SendAsync(call.System, call.Schema, image, [text], cancellationToken);
+        var first = await SendAsync(call.System, call.Schema, [image], [text], cancellationToken);
         if (first.Refusal is { } refused)
         {
             return call.Refused(refused);
@@ -121,7 +121,7 @@ public sealed class AnthropicVisionModel : IVisionModel
         }
 
         var repairText = PromptBuilder.BuildRepairText(parsed.Error!, first.Text);
-        var second = await SendAsync(call.System, call.Schema, image, [text, repairText], cancellationToken);
+        var second = await SendAsync(call.System, call.Schema, [image], [text, repairText], cancellationToken);
         if (second.Refusal is { } refusedAgain)
         {
             return call.Refused(refusedAgain);
@@ -141,7 +141,7 @@ public sealed class AnthropicVisionModel : IVisionModel
         var reply = await SendAsync(
             PromptBuilder.ClarifySystemPrompt,
             ClarifySchema.AsDictionary(),
-            request.Image,
+            request.Crop is { } crop ? [request.Image, crop] : [request.Image],
             [_prompts.BuildClarifyText(request)],
             cancellationToken);
         if (reply.Refusal is not null)
@@ -160,15 +160,16 @@ public sealed class AnthropicVisionModel : IVisionModel
     private async Task<Reply> SendAsync(
         string system,
         Dictionary<string, JsonElement> schema,
-        ModelImage image,
+        IReadOnlyList<ModelImage> images,
         IReadOnlyList<string> texts,
         CancellationToken cancellationToken)
     {
         var client = _client ?? throw new VisionModelException(VisionModelError.NotConfigured, SetupProblem!);
-        var content = new List<ContentBlockParam>
+        var content = new List<ContentBlockParam>(images.Count + texts.Count);
+        content.AddRange(images.Select(image => (ContentBlockParam)new ImageBlockParam
         {
-            new ImageBlockParam { Source = new Base64ImageSource { Data = Convert.ToBase64String(image.Bytes), MediaType = image.MediaType } },
-        };
+            Source = new Base64ImageSource { Data = Convert.ToBase64String(image.Bytes), MediaType = image.MediaType },
+        }));
         content.AddRange(texts.Select(t => (ContentBlockParam)new TextBlockParam { Text = t }));
 
         var parameters = new MessageCreateParams

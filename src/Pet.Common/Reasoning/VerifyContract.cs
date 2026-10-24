@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Pet.Common.Geometry;
 using Pet.Common.Perception;
 
 namespace Pet.Common.Reasoning;
@@ -37,6 +38,12 @@ public sealed record VerifyRequest
 
     /// <summary>The screenshot after the user acted.</summary>
     public required ModelImage Image { get; init; }
+
+    /// <summary>
+    /// The screen area <see cref="Image"/> shows when it is not the whole scope area: a close-up of a dialog that just
+    /// opened (plan section 5.4). Point targets in the reply are then fractions of this area. Null: the scope area.
+    /// </summary>
+    public PixelRect? ImageArea { get; init; }
 
     /// <summary>Human label of the scope ("Screen", "Window: Settings").</summary>
     public required string ScopeLabel { get; init; }

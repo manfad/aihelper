@@ -28,6 +28,19 @@ public interface IScreenObserver
     /// <param name="permit">Capture permission (UI Automation reads go through the gate too).</param>
     /// <param name="cancellationToken">Cancelled when a newer move supersedes this one.</param>
     Task<ElementLocation?> TryLocateAsync(ElementRef element, nint window, CapturePermit permit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A close-up of part of the current scope for the model (the two-image trick, plan section 6.2, and dialog crops,
+    /// section 5.4): <paramref name="area"/> (clipped to the scope) captured now, redacted like a full observation, and
+    /// encoded at <paramref name="scale"/> (at most 1, the screen's own resolution). No UI Automation scan. Null when the
+    /// area is not visible in the scope.
+    /// </summary>
+    /// <param name="area">The screen area, physical pixels.</param>
+    /// <param name="scale">Encoded pixels per screen pixel (0–1).</param>
+    /// <param name="permit">Capture permission.</param>
+    /// <param name="cancellationToken">Cancelled when newer work supersedes this.</param>
+    /// <exception cref="ScreenObservationException">The screen could not be read.</exception>
+    Task<ModelImage?> CaptureAreaAsync(PixelRect area, double scale, CapturePermit permit, CancellationToken cancellationToken);
 }
 
 /// <summary>Where an element is now.</summary>

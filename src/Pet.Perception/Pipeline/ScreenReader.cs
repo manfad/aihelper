@@ -73,6 +73,47 @@ public sealed class ScreenReader(ScreenModelBuilder builder, IScreenCapture capt
         return new Observation(model, frame, filtered.Blackout, filtered.ExcludedWindows, captureElapsed);
     }
 
+    /// <summary>
+    /// Captures part of <paramref name="scope"/> for a close-up (the two-image trick, a dialog crop): no UI Automation scan,
+    /// but the same exclusion, out-of-scope and own-window blackout as <see cref="ReadAsync"/>. Null when
+    /// <paramref name="area"/> is not inside the scope.
+    /// </summary>
+    /// <param name="scope">What is being observed.</param>
+    /// <param name="area">The screen area wanted (clipped to the scope).</param>
+    /// <param name="exclusions">The user's exclusion list.</param>
+    /// <param name="permit">Capture permission; revoking it cancels the read and discards the frame.</param>
+    /// <param name="ownWindowRects">This app's visible windows, blacked out belt-and-braces.</param>
+    public async Task<Frame?> ReadAreaAsync(
+        Scope scope,
+        PixelRect area,
+        ExclusionList exclusions,
+        CapturePermit permit,
+        IReadOnlyCollection<PixelRect>? ownWindowRects = null)
+    {
+        permit.ThrowIfRevoked();
+        ThrowIfSecureDesktop();
+        var filtered = ScopeFilter.Apply(ScreenModelBuilder.BuildWindows(scope), exclusions, Environment.ProcessId, ownWindowRects);
+        var clipped = area.Intersect(filtered.Model.Area);
+        if (clipped.IsEmpty)
+        {
+            return null;
+        }
+
+        // A close-up of dark content may well be black; the secure desktop was ruled out above.
+        var frame = await Task.Run(() => CaptureVisible(clipped, permit, refuseBlack: false), permit.Token).ConfigureAwait(false);
+        try
+        {
+            Redactor.BlackOut(frame, filtered.Blackout);
+            permit.ThrowIfRevoked();
+            return frame;
+        }
+        catch
+        {
+            frame.Dispose();
+            throw;
+        }
+    }
+
     private static void ThrowIfSecureDesktop()
     {
         if (!InputDesktop.IsDefault())
@@ -86,7 +127,7 @@ public sealed class ScreenReader(ScreenModelBuilder builder, IScreenCapture capt
     /// is up) and an all-black frame (secure desktop, exclusive full-screen apps, protected video). Runs before redaction,
     /// so blacked-out exclusions never count as "black".
     /// </summary>
-    private Frame CaptureVisible(PixelRect area, CapturePermit permit)
+    private Frame CaptureVisible(PixelRect area, CapturePermit permit, bool refuseBlack = true)
     {
         Frame frame;
         try
@@ -98,7 +139,7 @@ public sealed class ScreenReader(ScreenModelBuilder builder, IScreenCapture capt
             throw new ScreenUnavailableException(ScreenUnavailableException.SecureDesktop);
         }
 
-        if (!frame.IsBlack())
+        if (!refuseBlack || !frame.IsBlack())
         {
             return frame;
         }

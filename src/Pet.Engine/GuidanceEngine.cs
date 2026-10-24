@@ -342,6 +342,7 @@ public sealed partial class GuidanceEngine
         _step = step;
         _modelVerifies = 0;
         _pixelVerifyUsed = false;
+        _clarifyAsked = false;
 
         // Triggers about the previous step are spent; events after the last observation wait in the pending list.
         _triggers.Clear();
@@ -370,7 +371,7 @@ public sealed partial class GuidanceEngine
                 await ArriveAsync(step, null, null, [], located, work);
                 break;
             case TargetResolution.Ambiguous ambiguous:
-                EnterClarifying(ambiguous.Question, [.. ambiguous.Candidates.Select(c => c.Label)], ambiguous.Candidates);
+                await ClarifyAsync(step, ambiguous, located, work);
                 break;
             case TargetResolution.Missing missing:
                 EnterConfused(missing.Reason);

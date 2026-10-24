@@ -35,11 +35,7 @@ public sealed class ScreenModelBuilder(IUiTreeScanner scanner, WindowTracker? tr
         var clock = Stopwatch.StartNew();
         var startedAt = DateTimeOffset.Now;
         var monitor = TopLevelWindows.PrimaryMonitor();
-        var area = scope.Resolve(monitor.Bounds, hwnd => TopLevelWindows.Exists(hwnd) ? TopLevelWindows.FrameOf(hwnd) : null)
-            ?? throw new ScopeUnavailableException(scope is Scope.Window
-                ? "The picked window is closed or off the primary monitor."
-                : "The scope is not on the primary monitor.");
-
+        var area = ResolveArea(scope, monitor);
         var visible = TopLevelWindows.Enumerate(monitor.Bounds);
         var foreground = TopLevelWindows.Foreground(visible, tracker?.LastForeground ?? 0);
         var request = new UiScanRequest
@@ -63,6 +59,42 @@ public sealed class ScreenModelBuilder(IUiTreeScanner scanner, WindowTracker? tr
             ScanElapsed = clock.Elapsed,
         };
     }
+
+    /// <summary>
+    /// The windows of <paramref name="scope"/> without any UI Automation (cheap Win32 enumeration only): enough for
+    /// <see cref="ScopeFilter"/> to know what to black out in a close-up taken between observations.
+    /// </summary>
+    /// <exception cref="ScopeUnavailableException">The scope cannot be resolved.</exception>
+    public static ScreenModel BuildWindows(Scope scope)
+    {
+        var monitor = TopLevelWindows.PrimaryMonitor();
+        var area = ResolveArea(scope, monitor);
+        var windows = TopLevelWindows.Enumerate(area).Select((w, z) => new WindowInfo
+        {
+            Id = $"w{z + 1}",
+            Hwnd = w.Hwnd,
+            Title = w.Title,
+            Process = w.ProcessName,
+            ProcessId = w.ProcessId,
+            ClassName = w.ClassName,
+            Rect = w.Rect,
+            Z = z,
+        }).ToList();
+        return new ScreenModel
+        {
+            Monitor = new MonitorSummary(monitor.Bounds.Width, monitor.Bounds.Height, monitor.Dpi),
+            Scope = scope,
+            Area = area,
+            Windows = windows,
+            CapturedAt = DateTimeOffset.Now,
+        };
+    }
+
+    private static PixelRect ResolveArea(Scope scope, MonitorInfo monitor) =>
+        scope.Resolve(monitor.Bounds, hwnd => TopLevelWindows.Exists(hwnd) ? TopLevelWindows.FrameOf(hwnd) : null)
+            ?? throw new ScopeUnavailableException(scope is Scope.Window
+                ? "The picked window is closed or off the primary monitor."
+                : "The scope is not on the primary monitor.");
 
     /// <summary>
     /// Adds the text local OCR read from the observation's redacted frame (plan section 4.4 a): the lines themselves, and

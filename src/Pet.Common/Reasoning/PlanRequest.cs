@@ -47,7 +47,8 @@ public sealed record PlanRequest
 /// <summary>One candidate the user or model can choose between.</summary>
 /// <param name="Id">Element id (or another stable key).</param>
 /// <param name="Label">What the candidate is called on screen.</param>
-public sealed record ClarifyCandidate(string Id, string Label);
+/// <param name="Rect">Where it is, physical screen pixels (null when unknown).</param>
+public sealed record ClarifyCandidate(string Id, string Label, PixelRect? Rect = null);
 
 /// <summary>Asks the model to pick between candidate targets for a step it was unsure about.</summary>
 public sealed record ClarifyRequest
@@ -66,6 +67,15 @@ public sealed record ClarifyRequest
 
     /// <summary>The screenshot.</summary>
     public required ModelImage Image { get; init; }
+
+    /// <summary>
+    /// A close-up of the area around the candidates (plan section 6.2, the two-image trick): the same pixels at up to twice
+    /// the scale of <see cref="Image"/>, so small labels can be read. Null when it could not be taken.
+    /// </summary>
+    public ModelImage? Crop { get; init; }
+
+    /// <summary>The screen area <see cref="Crop"/> shows, physical pixels.</summary>
+    public PixelRect? CropArea { get; init; }
 }
 
 /// <summary>The model's pick, or a question for the user when it cannot decide.</summary>

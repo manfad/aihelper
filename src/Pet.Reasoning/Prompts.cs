@@ -35,6 +35,15 @@ public static partial class Prompts
     /// <summary>The clarifying user-turn template.</summary>
     public static string ClarifyUserTemplate => Get("clarify-user");
 
+    /// <summary>What the second image of a clarifying call is (the close-up around the candidates).</summary>
+    public static string ClarifyCropNote => Get("clarify-crop-note");
+
+    /// <summary>Said instead of <see cref="ClarifyCropNote"/> when no close-up could be taken.</summary>
+    public static string ClarifyNoCropNote => Get("clarify-no-crop-note");
+
+    /// <summary>Added to a verification call whose image is a close-up of a dialog.</summary>
+    public static string VerifyDialogNote => Get("verify-dialog-note");
+
     /// <summary>The block tagged <c>prompt:<paramref name="id"/></c>.</summary>
     /// <exception cref="InvalidOperationException">The document has no such block (a build or docs mistake).</exception>
     public static string Get(string id) =>
