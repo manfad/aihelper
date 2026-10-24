@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls.Primitives;
+using Pet.App.Diagnostics;
 using Pet.App.Interop;
 
 namespace Pet.App.Views;
@@ -10,24 +11,60 @@ namespace Pet.App.Views;
 /// </summary>
 public partial class ChatBubbleWindow : Window
 {
+    /// <summary>The width the bubble is designed for; the guard below restores it if layout ever collapses it.</summary>
+    private const double DesignWidth = 300;
+
     /// <summary>Creates the bubble; set <see cref="FrameworkElement.DataContext"/> to the shell view model.</summary>
-    public ChatBubbleWindow() => InitializeComponent();
+    public ChatBubbleWindow()
+    {
+        InitializeComponent();
+        SizeChanged += (_, e) => OnBubbleSizeChanged(e);
+        IsVisibleChanged += (_, e) => AppLog.Write("bubble", $"visible={e.NewValue} {Describe()}");
+    }
 
     /// <summary>Shows the bubble and puts the caret in the prompt.</summary>
     public void Open()
     {
+        AppLog.Write("bubble", $"Open() {Describe()}");
         Show();
         Activate();
         Prompt.FocusInput();
+        AppLog.Write("bubble", $"opened {Describe()}");
     }
 
     /// <summary>Shows the bubble without activating it, so the user's app keeps the focus (a line the pet says on its own).</summary>
     public void Peek()
     {
+        AppLog.Write("bubble", $"Peek() {Describe()}");
         var activated = ShowActivated;
         ShowActivated = false;
         Show();
         ShowActivated = activated;
+    }
+
+    /// <summary>
+    /// A field report showed the bubble's HWND at 2 px wide (and taller than the screen, its text wrapped into that
+    /// sliver) although the XAML asks for 300. Until the cause is known, log every size change and put the width back.
+    /// </summary>
+    private void OnBubbleSizeChanged(SizeChangedEventArgs e)
+    {
+        AppLog.Write("bubble", $"SizeChanged new={e.NewSize.Width:0}x{e.NewSize.Height:0} prev={e.PreviousSize.Width:0}x{e.PreviousSize.Height:0} {Describe()}");
+        if (e.NewSize.Width < DesignWidth / 2 && !double.IsNaN(e.NewSize.Width))
+        {
+            AppLog.Write("bubble", "width collapsed; restoring design width");
+            Width = DesignWidth;
+            MinWidth = DesignWidth;
+        }
+    }
+
+    private string Describe()
+    {
+        var hwnd = NativeWindow.HandleOf(this);
+        var rect = hwnd == 0 ? default : NativeWindow.GetRect(hwnd);
+        var dpi = hwnd == 0 ? 0u : NativeWindow.DpiOf(hwnd);
+        return $"Width={Width:0} Min={MinWidth:0} Max={MaxWidth:0} Actual={ActualWidth:0}x{ActualHeight:0} " +
+               $"Render={RenderSize.Width:0}x{RenderSize.Height:0} SizeToContent={SizeToContent} dpi={dpi} " +
+               $"hwndRect=[{rect.Left},{rect.Top} {rect.Width}x{rect.Height}] owner={(Owner is null ? "none" : Owner.Title)}";
     }
 
     /// <inheritdoc />

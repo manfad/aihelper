@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using Pet.App.Diagnostics;
 using Pet.App.Shell;
 using Pet.Common.Settings;
 using Pet.Perception.Capture;
@@ -32,6 +33,12 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // Diagnostics: unhandled exceptions are logged before WPF's default handling takes over.
+        DispatcherUnhandledException += (_, ex) => AppLog.Write("dispatcher", ex.Exception.ToString());
+        AppDomain.CurrentDomain.UnhandledException += (_, ex) => AppLog.Write("appdomain", ex.ExceptionObject.ToString() ?? "unknown");
+        TaskScheduler.UnobservedTaskException += (_, ex) => AppLog.Write("task", ex.Exception.ToString());
+        AppLog.Write("app", $"startup pid={Environment.ProcessId} version={typeof(App).Assembly.GetName().Version}");
 
         _instance = SingleInstance.TryAcquire();
         if (_instance is null)
