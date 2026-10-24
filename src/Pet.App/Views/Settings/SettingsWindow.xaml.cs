@@ -26,6 +26,7 @@ public partial class SettingsWindow : Window
             new ProviderSection(context),
             new PrivacySection(context),
             new PetSection(context),
+            new AppearanceSection(context),
             new HotkeysSection(context),
             new AdvancedSection(context),
         ];

@@ -1,3 +1,4 @@
+using Pet.App.Theming;
 using Pet.App.ViewModels;
 using Pet.Common.Settings;
 
@@ -21,4 +22,8 @@ public interface ISettingsSection
 /// <param name="Shell">The shell view model (consent review, frames, audit log, sessions).</param>
 /// <param name="Audit">The audit log.</param>
 /// <param name="Hotkeys">The global hotkeys and their registration status.</param>
-public sealed record SettingsContext(SettingsStore Settings, ShellViewModel Shell, IAuditFile Audit, IHotkeyStatus Hotkeys);
+public sealed record SettingsContext(SettingsStore Settings, ShellViewModel Shell, IAuditFile Audit, IHotkeyStatus Hotkeys)
+{
+    /// <summary>The app's themes (registry, live apply); set by the shell for the Appearance section.</summary>
+    internal ThemeController? Themes { get; init; }
+}

@@ -394,7 +394,7 @@ internal sealed class PetShell : IDisposable
             return;
         }
 
-        _settingsWindow = new SettingsWindow(new SettingsContext(_settings, _vm, _auditFile, _hotkeys));
+        _settingsWindow = new SettingsWindow(new SettingsContext(_settings, _vm, _auditFile, _hotkeys) { Themes = _themes });
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();
