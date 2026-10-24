@@ -9,13 +9,10 @@ namespace Pet.App.ViewModels;
 /// <summary>
 /// State and commands shared by every shell surface (pet menu, tray menu, chat bubble, capture indicator).
 /// Mirrors the engine's session state and the capture gate, and holds the shell's own toggles; it never touches
-/// windows. Use it on the UI thread only.
+/// windows. Use it on the UI thread only (the engine raises its events there).
 /// </summary>
 public sealed partial class ShellViewModel : ObservableObject
 {
-    /// <summary>Reply shown until a model is connected.</summary>
-    public const string NotConnectedReply = "I'm not connected to a model yet. (M2)";
-
     private readonly GuidanceEngine _engine;
     private readonly SettingsStore _settings;
     private readonly CaptureGate _gate;
@@ -66,6 +63,7 @@ public sealed partial class ShellViewModel : ObservableObject
             OnPropertyChanged(nameof(IndicatorText));
             OnPropertyChanged(nameof(IsIndicatorVisible));
         };
+        AttachGuidance();
     }
 
     /// <summary>Raised when the user chooses Quit.</summary>
@@ -81,32 +79,39 @@ public sealed partial class ShellViewModel : ObservableObject
     public string StateLabel => SessionState switch
     {
         _ when IsScanning => "Debug scan",
-        SessionState.Active => "Session active",
+        SessionState.Planning => "Thinking…",
+        SessionState.Locating => "Finding it…",
+        SessionState.Moving => "On my way",
+        SessionState.Waiting => "Your turn",
+        SessionState.Clarifying => "Question",
+        SessionState.Confused => "Hmm…",
         SessionState.Paused => "Paused",
         _ => "Idle",
     };
 
     /// <summary>
-    /// Capture indicator text. Who reads the screen comes from the capture gate (the pipeline that holds it open),
-    /// for example "Local (debug scan)"; M2 supplies the model provider for sessions.
+    /// Capture indicator text. While the gate is open, who reads the screen comes from the gate (the provider during a
+    /// session, "Local (debug scan)" for a scan). Between captures a live session says it is waiting, not reading.
     /// </summary>
-    public string IndicatorText => SessionState == SessionState.Paused && !_gate.IsOneShotRunning
-        ? "Paused"
-        : $"Reading screen · {_gate.Destination ?? "…"}";
+    public string IndicatorText => _gate.IsOpen
+        ? $"Reading screen · {_gate.Destination ?? "…"}"
+        : SessionState == SessionState.Paused
+            ? "Paused"
+            : $"Not reading · {_engine.Destination}";
 
-    /// <summary>Shown whenever a session exists (Active or Paused) or a one-shot scan holds the gate open.</summary>
-    public bool IsIndicatorVisible => SessionState != SessionState.Idle || _gate.IsOneShotRunning;
+    /// <summary>Shown whenever a session exists (running or paused) or a one-shot scan holds the gate open.</summary>
+    public bool IsIndicatorVisible => SessionState.IsSessionLive() || _gate.IsOneShotRunning;
 
     /// <summary>Label for the bubble's pause toggle.</summary>
     public string PauseLabel => SessionState == SessionState.Paused ? "Resume" : "Pause";
 
-    private bool CanPause => SessionState == SessionState.Active || IsScanning;
+    private bool CanPause => SessionState.IsRunning() || IsScanning;
 
     private bool CanResume => SessionState == SessionState.Paused;
 
-    private bool CanTogglePause => SessionState != SessionState.Idle || IsScanning;
+    private bool CanTogglePause => SessionState.IsSessionLive() || IsScanning;
 
-    private bool CanStop => SessionState != SessionState.Idle || IsScanning;
+    private bool CanStop => SessionState.IsSessionLive() || IsScanning;
 
     private bool CanSend => !string.IsNullOrWhiteSpace(Input);
 
@@ -124,10 +129,8 @@ public sealed partial class ShellViewModel : ObservableObject
             return;
         }
 
-        if (_engine.Ask(text))
+        if (Submit(text))
         {
-            LastAsk = text;
-            Reply = NotConnectedReply;
             Input = string.Empty;
         }
     }

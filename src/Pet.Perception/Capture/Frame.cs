@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using Pet.Common.Geometry;
+using Pet.Common.Reasoning;
 using Pet.Privacy;
 
 namespace Pet.Perception.Capture;
@@ -54,9 +55,8 @@ public sealed class Frame : IRedactableFrame, IDisposable
     /// <param name="jpegQuality">JPEG quality 1..100 (ignored for PNG).</param>
     public byte[] Encode(ImageFormat format, int maxLongEdge = 0, long jpegQuality = 80)
     {
-        var longEdge = Math.Max(Bitmap.Width, Bitmap.Height);
-        var scale = maxLongEdge > 0 && longEdge > maxLongEdge ? maxLongEdge / (double)longEdge : 1.0;
-        var image = scale < 1.0 ? Resize(Bitmap, scale) : Bitmap;
+        var size = ScaledSize(maxLongEdge);
+        var image = size.Width < Bitmap.Width || size.Height < Bitmap.Height ? Resize(Bitmap, size) : Bitmap;
         try
         {
             using var stream = new MemoryStream();
@@ -83,18 +83,36 @@ public sealed class Frame : IRedactableFrame, IDisposable
         }
     }
 
+    /// <summary>
+    /// The frame as a model receives it (plan section 5.5): JPEG, long edge at most <see cref="ModelImage.MaxLongEdge"/>
+    /// pixels, quality <see cref="ModelImage.JpegQuality"/>. CPU-bound; call it off the UI thread.
+    /// </summary>
+    public ModelImage EncodeForModel() =>
+        new(Encode(ImageFormat.Jpeg, ModelImage.MaxLongEdge, ModelImage.JpegQuality), ModelImage.Jpeg, ScaledSize(ModelImage.MaxLongEdge));
+
+    /// <summary>The pixel size <see cref="Encode"/> produces for <paramref name="maxLongEdge"/> (0 keeps full size).</summary>
+    public PixelSize ScaledSize(int maxLongEdge)
+    {
+        var longEdge = Math.Max(Bitmap.Width, Bitmap.Height);
+        if (maxLongEdge <= 0 || longEdge <= maxLongEdge)
+        {
+            return new PixelSize(Bitmap.Width, Bitmap.Height);
+        }
+
+        var scale = maxLongEdge / (double)longEdge;
+        return new PixelSize(Math.Max(1, (int)Math.Round(Bitmap.Width * scale)), Math.Max(1, (int)Math.Round(Bitmap.Height * scale)));
+    }
+
     /// <inheritdoc />
     public void Dispose() => Bitmap.Dispose();
 
-    private static Bitmap Resize(Bitmap source, double scale)
+    private static Bitmap Resize(Bitmap source, PixelSize size)
     {
-        var width = Math.Max(1, (int)Math.Round(source.Width * scale));
-        var height = Math.Max(1, (int)Math.Round(source.Height * scale));
-        var target = new Bitmap(width, height, PixelFormat.Format24bppRgb);
+        var target = new Bitmap(size.Width, size.Height, PixelFormat.Format24bppRgb);
         using var graphics = Graphics.FromImage(target);
         graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
         graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        graphics.DrawImage(source, 0, 0, width, height);
+        graphics.DrawImage(source, 0, 0, size.Width, size.Height);
         return target;
     }
 }

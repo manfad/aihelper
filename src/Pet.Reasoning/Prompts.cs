@@ -1,0 +1,79 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Pet.Reasoning;
+
+/// <summary>
+/// The prompt texts, read from <c>docs/PROMPTS.md</c>, which is embedded in this assembly. Each prompt is a fenced block
+/// whose info string is <c>prompt:&lt;id&gt;</c>. Reading the document itself keeps the docs and the code from drifting.
+/// </summary>
+public static partial class Prompts
+{
+    /// <summary>Manifest name of the embedded document.</summary>
+    public const string ResourceName = "Pet.Reasoning.PROMPTS.md";
+
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> Blocks = new(Load);
+
+    /// <summary>The planning system prompt.</summary>
+    public static string System => Get("system");
+
+    /// <summary>The planning user-turn template.</summary>
+    public static string UserTemplate => Get("user");
+
+    /// <summary>The repair-turn template.</summary>
+    public static string RepairTemplate => Get("repair");
+
+    /// <summary>The clarifying system prompt.</summary>
+    public static string ClarifySystem => Get("clarify-system");
+
+    /// <summary>The clarifying user-turn template.</summary>
+    public static string ClarifyUserTemplate => Get("clarify-user");
+
+    /// <summary>The block tagged <c>prompt:<paramref name="id"/></c>.</summary>
+    /// <exception cref="InvalidOperationException">The document has no such block (a build or docs mistake).</exception>
+    public static string Get(string id) =>
+        Blocks.Value.TryGetValue(id, out var text)
+            ? text
+            : throw new InvalidOperationException($"docs/PROMPTS.md has no ```prompt:{id} block.");
+
+    /// <summary>Replaces each <c>{{name}}</c> in <paramref name="template"/> once, in a single pass.</summary>
+    public static string Fill(string template, IReadOnlyDictionary<string, string> values) =>
+        Placeholder().Replace(template, m => values.TryGetValue(m.Groups[1].Value, out var value) ? value : m.Value);
+
+    private static Dictionary<string, string> Load()
+    {
+        using var stream = typeof(Prompts).Assembly.GetManifestResourceStream(ResourceName)
+            ?? throw new InvalidOperationException($"Embedded resource {ResourceName} is missing.");
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        var blocks = new Dictionary<string, string>(StringComparer.Ordinal);
+        string? id = null;
+        var body = new StringBuilder();
+        while (reader.ReadLine() is { } line)
+        {
+            if (id is null)
+            {
+                if (line.StartsWith("```prompt:", StringComparison.Ordinal))
+                {
+                    id = line["```prompt:".Length..].Trim();
+                    body.Clear();
+                }
+
+                continue;
+            }
+
+            if (line.TrimEnd() == "```")
+            {
+                blocks[id] = body.ToString().TrimEnd('\n');
+                id = null;
+                continue;
+            }
+
+            body.Append(line).Append('\n');
+        }
+
+        return blocks;
+    }
+
+    [GeneratedRegex(@"\{\{([a-z_]+)\}\}", RegexOptions.CultureInvariant)]
+    private static partial Regex Placeholder();
+}

@@ -3,12 +3,81 @@
 See `PLAN.md` section 9 for the full plan.
 
 - `tests/Pet.Engine.Tests`, `tests/Pet.Perception.Tests`, `tests/Pet.Reasoning.Tests`: xUnit projects, still empty.
-- `tests/scenarios/`: recorded screen models for offline replays (from M2).
+- `tests/scenarios/<name>/step-<N>.json`: replay scenarios for the Replay provider (M2: `wallpaper-replay`). They are
+  copied next to every app that references `Pet.Reasoning` as `scenarios\<name>\`, and every file must pass the same
+  `ResponseParser` validation as a live reply.
 - The preferred mechanism for complex features is an end-to-end run that leaves a repeatable artifact, not
-  per-class unit tests. For M1 that artifact comes from `tools/Pet.ScanCli`.
+  per-class unit tests. For M1 that artifact comes from `tools/Pet.ScanCli`, for M2 from `tools/Pet.PlanCli`.
 
 Build (the typecheck; zero warnings, warnings are errors): `dotnet build DesktopPet.sln`
 Run tests: `dotnet test DesktopPet.sln`
+
+## M2: Pet.PlanCli (the E2E artifact)
+
+`Pet.PlanCli` runs one step of the guidance loop without the WPF shell: one observation through a one-shot
+`CaptureGate` permit (destination "Cloud (Anthropic)" or "Local (Replay)"), one `PlanNextStepAsync`, the
+`TargetResolver` (with the engine's single rescan for a missing element id) and the `PlacementSolver` with the app's
+nominal sizes (128-DIP pet starting bottom-right, 300 × 260-DIP bubble, 12–24-DIP gap). It writes to `--out`:
+
+- `request.json` — provider, task, history, scope, locale, image size and the exact packed text context (no image
+  bytes, no key; the system prompt is `docs/PROMPTS.md#prompt:system`),
+- `response.json` — the validated step,
+- `resolved.json` — resolution kind (found / ambiguous / missing / none), target rect, how it was found, confidence,
+  candidates or likely-next siblings, model time, and the chosen placement (pet rect, side, mini, bubble fits),
+- `model.json` — the filtered screen model, `frame.jpg` — the JPEG the model saw.
+
+It captures your screen and, with the Anthropic provider, **sends one frame to Anthropic and spends API credit**, so
+run it only when you mean to. Write into the git-ignored `frames\` folder (the default) or outside the repo.
+
+```
+dotnet run --project tools/Pet.PlanCli -- --task "change my wallpaper" --provider Replay
+dotnet run --project tools/Pet.PlanCli -- --task "change my wallpaper" --provider Replay --history "Done: Click Start" --delay 5
+dotnet run --project tools/Pet.PlanCli -- --task "change my wallpaper" --delay 5 --out frames\plan-wallpaper
+dotnet run --project tools/Pet.PlanCli -- --task "turn on word wrap" --scope window:Notepad
+```
+
+What to check in the artifact:
+
+- `resolved.json` target rect lines up with the control in `frame.jpg` (the frame starts at `area[0], area[1]` of
+  `model.json` and is scaled to `request.json` image size).
+- The placement's pet rect does not intersect the target or any likely-next rect and stays inside the work area.
+- With `--provider Replay` and `--history` repeated 0–3 times on the matching screen (desktop, Start open, Settings
+  open, Personalization open), the targets are Start, Settings, Personalization and Background; a fourth history
+  line yields `complete`.
+- A live run's `request.json` text stays around the budget (foreground window first; "omitted" counts cut elements).
+
+## M2 manual checklist (Pet.App)
+
+Run `dotnet run --project src/Pet.App`. For the live model set `ANTHROPIC_API_KEY` first; for the offline loop set
+`"Provider": "Replay"` in `%LOCALAPPDATA%\aihelper\config.json`. The capture indicator, ring and pet must agree.
+
+- [ ] Without a key (and Provider Anthropic) a task gets the "set ANTHROPIC_API_KEY" reply and the indicator never
+      shows "Reading screen".
+- [ ] First task with Anthropic shows the consent notice; Cancel sends nothing; Continue starts the session and is
+      not asked again (`CloudConsent.Anthropic` in config.json).
+- [ ] "Change my wallpaper" from the desktop: the pet thinks, glides (400–700 ms, click-through while moving) and
+      lands beside **Start** without covering it or the Search/Task View buttons; the ring hugs Start with a 6 px gap
+      and soft glow, the arrow runs from the pet's hand to the ring edge; the step card shows the instruction, a
+      "Click" badge, the expected result, why (tooltip) and "step 1 of ~4".
+- [ ] Open Start, press **Done**: the pet moves beside **Settings**. Open Settings, Done: beside **Personalization**.
+      Done: beside **Background**. Done: the pet celebrates, says it is done and glides home.
+- [ ] **It's not there** (optionally with a note typed in the input) re-plans from a fresh screen; **Skip** advances;
+      **Back** asks for the previous step.
+- [ ] A low-confidence or ambiguous target shows chips instead of pointing; clicking a chip points at it at once;
+      typing an answer re-plans.
+- [ ] **Pause** (bubble, menu or clicking the indicator) during Thinking cancels the call, clears the ring and shows
+      "Paused" in the indicator; Resume in Waiting shows the same step again.
+- [ ] Indicator text: "Reading screen · Cloud (Anthropic)" (or "· Local (Replay)") only while thinking/locating,
+      "Not reading · …" while waiting for you.
+- [ ] Drag the pet while it points: the pointing pose stops, the ring stays.
+- [ ] A target in a screen corner makes the pet go mini or sit diagonally, never on the target.
+- [ ] Ring and pet alignment at **100 %, 150 % and 200 %** scaling (Settings window on the primary monitor).
+- [ ] Replay provider walks the whole scenario with the network disabled (airplane mode).
+- [ ] With "Save debug frames" on, each step adds `frame-*.jpg`, `model-*.json`, `request-*.json` and
+      `response-*.json`; "Delete all frames" removes them.
+- [ ] `/scan` still works during and outside a session.
+
+The M1 checklist below still applies.
 
 ## M1: Pet.ScanCli (the E2E artifact)
 
@@ -102,7 +171,7 @@ Checklist:
 
 - [ ] Pet appears bottom-right of the primary work area on first run; drag it, quit, relaunch: it returns to the drop spot (clamped on-screen).
 - [ ] Left click toggles the bubble; bubble flips left/above near screen edges and follows the pet while dragging.
-- [ ] Typing and Enter (or Send) shows the "not connected" reply, the pet thinks for 1.5 s, and the indicator shows "Reading screen · Cloud".
+- [ ] Typing and Enter (or Send) starts a guidance session (M2 checklist above replaces the M0 "not connected" reply).
 - [ ] Pause (menu, bubble, or clicking the indicator) shows "Paused" and the sleeping pose; Stop hides the indicator and returns to Idle.
 - [ ] Hide collapses to the tray; tray "Show pet" or a left click on the tray icon brings it back.
 - [ ] Click-through: clicks pass through the pet; holding Ctrl allows drag and right-click.

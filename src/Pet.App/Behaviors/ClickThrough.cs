@@ -14,6 +14,7 @@ internal sealed class ClickThrough : IDisposable
     private readonly Window _window;
     private readonly DispatcherTimer _ctrlPoll;
     private bool _enabled;
+    private bool _forced;
     private bool? _applied;
 
     /// <summary>Attaches to <paramref name="window"/>; starts disabled.</summary>
@@ -50,6 +51,23 @@ internal sealed class ClickThrough : IDisposable
         }
     }
 
+    /// <summary>
+    /// Click-through regardless of <see cref="Enabled"/> and Ctrl (the pet is click-through while it travels, so it never
+    /// blocks a user who already knows the next click).
+    /// </summary>
+    public bool Forced
+    {
+        get => _forced;
+        set
+        {
+            if (value != _forced)
+            {
+                _forced = value;
+                Apply();
+            }
+        }
+    }
+
     /// <inheritdoc />
     public void Dispose() => _ctrlPoll.Stop();
 
@@ -62,7 +80,7 @@ internal sealed class ClickThrough : IDisposable
         }
 
         // Stay solid while Ctrl is held and for the rest of any drag that started with it.
-        var transparent = _enabled && !NativeWindow.IsControlKeyDown() && !_window.IsMouseCaptureWithin;
+        var transparent = _forced || (_enabled && !NativeWindow.IsControlKeyDown() && !_window.IsMouseCaptureWithin);
         if (transparent != _applied)
         {
             NativeWindow.SetClickThrough(hwnd, transparent);

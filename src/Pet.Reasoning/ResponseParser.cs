@@ -1,0 +1,378 @@
+using System.Globalization;
+using System.Text.Json;
+using Pet.Common.Reasoning;
+
+namespace Pet.Reasoning;
+
+/// <summary>The outcome of parsing a model reply: a value, or a precise error for the repair call.</summary>
+/// <typeparam name="T">The parsed type.</typeparam>
+/// <param name="Value">The parsed value when <see cref="Error"/> is null.</param>
+/// <param name="Error">What was wrong, with JSON paths, or null on success.</param>
+public sealed record ParseResult<T>(T? Value, string? Error)
+    where T : class
+{
+    /// <summary>True when parsing and validation succeeded.</summary>
+    public bool Ok => Error is null && Value is not null;
+}
+
+/// <summary>
+/// Parses and validates model replies by hand with System.Text.Json (plan section 6.2: never trust the model). Unknown
+/// properties are ignored; missing or wrong required ones, bad enum values and out-of-range numbers are errors with a
+/// JSON path, so the repair call can say exactly what to fix.
+/// </summary>
+public static class ResponseParser
+{
+    private const int MaxReportedErrors = 6;
+
+    /// <summary>Parses a step reply (<see cref="StepResponse"/>).</summary>
+    public static ParseResult<StepResponse> ParseStep(string? text)
+    {
+        if (!TryParseObject(text, out var root, out var error))
+        {
+            return new ParseResult<StepResponse>(null, error);
+        }
+
+        var v = new Validator();
+        var status = v.Enum<StepStatus>(root, "status", "$", required: true) ?? StepStatus.Step;
+        var instruction = v.String(root, "instruction", "$", required: true) ?? string.Empty;
+        if (status != StepStatus.Clarify && string.IsNullOrWhiteSpace(instruction))
+        {
+            v.Add("$.instruction", "must not be empty");
+        }
+
+        var isStep = status == StepStatus.Step;
+        var action = v.Enum<StepAction>(root, "action", "$", required: isStep) ?? StepAction.Look;
+        var target = ParseTarget(v, root, required: isStep);
+        var question = v.String(root, "question", "$", required: false);
+        if (status == StepStatus.Clarify && string.IsNullOrWhiteSpace(question))
+        {
+            v.Add("$.question", "must be a non-empty question when status is \"clarify\"");
+        }
+
+        var step = new StepResponse
+        {
+            Status = status,
+            Instruction = instruction.Trim(),
+            Why = v.String(root, "why", "$", required: false),
+            Target = target,
+            Action = action,
+            ActionDetail = v.String(root, "action_detail", "$", required: false),
+            Expected = ParseExpected(v, root),
+            Question = question,
+            Options = v.Strings(root, "options", "$"),
+            Progress = ParseProgress(v, root),
+        };
+
+        return v.Result(step);
+    }
+
+    /// <summary>Parses a clarify reply (<see cref="ClarifyResponse"/>, schema <see cref="ClarifySchema"/>).</summary>
+    public static ParseResult<ClarifyResponse> ParseClarify(string? text)
+    {
+        if (!TryParseObject(text, out var root, out var error))
+        {
+            return new ParseResult<ClarifyResponse>(null, error);
+        }
+
+        var v = new Validator();
+        var chosen = v.String(root, "chosen_id", "$", required: false);
+        var confidence = v.Number(root, "confidence", "$", required: chosen is not null, 0, 1) ?? 0;
+        var question = v.String(root, "question", "$", required: false);
+        if (string.IsNullOrWhiteSpace(chosen) && string.IsNullOrWhiteSpace(question))
+        {
+            v.Add("$", "set either \"chosen_id\" or \"question\"");
+        }
+
+        return v.Result(new ClarifyResponse
+        {
+            ChosenId = string.IsNullOrWhiteSpace(chosen) ? null : chosen,
+            Confidence = confidence,
+            Question = question,
+            Options = v.Strings(root, "options", "$"),
+        });
+    }
+
+    private static TargetSpec? ParseTarget(Validator v, JsonElement root, bool required)
+    {
+        if (v.Object(root, "target", "$", required) is not { } target)
+        {
+            return null;
+        }
+
+        const string path = "$.target";
+        var kind = v.Enum<TargetKind>(target, "kind", path, required: true) ?? TargetKind.None;
+        var pointed = kind != TargetKind.None;
+        var spec = new TargetSpec
+        {
+            Kind = kind,
+            ElementId = v.String(target, "element_id", path, required: false),
+            Text = v.String(target, "text", path, required: false),
+            // A point is only meaningful for kind "point"; models sometimes echo pixel coordinates alongside a uia or text
+            // target, and that must not fail an otherwise valid step (seen in a live call).
+            Point = kind == TargetKind.Point ? ParsePoint(v, target, path, required: true) : null,
+            WindowId = v.String(target, "window_id", path, required: false),
+            Confidence = v.Number(target, "confidence", path, required: pointed, 0, 1) ?? 0,
+        };
+
+        if (kind == TargetKind.Uia && string.IsNullOrWhiteSpace(spec.ElementId))
+        {
+            v.Add($"{path}.element_id", "is required when kind is \"uia\" (copy an id from the element list)");
+        }
+
+        if (kind == TargetKind.Text && string.IsNullOrWhiteSpace(spec.Text))
+        {
+            v.Add($"{path}.text", "is required when kind is \"text\"");
+        }
+
+        return spec;
+    }
+
+    private static NormalizedPoint? ParsePoint(Validator v, JsonElement target, string path, bool required)
+    {
+        if (v.Object(target, "point", path, required) is not { } point)
+        {
+            return null;
+        }
+
+        var x = v.Number(point, "x", $"{path}.point", required: true, 0, 1);
+        var y = v.Number(point, "y", $"{path}.point", required: true, 0, 1);
+        return x is { } px && y is { } py ? new NormalizedPoint(px, py) : null;
+    }
+
+    private static ExpectedResult ParseExpected(Validator v, JsonElement root)
+    {
+        if (v.Object(root, "expected", "$", required: false) is not { } expected)
+        {
+            return new ExpectedResult();
+        }
+
+        const string path = "$.expected";
+        var checks = new List<ExpectedCheck>();
+        if (v.Array(expected, "checks", path) is { } array)
+        {
+            var index = 0;
+            foreach (var item in array.EnumerateArray())
+            {
+                var itemPath = $"{path}.checks[{index++}]";
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    v.Add(itemPath, "must be an object");
+                    continue;
+                }
+
+                var type = v.String(item, "type", itemPath, required: true) ?? string.Empty;
+                if (type.Length > 0 && !ExpectedCheck.KnownTypes.Contains(type, StringComparer.Ordinal))
+                {
+                    v.Add($"{itemPath}.type", $"\"{type}\" is not one of {string.Join(", ", ExpectedCheck.KnownTypes)}");
+                }
+
+                checks.Add(new ExpectedCheck
+                {
+                    Type = type,
+                    Name = v.String(item, "name", itemPath, required: false),
+                    ControlType = v.String(item, "control_type", itemPath, required: false),
+                    Text = v.String(item, "text", itemPath, required: false),
+                });
+            }
+        }
+
+        return new ExpectedResult
+        {
+            Description = v.String(expected, "description", path, required: false) ?? string.Empty,
+            Checks = checks,
+        };
+    }
+
+    private static StepProgress? ParseProgress(Validator v, JsonElement root)
+    {
+        if (v.Object(root, "progress", "$", required: false) is not { } progress)
+        {
+            return null;
+        }
+
+        var done = v.Number(progress, "done", "$.progress", required: true, 0, 1000);
+        var total = v.Number(progress, "estimated_total", "$.progress", required: true, 0, 1000);
+        return done is { } d && total is { } t ? new StepProgress((int)d, (int)t) : null;
+    }
+
+    /// <summary>Finds the JSON object in a reply (tolerating code fences or stray prose around it).</summary>
+    private static bool TryParseObject(string? text, out JsonElement root, out string error)
+    {
+        root = default;
+        error = string.Empty;
+        var trimmed = text?.Trim() ?? string.Empty;
+        var start = trimmed.IndexOf('{', StringComparison.Ordinal);
+        var end = trimmed.LastIndexOf('}');
+        if (start < 0 || end <= start)
+        {
+            error = "the reply contains no JSON object";
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(trimmed[start..(end + 1)]);
+            root = document.RootElement.Clone();
+            return true;
+        }
+        catch (JsonException ex)
+        {
+            error = $"the reply is not valid JSON ({ex.Message})";
+            return false;
+        }
+    }
+
+    /// <summary>Reads fields and collects errors with their JSON paths.</summary>
+    private sealed class Validator
+    {
+        private readonly List<string> _errors = [];
+
+        public void Add(string path, string problem) => _errors.Add($"{path}: {problem}");
+
+        public ParseResult<T> Result<T>(T value)
+            where T : class =>
+            _errors.Count == 0
+                ? new ParseResult<T>(value, null)
+                : new ParseResult<T>(null, string.Join("; ", _errors.Take(MaxReportedErrors))
+                    + (_errors.Count > MaxReportedErrors ? $" (and {_errors.Count - MaxReportedErrors} more)" : string.Empty));
+
+        public string? String(JsonElement obj, string name, string path, bool required)
+        {
+            if (!obj.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+            {
+                if (required)
+                {
+                    Add($"{path}.{name}", "is required");
+                }
+
+                return null;
+            }
+
+            if (value.ValueKind != JsonValueKind.String)
+            {
+                Add($"{path}.{name}", $"must be a string, got {Describe(value)}");
+                return null;
+            }
+
+            return value.GetString();
+        }
+
+        public T? Enum<T>(JsonElement obj, string name, string path, bool required)
+            where T : struct, System.Enum
+        {
+            var text = String(obj, name, path, required);
+            if (text is null)
+            {
+                return null;
+            }
+
+            if (WireEnum<T>.TryParse(text, out var parsed))
+            {
+                return parsed;
+            }
+
+            Add($"{path}.{name}", $"\"{text}\" is not one of {string.Join(", ", WireEnum<T>.All)}");
+            return null;
+        }
+
+        public double? Number(JsonElement obj, string name, string path, bool required, double min, double max)
+        {
+            if (!obj.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+            {
+                if (required)
+                {
+                    Add($"{path}.{name}", "is required");
+                }
+
+                return null;
+            }
+
+            if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out var number) || !double.IsFinite(number))
+            {
+                Add($"{path}.{name}", $"must be a number, got {Describe(value)}");
+                return null;
+            }
+
+            if (number < min || number > max)
+            {
+                Add($"{path}.{name}", string.Create(CultureInfo.InvariantCulture, $"must be between {min} and {max}, got {number}"));
+                return null;
+            }
+
+            return number;
+        }
+
+        public JsonElement? Object(JsonElement obj, string name, string path, bool required)
+        {
+            if (!obj.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+            {
+                if (required)
+                {
+                    Add($"{path}.{name}", "is required");
+                }
+
+                return null;
+            }
+
+            if (value.ValueKind != JsonValueKind.Object)
+            {
+                Add($"{path}.{name}", $"must be an object, got {Describe(value)}");
+                return null;
+            }
+
+            return value;
+        }
+
+        public JsonElement? Array(JsonElement obj, string name, string path)
+        {
+            if (!obj.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+            {
+                return null;
+            }
+
+            if (value.ValueKind != JsonValueKind.Array)
+            {
+                Add($"{path}.{name}", $"must be an array, got {Describe(value)}");
+                return null;
+            }
+
+            return value;
+        }
+
+        public IReadOnlyList<string> Strings(JsonElement obj, string name, string path)
+        {
+            if (Array(obj, name, path) is not { } array)
+            {
+                return [];
+            }
+
+            var list = new List<string>();
+            var index = 0;
+            foreach (var item in array.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(item.GetString()))
+                {
+                    list.Add(item.GetString()!.Trim());
+                }
+                else
+                {
+                    Add($"{path}.{name}[{index}]", "must be a non-empty string");
+                }
+
+                index++;
+            }
+
+            return list;
+        }
+
+        private static string Describe(JsonElement value) => value.ValueKind switch
+        {
+            JsonValueKind.String => "a string",
+            JsonValueKind.Number => "a number",
+            JsonValueKind.True or JsonValueKind.False => "a boolean",
+            JsonValueKind.Array => "an array",
+            JsonValueKind.Object => "an object",
+            _ => "null",
+        };
+    }
+}

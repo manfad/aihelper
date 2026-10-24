@@ -19,4 +19,22 @@ public sealed record PetSettings
     /// Off by default, so nothing captured touches disk.
     /// </summary>
     public bool SaveDebugFrames { get; init; }
+
+    /// <summary>Model provider: <c>Anthropic</c> (default) or <c>Replay</c> (offline, canned steps).</summary>
+    public string Provider { get; init; } = "Anthropic";
+
+    /// <summary>Anthropic model id (no date suffix).</summary>
+    public string AnthropicModel { get; init; } = "claude-opus-5-5";
+
+    /// <summary>Replay scenario name, looked up as <c>scenarios/&lt;name&gt;</c> next to the app.</summary>
+    public string ReplayScenario { get; init; } = "wallpaper-replay";
+
+    /// <summary>Optional explicit replay scenario folder (overrides <see cref="ReplayScenario"/>).</summary>
+    public string? ReplayFolder { get; init; }
+
+    /// <summary>
+    /// Per-provider consent to send screenshots off the device (<c>CloudConsent.Anthropic = true</c>). Asked before the
+    /// first session with a cloud provider; local providers need none.
+    /// </summary>
+    public IReadOnlyDictionary<string, bool> CloudConsent { get; init; } = new Dictionary<string, bool>();
 }
