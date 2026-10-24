@@ -1,0 +1,41 @@
+<Window x:Class="Pet.App.Views.ChatBubbleWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Pet.App.Views.Controls"
+        Title="aihelper chat"
+        Width="300"
+        SizeToContent="Height"
+        AllowsTransparency="True"
+        WindowStyle="None"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        WindowStartupLocation="Manual">
+    <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CloseBubbleCommand}" />
+    </Window.InputBindings>
+
+    <Border Style="{StaticResource FloatingSurface}" Margin="4">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.25" />
+        </Border.Effect>
+        <StackPanel>
+            <controls:StepCard Status="{Binding StateLabel}"
+                               Heading="{Binding LastAsk}"
+                               Body="{Binding Reply}" />
+
+            <controls:PromptInput x:Name="Prompt"
+                                  Margin="0,10,0,0"
+                                  Placeholder="Ask me for help…"
+                                  Text="{Binding Input}"
+                                  SubmitCommand="{Binding SendCommand}" />
+
+            <StackPanel Margin="0,10,0,0" Orientation="Horizontal">
+                <Button Style="{StaticResource ShellButton}" Content="{Binding PauseLabel}" Command="{Binding TogglePauseCommand}" />
+                <Button Style="{StaticResource ShellButton}" Content="Stop" Command="{Binding StopCommand}" />
+                <Button Style="{StaticResource ShellButton}" Content="Hide" Command="{Binding HidePetCommand}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

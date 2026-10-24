@@ -1,0 +1,29 @@
+using System.Windows;
+using Pet.App.Interop;
+
+namespace Pet.App.Views;
+
+/// <summary>
+/// The chat bubble beside the pet: step card, prompt and session buttons. Unlike the pet and the indicator
+/// it may take focus, because the user types into it. Esc closes it (via the view model's command).
+/// </summary>
+public partial class ChatBubbleWindow : Window
+{
+    /// <summary>Creates the bubble; set <see cref="FrameworkElement.DataContext"/> to the shell view model.</summary>
+    public ChatBubbleWindow() => InitializeComponent();
+
+    /// <summary>Shows the bubble and puts the caret in the prompt.</summary>
+    public void Open()
+    {
+        Show();
+        Activate();
+        Prompt.FocusInput();
+    }
+
+    /// <inheritdoc />
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        NativeWindow.MakeToolWindow(NativeWindow.HandleOf(this));
+    }
+}
