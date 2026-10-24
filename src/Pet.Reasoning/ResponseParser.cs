@@ -107,7 +107,9 @@ public static class ResponseParser
             Kind = kind,
             ElementId = v.String(target, "element_id", path, required: false),
             Text = v.String(target, "text", path, required: false),
-            Point = ParsePoint(v, target, path, required: kind == TargetKind.Point),
+            // A point is only meaningful for kind "point"; models sometimes echo pixel coordinates alongside a uia or text
+            // target, and that must not fail an otherwise valid step (seen in a live call).
+            Point = kind == TargetKind.Point ? ParsePoint(v, target, path, required: true) : null,
             WindowId = v.String(target, "window_id", path, required: false),
             Confidence = v.Number(target, "confidence", path, required: pointed, 0, 1) ?? 0,
         };
