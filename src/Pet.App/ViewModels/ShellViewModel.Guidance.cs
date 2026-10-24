@@ -405,7 +405,7 @@ public sealed partial class ShellViewModel
         StepBadge = Badge(step);
         StepExpected = step.Expected.Description;
         StepWhy = step.Why ?? string.Empty;
-        SetCopyChips(step);
+        SetSnippets(step);
         StepProgress = step.Progress is { } p
             ? $"step {p.Done + 1} of ~{Math.Max(p.EstimatedTotal, p.Done + 1)}"
             : string.Empty;
@@ -418,7 +418,7 @@ public sealed partial class ShellViewModel
         StepExpected = string.Empty;
         StepWhy = string.Empty;
         StepProgress = string.Empty;
-        ClearCopyChips();
+        ClearSnippets();
     }
 
     private void SetOptions(IReadOnlyList<string> options)

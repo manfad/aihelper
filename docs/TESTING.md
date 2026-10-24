@@ -32,12 +32,29 @@ copy errors (none from code). Build into a side folder instead:
 
 ## Small features
 
-- **Copy chips** (`Pet.Common.Text.CopyableText`, the chips under the step card): any step whose instruction (or typed
-  text, or expected result) holds a URL, a backticked command (or one starting with `winget`, `git`, `dotnet`, ...), a
-  Windows / `%ENV%` / UNC path, or a type action shows one "Copy link / command / path / "textâ€¦"" chip per snippet (at
-  most 4). Click one: the caption reads "Copied" for 1.5 s and the value is on the clipboard (paste it somewhere to
-  check). With the bubble focused and nothing selected in the prompt, `Ctrl+C` copies the first chip; with text
-  selected in the prompt it copies the selection as usual. A step with no snippet shows no chips.
+- **Snippet blocks** (`Pet.Common.Text.CopyableText` finds them, `SnippetBlocks` picks the buttons, the
+  `SnippetBlock` control draws them under the step card): any step whose instruction (or typed text, or expected
+  result) holds a URL, a backticked command (or one starting with `winget`, `git`, `dotnet`, ...), a Windows / `%ENV%`
+  / UNC path, or a type action shows one monospace block per snippet (at most 4, links first), with icon buttons at its
+  right edge. A step with no snippet shows no blocks.
+  - [ ] The block shows the snippet on one line; a long one ends in an ellipsis and its tooltip shows all of it.
+    Clicking the text shows it in full (scrolls with the caret) and a drag selects part of it; `Ctrl+C` then copies
+    the selection.
+  - [ ] **Copy** (two rectangles, every block): the value is on the clipboard (paste it somewhere) and the icon turns
+    into a check mark for 1.5 s. With the bubble focused and nothing selected in the prompt or a block, `Ctrl+C` copies
+    the first block (its Copy icon shows the check mark too); with text selected it copies the selection as usual.
+  - [ ] **Run** (triangle, command blocks), actions on (Settings → Actions): the M7 approval card opens beside the step
+    with RUN, medium risk, "You asked to run the command from this step", the exact command and the policy's verdict
+    (a deny-listed command is refused with the reason, nothing runs). Allow runs it as any approved action; Deny keeps
+    the step. Run on another command while the card is open replaces the card's offer. Nothing ever runs from the
+    block itself.
+  - [ ] **Run**, actions off: the icon is still there; clicking it shows "Turn on Actions in Settings to let the pet
+    run commands" above the card and an "Open Settings" chip, which opens the settings window at the Actions section.
+  - [ ] **Open** (arrow out of a box) on a link block: the link opens in the default browser (http and https only).
+  - [ ] **Open** on a path block: a file opens Explorer with the file selected, a folder opens the folder. A local path
+    that does not exist shows the button disabled with the tooltip "This path doesn't exist on this computer".
+  - [ ] Text to type has Copy only. Every icon button has a tooltip and an accessible name (Narrator reads "Copy
+    command", "Run command", "Open link", "Open in Explorer").
 - **Open app log**: the pet menu, the tray menu and Settings â†’ Privacy have "Open app log", which opens
   `%LOCALAPPDATA%\aihelper\logs\app.log` (created empty if it does not exist yet) in the program Windows associates
   with `.log` files, or Notepad.

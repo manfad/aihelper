@@ -19,8 +19,8 @@ namespace Pet.Common.Text;
 //     links) is cut at it; that is accepted over copying a stray bracket. A match must parse as an absolute http(s)
 //     URL with a host ("https://" alone is not a snippet).
 //  3. A path inside a URL ("https://host/C:\x"). URL spans are blanked out before the path scan, so a URL never also
-//     yields a path chip. The same blanking is applied to spans already claimed as commands, so "git clone C:\repo"
-//     is one command chip, not a command plus a path.
+//     yields a path snippet. The same blanking is applied to spans already claimed as commands, so "git clone C:\repo"
+//     is one command snippet, not a command plus a path.
 //  4. A command inside quotes (type "winget install x"). The known-verb rule notices it is inside a quote pair or
 //     backticks and ends at the closing mark; the same text found again by the quote rule has the same value and
 //     is dropped as a duplicate (the more specific kind, Command, wins by priority).
@@ -84,7 +84,7 @@ public enum CopySnippetKind
 /// <summary>A piece of step text worth copying.</summary>
 /// <param name="Kind">What it is.</param>
 /// <param name="Value">Exactly what goes on the clipboard.</param>
-/// <param name="Label">The chip caption ("Copy link", "Copy command", "Copy path", "Copy "…"").</param>
+/// <param name="Label">What copying it is called ("Copy link", "Copy command", "Copy path", "Copy "…""); the Copy button's accessible name.</param>
 public sealed record CopySnippet(CopySnippetKind Kind, string Value, string Label);
 
 /// <summary>

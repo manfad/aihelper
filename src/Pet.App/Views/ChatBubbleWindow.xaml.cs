@@ -78,7 +78,8 @@ public partial class ChatBubbleWindow : Window
     }
 
     /// <summary>
-    /// Ctrl+C copies the first copy chip while no text is selected in the prompt (a selection keeps its normal copy).
+    /// Ctrl+C copies the first snippet block while no text is selected in the prompt or a block (a selection keeps its
+    /// normal copy).
     /// The view model does the copying; this only decides when the key is meant for it.
     /// </summary>
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -93,9 +94,9 @@ public partial class ChatBubbleWindow : Window
             return;
         }
 
-        if (DataContext is ShellViewModel vm && vm.CopyFirstChipCommand.CanExecute(null))
+        if (DataContext is ShellViewModel vm && vm.CopyFirstSnippetCommand.CanExecute(null))
         {
-            vm.CopyFirstChipCommand.Execute(null);
+            vm.CopyFirstSnippetCommand.Execute(null);
             e.Handled = true;
         }
     }

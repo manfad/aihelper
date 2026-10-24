@@ -12,8 +12,8 @@ namespace Pet.Engine;
 /// <item>A step with a proposal: with actions off the proposal is dropped and the step is an ordinary manual step. Else
 /// the policy decides: Blocked raises <see cref="ActionBlocked"/> and the manual step is shown; otherwise the pet moves
 /// beside the target (if any), the runner plans it (an invoke gets the step's resolved element first; a plan with a
-/// problem counts as blocked) and the engine enters Proposing with <see cref="ActionProposed"/>. "Do it for me"
-/// (<see cref="OfferAction"/>) takes the same path from a shown manual step.</item>
+/// problem counts as blocked) and the engine enters Proposing with <see cref="ActionProposed"/>. "Do it for me" and Run
+/// on a command snippet (<see cref="OfferAction"/>) take the same path from a shown manual step or an open card.</item>
 /// <item><see cref="Approve()"/> re-checks the policy with the settings in force now, then Acting; <see cref="Approve(string)"/>
 /// runs an edited command after the policy checked the edited text and its runner planned it again (decision Edited; a
 /// refused edit keeps the card). <see cref="Deny"/> shows the manual step (Waiting) and records Denied.</item>
@@ -104,23 +104,39 @@ public sealed partial class GuidanceEngine
     });
 
     /// <summary>
-    /// "Do it for me" on a shown manual step: offers <paramref name="proposal"/> (built by the shell, typically
-    /// <see cref="ActionProposal.ForElement"/>) through the same policy, plan and card as a model's proposal.
+    /// The user asked the pet to do something for the shown step ("Do it for me", or Run on a command snippet): offers
+    /// <paramref name="proposal"/> (built by the shell, for example with <see cref="ActionProposal.ForElement"/>) through
+    /// the same policy, plan and card as a model's proposal. Works on a shown manual step (Waiting) and while a card is
+    /// open (Proposing): the newer offer replaces the open one, which is recorded as declined. Ignored otherwise.
     /// </summary>
-    public void OfferAction(ActionProposal proposal) => Run(() =>
+    /// <param name="proposal">What to offer.</param>
+    /// <param name="source">Where the request came from, for the trace ("do it for me", "snippet").</param>
+    public void OfferAction(ActionProposal proposal, string source) => Run(() =>
     {
-        if (State != SessionState.Waiting || _step is not { } step || _ready is not { } ready)
+        if (State is not (SessionState.Waiting or SessionState.Proposing) || _step is not { } step || _ready is not { } ready)
         {
             return;
         }
 
         CancelWork();
-        if (Evaluate(proposal) is not { } verdict || Complete(step, proposal, verdict) is not { } offer)
+        if (Evaluate(proposal) is not { } verdict)
         {
             return;
         }
 
-        _trace.Record("proposal", new { source = "do it for me", kind = WireEnum<ActionKind>.ToWire(proposal.Kind) });
+        DiscardOffer();
+        if (Complete(step, proposal, verdict) is not { } offer)
+        {
+            if (State == SessionState.Proposing)
+            {
+                // The open offer is gone and nothing replaces it: the step is a manual step again.
+                ShowManualStep("offer refused");
+            }
+
+            return;
+        }
+
+        _trace.Record("proposal", new { source, kind = WireEnum<ActionKind>.ToWire(proposal.Kind) });
         Propose(offer, ready, raiseStep: false);
     });
 

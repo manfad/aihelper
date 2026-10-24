@@ -84,8 +84,11 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <summary>Raised when the user chooses Quit.</summary>
     public event EventHandler? QuitRequested;
 
-    /// <summary>Raised when the user asks for the settings window (menu, tray, <c>/settings</c>).</summary>
-    public event EventHandler? SettingsRequested;
+    /// <summary>
+    /// Raised when the user asks for the settings window (menu, tray, <c>/settings</c>, the "Open Settings" chip). The
+    /// argument names the section to show ("Actions"), or is null for whatever the window shows.
+    /// </summary>
+    public event EventHandler<string?>? SettingsRequested;
 
     /// <summary>
     /// Raised when the user stops the pet from watching (Pause, Stop, Hide): capture is already revoked, and the shell
@@ -229,7 +232,10 @@ public sealed partial class ShellViewModel : ObservableObject
 
     /// <summary>Opens (or brings forward) the settings window.</summary>
     [RelayCommand]
-    private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
+    private void OpenSettings() => SettingsRequested?.Invoke(this, null);
+
+    /// <summary>Opens (or brings forward) the settings window at the section titled <paramref name="section"/>.</summary>
+    private void OpenSettingsAt(string section) => SettingsRequested?.Invoke(this, section);
 
     [RelayCommand]
     private void Quit() => QuitRequested?.Invoke(this, EventArgs.Empty);

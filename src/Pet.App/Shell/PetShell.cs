@@ -254,7 +254,7 @@ internal sealed class PetShell : IDisposable
 
         // A provider change in Settings applies to the next session: built again once no session exists.
         settings.Changed += OnSettingsChanged;
-        vm.SettingsRequested += (_, _) => OpenSettings();
+        vm.SettingsRequested += (_, section) => OpenSettings(section);
         _engine.StateChanged += (_, e) =>
         {
             if (e.Current == SessionState.Idle)
@@ -410,18 +410,21 @@ internal sealed class PetShell : IDisposable
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => Sync();
 
-    /// <summary>Opens the settings window, or brings the open one forward.</summary>
-    private void OpenSettings()
+    /// <summary>Opens the settings window, or brings the open one forward, at <paramref name="section"/> when one is named.</summary>
+    private void OpenSettings(string? section)
     {
-        if (_settingsWindow is { } open)
+        if (_settingsWindow is null)
         {
-            open.Activate();
-            return;
+            _settingsWindow = new SettingsWindow(new SettingsContext(_settings, _vm, _auditFile, _hotkeys) { Themes = _themes });
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Show();
         }
 
-        _settingsWindow = new SettingsWindow(new SettingsContext(_settings, _vm, _auditFile, _hotkeys) { Themes = _themes });
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
-        _settingsWindow.Show();
+        if (section is not null)
+        {
+            _settingsWindow.ShowSection(section);
+        }
+
         _settingsWindow.Activate();
     }
 
