@@ -23,6 +23,8 @@
 //
 // 13. Dense text beside the target (a paragraph the user is reading): the injected Clutter scorer lowers candidates that
 //     would cover it; without a scorer every spot counts as empty.                                         [Score]
+// 14. The user prefers one side (settings): the injected SideBias raises that side's candidates; it only reorders valid
+//     candidates, so a preferred side that does not fit is still rejected.                                  [Score]
 
 namespace Pet.Common.Geometry;
 
@@ -68,6 +70,10 @@ public enum PlacementSide
 /// Optional scorer: how much text or detail (0–1) a candidate pet rectangle would cover (plan section 3.4, an edge-density
 /// check on the screenshot). Injected so the solver stays pure; null scores every spot as empty.
 /// </param>
+/// <param name="SideBias">
+/// Optional score added per side (the user's preferred side of a target). A preference only: it never makes a rejected
+/// candidate valid. Null adds nothing.
+/// </param>
 public sealed record PlacementRequest(
     PixelRect Target,
     PixelRect WorkArea,
@@ -78,7 +84,8 @@ public sealed record PlacementRequest(
     PixelPoint Current,
     int GapMin,
     int GapMax,
-    Func<PixelRect, double>? Clutter = null);
+    Func<PixelRect, double>? Clutter = null,
+    Func<PlacementSide, double>? SideBias = null);
 
 /// <summary>The solver's answer.</summary>
 /// <param name="Pet">Where the pet window goes (its size is the full or the mini size).</param>
@@ -266,7 +273,8 @@ public static class PlacementSolver
             - (offset / 50.0)
             + (bubbleFits ? 8 : 0)
             - (diagonal ? 4 : 0)
-            - (Array.IndexOf(Order, side) * 0.25);
+            - (Array.IndexOf(Order, side) * 0.25)
+            + (r.SideBias?.Invoke(side) ?? 0);
     }
 
     private static int FreeSpace(PlacementSide side, PixelRect t, PixelRect area)

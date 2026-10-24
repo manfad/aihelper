@@ -125,6 +125,7 @@ public sealed class NoSessionTrace : ISessionTrace
 /// <param name="Events">Window events and local change detection between observations (none: Done only).</param>
 /// <param name="Trace">The session transcript sink (none: discarded).</param>
 /// <param name="Clock">Time source for debounces, bursts and the nudge (default: system time).</param>
+/// <param name="Privacy">Auto-pause sensors: password focus and excluded foreground windows (none: screen models only).</param>
 public sealed record GuidanceServices(
     IVisionModel Model,
     IScreenObserver Observer,
@@ -133,4 +134,5 @@ public sealed record GuidanceServices(
     CaptureGate Gate,
     IScreenEvents? Events = null,
     ISessionTrace? Trace = null,
-    TimeProvider? Clock = null);
+    TimeProvider? Clock = null,
+    IPrivacySensor? Privacy = null);

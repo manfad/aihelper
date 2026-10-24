@@ -24,3 +24,8 @@ SET_WINDOW_POS_FLAGS
 GET_WINDOW_CMD
 WINDOW_DISPLAY_AFFINITY
 VIRTUAL_KEY
+// Global hotkeys (Shell/GlobalHotkeys.cs)
+RegisterHotKey
+UnregisterHotKey
+HOT_KEY_MODIFIERS
+WM_HOTKEY

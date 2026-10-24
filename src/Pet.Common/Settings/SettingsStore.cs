@@ -2,6 +2,18 @@ using System.Text.Json;
 
 namespace Pet.Common.Settings;
 
+/// <summary>Settings before and after one <see cref="SettingsStore.Update"/>.</summary>
+/// <param name="previous">The settings before the change.</param>
+/// <param name="current">The settings after the change.</param>
+public sealed class SettingsChangedEventArgs(PetSettings previous, PetSettings current) : EventArgs
+{
+    /// <summary>The settings before the change.</summary>
+    public PetSettings Previous { get; } = previous;
+
+    /// <summary>The settings after the change.</summary>
+    public PetSettings Current { get; } = current;
+}
+
 /// <summary>
 /// Holds the current <see cref="PetSettings"/> and persists them as JSON. A missing or corrupt file
 /// yields defaults; saving never throws (a failed save only loses the latest change).
@@ -34,11 +46,21 @@ public sealed class SettingsStore
         return Current;
     }
 
-    /// <summary>Applies <paramref name="change"/> to <see cref="Current"/> and saves the result.</summary>
+    /// <summary>Raised after <see cref="Update"/> changed <see cref="Current"/> (on the thread that called it).</summary>
+    public event EventHandler<SettingsChangedEventArgs>? Changed;
+
+    /// <summary>Applies <paramref name="change"/> to <see cref="Current"/>, saves the result and raises <see cref="Changed"/>.</summary>
     public void Update(Func<PetSettings, PetSettings> change)
     {
+        var previous = Current;
         Current = change(Current);
+        if (Current == previous)
+        {
+            return;
+        }
+
         Save(Current);
+        Changed?.Invoke(this, new SettingsChangedEventArgs(previous, Current));
     }
 
     private PetSettings Read()

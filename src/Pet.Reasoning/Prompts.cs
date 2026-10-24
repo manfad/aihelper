@@ -44,6 +44,9 @@ public static partial class Prompts
     /// <summary>Added to a verification call whose image is a close-up of a dialog.</summary>
     public static string VerifyDialogNote => Get("verify-dialog-note");
 
+    /// <summary>Appended to the system prompt when a server cannot take the schema as structured output.</summary>
+    public static string SchemaInPrompt => Get("schema-in-prompt");
+
     /// <summary>The block tagged <c>prompt:<paramref name="id"/></c>.</summary>
     /// <exception cref="InvalidOperationException">The document has no such block (a build or docs mistake).</exception>
     public static string Get(string id) =>

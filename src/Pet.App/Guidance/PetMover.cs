@@ -4,6 +4,7 @@ using Pet.App.Behaviors;
 using Pet.App.Interop;
 using Pet.App.Views;
 using Pet.Common.Geometry;
+using Pet.Common.Settings;
 using Pet.Engine;
 
 namespace Pet.App.Guidance;
@@ -15,10 +16,12 @@ namespace Pet.App.Guidance;
 /// while it moves, faces its direction of travel, and on arrival faces the target; it shrinks to mini size when the
 /// solver says nothing else fits.
 /// </summary>
-internal sealed class PetMover(PetWindow pet, ClickThrough clickThrough, Func<PixelSize> bubbleSize) : IPetMover
+/// <param name="pet">The pet window (its <see cref="PetWindow.Edge"/> is the full size).</param>
+/// <param name="clickThrough">Forced on while moving.</param>
+/// <param name="bubbleSize">The bubble's size for the solver.</param>
+/// <param name="settings">Speed and preferred side, read on every trip (so changes apply to the next one).</param>
+internal sealed class PetMover(PetWindow pet, ClickThrough clickThrough, Func<PixelSize> bubbleSize, Func<PetSettings> settings) : IPetMover
 {
-    private const double FullDips = 128;
-    private const double MiniDips = 64;
     private const double GapMinDips = 12;
     private const double GapMaxDips = 24;
     private static readonly TimeSpan MinDuration = TimeSpan.FromMilliseconds(400);
@@ -40,17 +43,19 @@ internal sealed class PetMover(PetWindow pet, ClickThrough clickThrough, Func<Pi
         var monitor = NativeWindow.MonitorAt(ScreenGeometry.Centre(target));
         var dpi = monitor.Dpi;
         var current = NativeWindow.GetRect(hwnd);
+        var full = pet.Edge;
         var placement = PlacementSolver.Solve(new PlacementRequest(
             target,
             monitor.WorkArea,
             avoid,
-            ScreenGeometry.ToPixels(FullDips, FullDips, dpi),
-            ScreenGeometry.ToPixels(MiniDips, MiniDips, dpi),
+            ScreenGeometry.ToPixels(full, full, dpi),
+            ScreenGeometry.ToPixels(full / 2, full / 2, dpi),
             bubbleSize(),
             current.Location,
             ScreenGeometry.ToPixels(GapMinDips, dpi),
             ScreenGeometry.ToPixels(GapMaxDips, dpi),
-            clutter));
+            clutter,
+            PetMetrics.SideBias(settings().PointerSide)));
 
         pet.IsMini = placement.Mini;
         await GlideAsync(hwnd, current.Location, placement.Pet.Location, cancellationToken);
@@ -92,8 +97,9 @@ internal sealed class PetMover(PetWindow pet, ClickThrough clickThrough, Func<Pi
             return;
         }
 
-        // 400 ms for short hops, growing with distance, capped at 700 ms so it never feels laggy.
-        var duration = TimeSpan.FromMilliseconds(Math.Clamp(MinDuration.TotalMilliseconds + (distance * 0.25), MinDuration.TotalMilliseconds, MaxDuration.TotalMilliseconds));
+        // 400 ms for short hops, growing with distance, capped at 700 ms so it never feels laggy; the speed setting scales it.
+        var factor = PetMetrics.DurationFactor(settings().MovementSpeed);
+        var duration = TimeSpan.FromMilliseconds(factor * Math.Clamp(MinDuration.TotalMilliseconds + (distance * 0.25), MinDuration.TotalMilliseconds, MaxDuration.TotalMilliseconds));
         if (dx != 0)
         {
             pet.FacingLeft = dx < 0;

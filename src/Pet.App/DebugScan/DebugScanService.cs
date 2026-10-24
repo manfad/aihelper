@@ -35,11 +35,20 @@ internal sealed class DebugScanService(
 
         using var permit = gate.BeginOneShot(Destination);
         var exclusions = ExclusionList.From(settings.Current.Exclusions);
-        using var observation = await reader.ReadAsync(scope, exclusions, permit, ownWindowRects());
+        using var raw = await reader.ReadAsync(scope, exclusions, permit, ownWindowRects());
         permit.ThrowIfRevoked();
 
+        // The same opt-in redaction a session applies, so the overlay and saved frames show what a model would get.
+        var redaction = RedactionOptions.From(settings.Current);
+        var redacted = await Task.Run(() => Redactor.Redact(raw.Frame, raw.Model, redaction));
+        var observation = raw with { Model = redacted.Model };
         var json = ScreenModelJson.Serialize(observation.Model);
         var summary = ObservationSummary.Describe(observation, System.Text.Encoding.UTF8.GetByteCount(json));
+        if (redacted.Ran)
+        {
+            summary += $"{Environment.NewLine}Redaction blurred {redacted.Blurred.Count} area(s).";
+        }
+
         overlay.Show(observation.Model, observation.Redacted);
 
         if (settings.Current.SaveDebugFrames)

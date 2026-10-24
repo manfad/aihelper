@@ -56,9 +56,21 @@ public sealed partial class ShellViewModel : ObservableObject
         _debugScan = services.DebugScan;
         _debugFrames = services.DebugFrames;
         _sessions = services.Sessions;
+        _consent = services.Consent;
+        _audit = services.Audit;
         _sessionState = engine.State;
         _isClickThrough = settings.Current.ClickThrough;
         _saveDebugFrames = settings.Current.SaveDebugFrames;
+        _isDebugOverlayOn = settings.Current.ShowDebugOverlay;
+
+        // The settings window writes settings directly; the toggles shown in menus follow.
+        settings.Changed += (_, e) =>
+        {
+            IsClickThrough = e.Current.ClickThrough;
+            SaveDebugFrames = e.Current.SaveDebugFrames;
+            IsDebugOverlayOn = e.Current.ShowDebugOverlay;
+            OnPropertyChanged(nameof(IndicatorText));
+        };
         engine.StateChanged += (_, e) => SessionState = e.Current;
         gate.Changed += (_, _) =>
         {
@@ -70,6 +82,9 @@ public sealed partial class ShellViewModel : ObservableObject
 
     /// <summary>Raised when the user chooses Quit.</summary>
     public event EventHandler? QuitRequested;
+
+    /// <summary>Raised when the user asks for the settings window (menu, tray, <c>/settings</c>).</summary>
+    public event EventHandler? SettingsRequested;
 
     /// <summary>
     /// Raised when the user stops the pet from watching (Pause, Stop, Hide): capture is already revoked, and the shell
@@ -126,6 +141,22 @@ public sealed partial class ShellViewModel : ObservableObject
     private void Send()
     {
         var text = Input.Trim();
+        if (text.Equals("/settings", StringComparison.OrdinalIgnoreCase))
+        {
+            Input = string.Empty;
+            OpenSettings();
+            return;
+        }
+
+        if (text.Equals("/privacy", StringComparison.OrdinalIgnoreCase))
+        {
+            // The same text as Pet.ScanCli --privacy.
+            Input = string.Empty;
+            LastAsk = text;
+            Reply = Pet.Privacy.PrivacyReport.Describe(_settings.Current, _engine.Model, _audit.Count);
+            return;
+        }
+
         if (TryParseScanCommand(text, out var delay))
         {
             LastAsk = text;
@@ -193,13 +224,9 @@ public sealed partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private void ToggleClickThrough() => IsClickThrough = !IsClickThrough;
 
-    /// <summary>Settings window arrives in M5; the command is permanently disabled until then.</summary>
-    [RelayCommand(CanExecute = nameof(CanOpenSettings))]
-    private void OpenSettings()
-    {
-    }
-
-    private static bool CanOpenSettings() => false;
+    /// <summary>Opens (or brings forward) the settings window.</summary>
+    [RelayCommand]
+    private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand]
     private void Quit() => QuitRequested?.Invoke(this, EventArgs.Empty);

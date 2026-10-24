@@ -14,7 +14,9 @@ See `PLAN.md` section 9 for the full plan.
 - The preferred mechanism for complex features is an end-to-end run that leaves a repeatable artifact, not
   per-class unit tests. For M1 that artifact comes from `tools/Pet.ScanCli`, for M2 from `tools/Pet.PlanCli`, for M3
   from the **session transcript** plus `Pet.PlanCli --verify` and the replay scenario, for M4 from
-  **`tools/Pet.EvalCli`** (`eval-report.json` + `eval-summary.md`) plus the transcript.
+  **`tools/Pet.EvalCli`** (`eval-report.json` + `eval-summary.md`) plus the transcript, and for M5 from the **audit
+  log** (`audit.jsonl`, also written by EvalCli), **`Pet.ScanCli --redact`** (`frame-redacted.png`) and the
+  **`/privacy`** text (`Pet.ScanCli --privacy`).
 
 Build (the typecheck; zero warnings, warnings are errors): `dotnet build DesktopPet.sln`
 Run tests: `dotnet test DesktopPet.sln`
@@ -22,6 +24,112 @@ Run tests: `dotnet test DesktopPet.sln`
 If your own `Pet.App` is running from `src\Pet.App\bin\…`, it locks the DLLs and the build fails with MSB3021/MSB3026
 copy errors (none from code). Build into a side folder instead:
 `dotnet build DesktopPet.sln -c Debug -p:BaseOutputPath=obj\vbin\` (git-ignored).
+
+## M5: trust and settings
+
+M5 adds the first-run consent window (per destination, asked again on a provider or endpoint switch), the audit log,
+opt-in redaction, password-field and excluded-app auto-pause, DPAPI key storage, the settings window, global hotkeys,
+pet size / speed / side, server-side refusal fallback on the Anthropic provider and the OpenAI-compatible provider
+(local models). The code author verified only the build (0 warnings) and the offline eval below, including its audit
+lines; **nothing in the app, no capture and no live provider has been run**, so every box below is unverified until
+you work through it.
+
+### The artifacts
+
+- **Audit log, offline:** `dotnet run --project tools/Pet.EvalCli -- --out %TEMP%\aihelper-eval` also writes
+  `audit.jsonl` beside the report, one line per replayed call, exactly as the app writes them (with the replay
+  scenarios: 13 lines, `"provider":"Replay"`, `"offDevice":false`, `"scope":"screen"`, `"redacted":false`,
+  `"requests":null`). The console ends with `Audit: N line(s) in …`.
+- **Audit log, live:** `%LOCALAPPDATA%\aihelper\audit.jsonl` gains one line per planning, verification or clarifying
+  call of a session (and per `Pet.PlanCli` call). No content, no titles, no keys.
+- **Redaction:** `Pet.ScanCli --screen --out <folder> --redact` writes `frame.png` (blackout only) and
+  `frame-redacted.png` (blackout plus both kinds of redaction, whatever the toggles say) and `model-redacted.json`
+  (edit values dropped, blurred OCR words `[redacted]`); `summary.txt` ends with "redaction blurred N area(s)". It
+  captures the screen.
+- **Policy text:** `/privacy` in the bubble and `Pet.ScanCli --privacy` print the same lines (provider and cloud /
+  local, consent, when, storage, redaction, exclusions, auto-pause, hotkeys, audit lines). `--privacy` reads settings
+  only.
+
+### M5 checklist (Pet.App)
+
+Start from a clean state: rename `%LOCALAPPDATA%\aihelper\config.json` (keep it to restore later).
+
+Consent, per provider:
+
+- [ ] First start with the default provider (Anthropic): the consent window opens once. It names Anthropic as a cloud
+      destination, says only Planning / Verifying frames leave, that nothing is stored, how to pause and exclude.
+- [ ] "Not now": the bubble says no provider is chosen; a task replies that no provider is chosen and the indicator
+      never appears (nothing captured). `config.json` has `"Provider": ""` and `"FirstRunDone": true`.
+- [ ] Settings → Provider → Anthropic → Apply: the consent window opens again; Allow stores `CloudConsent.Anthropic`.
+- [ ] Set an Anthropic endpoint and Apply: asked again (new destination).
+- [ ] Replay → Apply: no consent window; a task runs offline.
+- [ ] OpenAI-compatible with `http://localhost:1234` (LM Studio) or `http://localhost:11434` (Ollama) and a vision
+      model id: no consent window; the indicator reads "Local (<model>)". With a non-local endpoint: the window opens
+      for that host; the indicator reads "Cloud (<host>)".
+- [ ] Settings → Privacy → Withdraw all consent, then start a task with a cloud provider: the window opens before
+      anything is captured. Review… shows it again at any time.
+- [ ] Switching provider during a session: the running session keeps its provider; the new one is used (and consent
+      asked) after Stop.
+
+Keys:
+
+- [ ] Paste an Anthropic key, Save: the box empties, the status reads "Using the saved key ••••abcd". `config.json`
+      holds only `AnthropicApiKeyProtected` (a long base64 blob), never the key. A session works without
+      `ANTHROPIC_API_KEY`.
+- [ ] Clear: the status falls back to `ANTHROPIC_API_KEY` (if set) or "No key". Same for the OpenAI-compatible key.
+- [ ] Copy `config.json` to another Windows user or machine: the blob does not decrypt (status "No key").
+- [ ] Test connection (only when you mean to: it sends one short text request): "Connected: … answered", or a clear
+      error for a wrong key (401), a stopped local server, or a bad model id.
+- [ ] No key appears in the audit log, transcripts or debug files (search them for the key's last characters).
+
+Audit:
+
+- [ ] Each planned step adds one line with `"purpose":"plan"`, each model verification `"verify"`, each clarifying
+      call `"clarify"` (with `"images":2` when a close-up was sent). `imageBytes` matches the size of the debug
+      `frame-*.jpg` when frames are saved. Window scope shows `"scope":"window"`, never a title.
+- [ ] Unplug the network during a step: a line with `"outcome":"Unavailable"` and `"requests":2` (one retry).
+- [ ] Pet menu → Open audit log opens it in Notepad. "Delete all frames…" then asks about transcripts and about the
+      audit log separately; "Keep it" keeps the log.
+
+Redaction:
+
+- [ ] With "Blur edit boxes" on, start a task while Notepad (or a browser form) shows text: saved `frame-*.jpg` (frames
+      on) shows the edit area blurred, not black; the audit line says `"redacted":true`.
+- [ ] A step that asks you to type into a box keeps that box readable (and its `value_equals` check still passes).
+- [ ] With "Blur e-mail, phone and card numbers" on, a page showing `someone@example.com`, `+1 555 123 4567` and
+      `4111 1111 1111 1111` has those blurred in the saved frame; `model-*.json` shows `[redacted]` in `"ocr"`.
+- [ ] `Pet.ScanCli --screen --out frames\redact --delay 5 --redact` (move the terminal aside): compare `frame.png` and
+      `frame-redacted.png`.
+
+Auto-pause:
+
+- [ ] During a session, click into a password field (a browser login form, or the Windows sign-in prompt of an app):
+      the session pauses with "Paused: a password field is in front"; the indicator shows Paused and the ring
+      disappears. Resume with the field still focused pauses again at the next look.
+- [ ] During a session, bring an excluded app to the front (KeePass, or a Notepad file named `password.txt`): "Paused:
+      an excluded app is in front".
+- [ ] A UAC prompt still behaves as in M4 (no capture, resumes on the next foreground change).
+
+Hotkeys:
+
+- [ ] Ctrl+Alt+P shows the pet and puts the caret in the bubble from any app; pressed again while the bubble has
+      focus, it hides the pet (and pauses a session). Ctrl+Alt+Space pauses / resumes; Ctrl+Alt+Esc stops. Esc closes
+      the bubble.
+- [ ] Settings → Hotkeys: record a new chord (pressing the current one while recording does not trigger it); Clear
+      removes it; a chord used by another app reports "already used by another app"; two actions with the same chord
+      report the duplicate.
+
+Settings window and pet:
+
+- [ ] Opens from the pet menu, the tray menu and `/settings`; a second request brings the open window forward.
+- [ ] Pet size S / M / L resizes the pet at once (mini placement stays half size); speed changes the glide; preferring
+      Left or Right moves the pet to that side when both fit; always-on-top off lets other windows cover the pet and
+      bubble (the capture pill stays on top).
+- [ ] Exclusion list edits apply at the next look; "Restore suggestions" brings the defaults back.
+- [ ] Advanced: scan limits apply after the current session ends; long edge 800 makes audit `imageBytes` smaller.
+- [ ] Default scope "Ask every time" asks Screen / Pick window / Draw region before a task.
+- [ ] `/privacy` prints the state and matches `Pet.ScanCli --privacy`.
+- [ ] The consent and settings windows never appear in saved frames.
 
 ## M4: resilience
 

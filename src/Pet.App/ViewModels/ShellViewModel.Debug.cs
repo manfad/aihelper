@@ -17,6 +17,7 @@ public sealed partial class ShellViewModel
     private readonly IDebugScan _debugScan;
     private readonly IDebugFrames _debugFrames;
     private readonly ISessionTranscripts _sessions;
+    private readonly IAuditFile _audit;
 
     /// <summary>True from the moment a debug scan is requested (including its delay) until it finishes.</summary>
     [ObservableProperty]
@@ -24,9 +25,11 @@ public sealed partial class ShellViewModel
     [NotifyCanExecuteChangedFor(nameof(ScanNowCommand), nameof(PauseCommand), nameof(TogglePauseCommand), nameof(StopCommand))]
     private bool _isScanning;
 
-    /// <summary>Whether the last scan result is drawn on screen. Session-only.</summary>
+    /// <summary>Persisted: whether the last scan result is drawn on screen.</summary>
     [ObservableProperty]
     private bool _isDebugOverlayOn = true;
+
+    partial void OnIsDebugOverlayOnChanged(bool value) => _settings.Update(s => s with { ShowDebugOverlay = value });
 
     /// <summary>Persisted: also write each scan's redacted frame and model to the frames folder. Off by default.</summary>
     [ObservableProperty]
@@ -75,11 +78,38 @@ public sealed partial class ShellViewModel
     private void OpenSessionsFolder() => _sessions.OpenFolder();
 
     [RelayCommand]
+    private void OpenAuditLog() => _audit.Open();
+
+    /// <summary>
+    /// Deletes every saved frame, then offers (one chip question each, separately confirmed) to delete the session
+    /// transcripts and to clear the audit log.
+    /// </summary>
+    [RelayCommand]
     private void DeleteAllFrames()
     {
         var removed = _debugFrames.DeleteAll();
         LastAsk = "Delete all frames";
-        Reply = removed == 1 ? "Deleted 1 file." : $"Deleted {removed} files.";
+        ClearStep();
+        Reply = (removed == 1 ? "Deleted 1 file." : $"Deleted {removed} files.") + " Delete the session transcripts too?";
+        IsBubbleOpen = IsPetVisible;
+        ShowChoices(("Delete sessions", () => OfferAuditClear(DeletedSessions(_sessions.DeleteAll()))), ("Keep them", () => OfferAuditClear(string.Empty)));
+    }
+
+    private static string DeletedSessions(int removed) => removed == 1 ? "Deleted 1 transcript. " : $"Deleted {removed} transcripts. ";
+
+    private void OfferAuditClear(string before)
+    {
+        var lines = _audit.Count;
+        if (lines == 0)
+        {
+            Reply = before + "The audit log is empty.";
+            return;
+        }
+
+        Reply = before + $"Clear the audit log as well ({lines} line(s))? It holds no content, only what was sent when.";
+        ShowChoices(
+            ("Clear audit log", () => Reply = _audit.Clear() ? "Audit log cleared." : "The audit log is open elsewhere; close it and try again."),
+            ("Keep it", () => Reply = "Kept the audit log."));
     }
 
     private async Task RunScanAsync(TimeSpan delay)

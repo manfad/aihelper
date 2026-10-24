@@ -47,6 +47,7 @@ public sealed partial class GuidanceEngine
     private SessionState _resumeTo;
     private GateMode _gateMode;
     private bool _eventsStarted;
+    private bool _privacyStarted;
 
     /// <summary>Creates the engine.</summary>
     /// <param name="services">Model, observer, resolver, mover, capture gate, screen events, transcript and clock.</param>
@@ -59,6 +60,7 @@ public sealed partial class GuidanceEngine
         _trace = services.Trace ?? NoSessionTrace.Instance;
         _clock = services.Clock ?? TimeProvider.System;
         SubscribeToScreenEvents();
+        SubscribeToPrivacy();
     }
 
     private enum GateMode
@@ -444,6 +446,9 @@ public sealed partial class GuidanceEngine
         using var permit = _services.Gate.TryAcquire() ?? throw new ScreenObservationException("Watching the screen was stopped.");
         var observation = await _services.Observer.ObserveAsync(permit, work);
         work.ThrowIfCancellationRequested();
+
+        // A focused password field pauses the session before this frame can reach the model (plan section 7).
+        ThrowIfPasswordFocused(observation.Screen);
         _lastObservation = observation;
 
         // Only what happens after this look can be the user acting on the step about to be shown.
@@ -550,6 +555,10 @@ public sealed partial class GuidanceEngine
         {
             AwaitScreen(ex);
         }
+        catch (PrivacyPauseException ex) when (!work.IsCancellationRequested)
+        {
+            AutoPause(ex.Reason);
+        }
         catch (Exception ex)
         {
             if (!work.IsCancellationRequested)
@@ -655,6 +664,7 @@ public sealed partial class GuidanceEngine
 
     private void SyncSensors(SessionState state)
     {
+        SyncPrivacy(state.IsRunning());
         if (!state.IsRunning())
         {
             if (_eventsStarted)

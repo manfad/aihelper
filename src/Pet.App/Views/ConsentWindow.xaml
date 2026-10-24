@@ -1,0 +1,36 @@
+<Window x:Class="Pet.App.Views.ConsentWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="aihelper: before I look at your screen"
+        Width="500"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        Topmost="True"
+        ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource SurfaceBrush}">
+    <StackPanel Margin="20">
+        <TextBlock x:Name="Heading"
+                   FontSize="18"
+                   FontWeight="SemiBold"
+                   TextWrapping="Wrap"
+                   Foreground="{StaticResource InkBrush}" />
+
+        <!-- One heading + paragraph per section; the window knows nothing about what each section says. -->
+        <ItemsControl x:Name="Sections" Margin="0,12,0,0" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Margin="0,0,0,12">
+                        <TextBlock FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" Text="{Binding Heading}" />
+                        <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{StaticResource InkBrush}" Text="{Binding Body}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel Margin="0,4,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="DeclineButton" Style="{StaticResource ShellButton}" IsCancel="True" Click="OnDecline" />
+            <Button x:Name="AcceptButton" Style="{StaticResource AccentButton}" IsDefault="True" Click="OnAccept" />
+        </StackPanel>
+    </StackPanel>
+</Window>

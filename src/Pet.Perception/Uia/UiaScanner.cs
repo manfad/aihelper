@@ -28,8 +28,32 @@ public sealed class UiaScanner : IUiTreeScanner, IDisposable
     /// <summary>Creates a scanner with the given (or default) limits.</summary>
     public UiaScanner(ScanLimits? limits = null) => Limits = limits ?? new ScanLimits();
 
-    /// <summary>Caps and budgets in use.</summary>
-    public ScanLimits Limits { get; }
+    /// <summary>Caps and budgets in use. Replaceable between sessions (the next scan uses the new value).</summary>
+    public ScanLimits Limits { get; set; }
+
+    /// <summary>
+    /// True when the element with keyboard focus is a password field (plan section 7, auto-pause). One UI Automation
+    /// read of the focused element (its value is never read); false when nothing is focused or it vanished.
+    /// </summary>
+    /// <param name="permit">Capture permission (UI Automation reads go through the gate).</param>
+    public async Task<bool> IsFocusedPasswordAsync(CapturePermit permit)
+    {
+        permit.ThrowIfRevoked();
+        var lookup = _thread.Run(() =>
+        {
+            permit.ThrowIfRevoked();
+            try
+            {
+                var focused = AutomationElement.FocusedElement;
+                return focused is not null && focused.Current.ProcessId != Environment.ProcessId && focused.Current.IsPassword;
+            }
+            catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+            {
+                return false;
+            }
+        });
+        return await lookup.WaitAsync(LocateTimeout, permit.Token).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
     public async Task<UiScanResult> ScanAsync(UiScanRequest request, CapturePermit permit)

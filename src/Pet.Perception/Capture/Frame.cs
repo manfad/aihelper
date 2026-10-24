@@ -46,6 +46,36 @@ public sealed class Frame : IRedactableFrame, IDisposable
         graphics.FillRectangle(Brushes.Black, local.Left, local.Top, local.Width, local.Height);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Shrinks the area by a factor tied to its height (at least 8, so a line of text becomes two or three rows of colour)
+    /// and draws it back smoothed: unreadable, but the box and its colours stay recognisable.
+    /// </remarks>
+    public void Blur(PixelRect screenRect)
+    {
+        var local = screenRect.Intersect(Rect).Offset(-Rect.Left, -Rect.Top);
+        if (local.IsEmpty)
+        {
+            return;
+        }
+
+        var factor = Math.Clamp(Math.Min(local.Width, local.Height) / 3, 8, 32);
+        var area = new Rectangle(local.Left, local.Top, local.Width, local.Height);
+        using var small = new Bitmap(Math.Max(1, local.Width / factor), Math.Max(1, local.Height / factor), PixelFormat.Format32bppArgb);
+        using (var down = Graphics.FromImage(small))
+        {
+            down.InterpolationMode = InterpolationMode.HighQualityBilinear;
+            down.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            down.DrawImage(Bitmap, new Rectangle(0, 0, small.Width, small.Height), area, GraphicsUnit.Pixel);
+        }
+
+        using var up = Graphics.FromImage(Bitmap);
+        up.InterpolationMode = InterpolationMode.HighQualityBilinear;
+        up.PixelOffsetMode = PixelOffsetMode.Half;
+        up.SetClip(area);
+        up.DrawImage(small, area, new Rectangle(0, 0, small.Width, small.Height), GraphicsUnit.Pixel);
+    }
+
     /// <summary>
     /// Encodes the frame (PNG or JPEG), scaled down so its long edge is at most <paramref name="maxLongEdge"/>
     /// pixels (0 keeps full size). Returns the bytes; the caller decides where they go.

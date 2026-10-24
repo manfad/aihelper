@@ -12,6 +12,7 @@ using Pet.App.Interop;
 using Pet.App.Pickers;
 using Pet.App.ViewModels;
 using Pet.App.Views;
+using Pet.App.Views.Settings;
 using Pet.Common.Geometry;
 using Pet.Common.Reasoning;
 using Pet.Common.Settings;
@@ -23,6 +24,7 @@ using Pet.Perception.Pipeline;
 using Pet.Perception.Tracking;
 using Pet.Perception.Uia;
 using Pet.Privacy;
+using Pet.Reasoning;
 
 namespace Pet.App.Shell;
 
@@ -39,6 +41,8 @@ internal sealed class PetShell : IDisposable
     private static readonly TimeSpan WatchInterval = TimeSpan.FromSeconds(1.5);
 
     private readonly ShellViewModel _vm;
+    private readonly SettingsStore _settings;
+    private readonly SwitchableVisionModel _provider;
     private readonly WindowTracker _tracker;
     private readonly ScreenEvents _screenEvents;
     private readonly PetWindow _pet;
@@ -59,7 +63,14 @@ internal sealed class PetShell : IDisposable
     private readonly List<IDisposable> _behaviours = [];
     private CancellationTokenSource? _homeTrip;
     private FullscreenWatcher? _fullscreen;
+    private readonly FocusEvents _focusEvents;
+    private readonly AuditFile _auditFile;
+    private readonly UiaScanner _scanner;
+    private readonly GlobalHotkeys _hotkeys;
+    private SettingsWindow? _settingsWindow;
     private TaskbarIcon? _tray;
+    private bool _providerStale;
+    private PixelRect? _typingTarget;
 
     /// <summary>Builds the engine, the view model and every surface; nothing is shown until <see cref="Start"/>.</summary>
     /// <param name="settings">Persisted settings.</param>
@@ -74,22 +85,28 @@ internal sealed class PetShell : IDisposable
         SettingsStore settings,
         CaptureGate gate,
         ScreenReader reader,
-        IUiTreeScanner scanner,
+        UiaScanner scanner,
         WindowTracker tracker,
         ChangeDetector detector,
         FallbackScreenCapture capture,
         IVisionModel model)
     {
+        _settings = settings;
         _tracker = tracker;
+        _provider = new SwitchableVisionModel(model);
         _debugWindow = new OverlayWindow();
         _debugOverlay = new DebugOverlay(_debugWindow);
         var frames = new DebugFrameStore(DebugFrameStore.DefaultFolder);
         var transcript = new SessionTranscript(SessionTranscript.DefaultFolder, () => settings.Current.SaveDebugFrames);
+        var audit = new AuditLog(AuditLog.DefaultPath);
+        _auditFile = new AuditFile(audit);
         var services = new ShellServices(
             new ScopePickers(CreatePickerOverlay, Dispatcher.CurrentDispatcher),
             new DebugScanService(gate, reader, settings, _debugOverlay, frames, OwnWindowRects),
             frames,
-            transcript);
+            transcript,
+            new ConsentPrompt(settings, () => _provider),
+            _auditFile);
         _screenEvents = new ScreenEvents(
             tracker,
             detector,
@@ -105,20 +122,30 @@ internal sealed class PetShell : IDisposable
         _bubble = new ChatBubbleWindow();
         _guidanceWindow = new OverlayWindow();
         _guidanceOverlay = new GuidanceOverlay(_guidanceWindow);
-        _mover = new PetMover(_pet, _clickThrough, BubbleSize);
+        _mover = new PetMover(_pet, _clickThrough, BubbleSize, () => settings.Current);
+        _scanner = scanner;
 
         // The engine runs on this (UI) thread's context, so its events arrive where the view model lives.
-        var observer = new ScreenObserver(reader, scanner, settings, () => _vm!.Scope, OwnWindowRects);
+        var observer = new ScreenObserver(reader, scanner, settings, () => _vm!.Scope, OwnWindowRects, () => _typingTarget);
+        var ui = new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher);
+        _focusEvents = new FocusEvents(ui);
+        var privacy = new PrivacySensor(tracker, _focusEvents, scanner, gate, () => ExclusionList.From(settings.Current.Exclusions));
         _engine = new GuidanceEngine(
             new GuidanceServices(
-                new RecordingVisionModel(model, () => settings.Current.SaveDebugFrames, frames),
+                // Debug recording outermost; nothing reaches the provider without consent; every upload is audited
+                // right where it leaves, whichever provider is in use.
+                new RecordingVisionModel(
+                    new ConsentGatedVisionModel(new AuditingVisionModel(_provider, audit), () => settings.Current),
+                    () => settings.Current.SaveDebugFrames,
+                    frames),
                 observer,
                 new TargetResolver(),
                 _mover,
                 gate,
                 _screenEvents,
-                transcript),
-            new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+                transcript,
+                Privacy: privacy),
+            ui);
         var vm = new ShellViewModel(_engine, settings, gate, services);
         _vm = vm;
         _director = new PetAnimationDirector(_sprite, _engine, vm);
@@ -160,6 +187,16 @@ internal sealed class PetShell : IDisposable
         // Guidance: the ring follows the engine's step; the pet goes home when a session ends.
         _guidanceOverlay.Changed += (_, _) => Sync();
         _engine.StepReady += (_, e) => ShowTarget(e.Target, withArrow: true);
+
+        // Redaction keeps the edit box of a "type" step readable, so the step can be checked.
+        _engine.StepReady += (_, e) => _typingTarget = e.Step.Action == StepAction.Type ? e.Target : null;
+        _engine.StateChanged += (_, e) =>
+        {
+            if (e.Current == SessionState.Idle)
+            {
+                _typingTarget = null;
+            }
+        };
         _engine.StateChanged += (_, e) => OnSessionStateChanged(e.Previous, e.Current);
 
         // The transcript says which capture backend served the session, and when it changed (DXGI lost → GDI).
@@ -184,6 +221,29 @@ internal sealed class PetShell : IDisposable
 
         gate.Changed += (_, _) => ReleaseWhenIdle();
         _engine.StateChanged += (_, _) => ReleaseWhenIdle();
+
+        // A provider change in Settings applies to the next session: built again once no session exists.
+        settings.Changed += OnSettingsChanged;
+        vm.SettingsRequested += (_, _) => OpenSettings();
+        _engine.StateChanged += (_, e) =>
+        {
+            if (e.Current == SessionState.Idle)
+            {
+                ApplyProviderWhenIdle();
+            }
+        };
+
+        // Global hotkeys (plan section 3.2): the one place that maps each hotkey to what it does.
+        _hotkeys = new GlobalHotkeys(settings,
+        [
+            (new HotkeyAction("Show / hide the pet and focus the input", h => h.ShowHide, (h, c) => h with { ShowHide = c }), ToggleShowAndFocus),
+            (new HotkeyAction("Pause / resume", h => h.PauseResume, (h, c) => h with { PauseResume = c }), () => Run(vm.TogglePauseCommand)),
+            (new HotkeyAction("Stop the session", h => h.Stop, (h, c) => h with { Stop = c }), () => Run(vm.StopCommand)),
+            (new HotkeyAction("Scan now (debug)", h => h.Scan, (h, c) => h with { Scan = c }), () => Run(vm.ScanNowCommand)),
+        ]);
+
+        ApplyPetSettings(settings.Current);
+        ApplyScanLimits(settings.Current);
     }
 
     /// <summary>The view model shared by every surface.</summary>
@@ -206,6 +266,7 @@ internal sealed class PetShell : IDisposable
 
         _tray = CreateTray();
         Sync();
+        _ = _vm.RunFirstRunAsync();
     }
 
     /// <summary>Brings the pet back (second launch).</summary>
@@ -215,7 +276,10 @@ internal sealed class PetShell : IDisposable
     public void Dispose()
     {
         _vm.PropertyChanged -= OnViewModelChanged;
+        _settings.Changed -= OnSettingsChanged;
+        _hotkeys.Dispose();
         _screenEvents.Stop();
+        _focusEvents.Dispose();
         _tracker.Stop();
         _sprite.Dispose();
         foreach (var behaviour in _behaviours)
@@ -226,6 +290,7 @@ internal sealed class PetShell : IDisposable
         _tray?.Dispose();
         _homeTrip?.Cancel();
         _homeTrip?.Dispose();
+        _settingsWindow?.Close();
         _guidanceWindow.Close();
         _debugWindow.Close();
         _bubble.Close();
@@ -263,6 +328,91 @@ internal sealed class PetShell : IDisposable
         [.. Windows.Where(w => w.IsVisible).Select(w => NativeWindow.GetRect(NativeWindow.HandleOf(w)))];
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => Sync();
+
+    /// <summary>Opens the settings window, or brings the open one forward.</summary>
+    private void OpenSettings()
+    {
+        if (_settingsWindow is { } open)
+        {
+            open.Activate();
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow(new SettingsContext(_settings, _vm, _auditFile, _hotkeys));
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    private void OnSettingsChanged(object? sender, SettingsChangedEventArgs e)
+    {
+        // Cheap changes apply at once; the provider and the scan limits wait for the next session.
+        ApplyPetSettings(e.Current);
+        if (VisionModelRegistry.ProviderSettingsChanged(e.Previous, e.Current) || e.Previous.Scan != e.Current.Scan)
+        {
+            _providerStale = true;
+            ApplyProviderWhenIdle();
+        }
+    }
+
+    /// <summary>Pet size and always-on-top, live. (Speed and preferred side are read by the mover on every trip.)</summary>
+    private void ApplyPetSettings(PetSettings settings)
+    {
+        _pet.Edge = PetMetrics.EdgeDips(settings.PetSize);
+        _pet.Topmost = settings.AlwaysOnTop;
+        _bubble.Topmost = settings.AlwaysOnTop;
+        _bubblePlacement.Refresh();
+    }
+
+    private void ApplyScanLimits(PetSettings settings) => _scanner.Limits = _scanner.Limits with
+    {
+        DeepDepth = settings.Scan.DeepDepth,
+        DeepElementCap = settings.Scan.DeepElementCap,
+        ShallowDepth = settings.Scan.ShallowDepth,
+        ShallowElementCap = settings.Scan.ShallowElementCap,
+    };
+
+    /// <summary>Shows the pet and puts the caret in the bubble's input; when it is already up and focused, hides it.</summary>
+    private void ToggleShowAndFocus()
+    {
+        if (_vm.IsPetVisible && _bubble.IsVisible && _bubble.IsActive)
+        {
+            _vm.HidePetCommand.Execute(null);
+            return;
+        }
+
+        _vm.ShowPetCommand.Execute(null);
+        _vm.IsBubbleOpen = true;
+        if (_bubble.IsVisible)
+        {
+            _bubble.Open();
+        }
+    }
+
+    private static void Run(System.Windows.Input.ICommand command)
+    {
+        if (command.CanExecute(null))
+        {
+            command.Execute(null);
+        }
+    }
+
+    /// <summary>
+    /// Builds the provider again from settings once no session exists (never mid-session), then asks consent if the new
+    /// destination needs it (a switch to a cloud provider or a new endpoint).
+    /// </summary>
+    private void ApplyProviderWhenIdle()
+    {
+        if (!_providerStale || _engine.State != SessionState.Idle)
+        {
+            return;
+        }
+
+        _providerStale = false;
+        ApplyScanLimits(_settings.Current);
+        _provider.Use(VisionModelRegistry.Create(_settings.Current));
+        _ = _vm.ConfirmProviderAsync();
+    }
 
     /// <summary>Applies view-model and full-screen state to every window.</summary>
     private void Sync()

@@ -1,0 +1,27 @@
+<UserControl x:Class="Pet.App.Views.Settings.AdvancedSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Style="{StaticResource SettingsHeading}" Margin="0,0,0,6" Text="UI Automation scan" />
+        <TextBlock Style="{StaticResource SettingsLabel}" Text="Depth of the foreground window and new windows (1–30)" />
+        <TextBox x:Name="DeepDepth" Style="{StaticResource SettingsField}" MinWidth="80" />
+        <TextBlock Style="{StaticResource SettingsLabel}" Text="Controls kept per deep window (20–2000)" />
+        <TextBox x:Name="DeepCap" Style="{StaticResource SettingsField}" MinWidth="80" />
+        <TextBlock Style="{StaticResource SettingsLabel}" Text="Depth of other windows (0–10)" />
+        <TextBox x:Name="ShallowDepth" Style="{StaticResource SettingsField}" MinWidth="80" />
+        <TextBlock Style="{StaticResource SettingsLabel}" Text="Controls kept per other window (0–500)" />
+        <TextBox x:Name="ShallowCap" Style="{StaticResource SettingsField}" MinWidth="80" />
+        <TextBlock Style="{StaticResource SettingsNote}" Text="Scan limits apply to the next session." />
+
+        <TextBlock Style="{StaticResource SettingsHeading}" Text="Screenshot" />
+        <TextBlock Style="{StaticResource SettingsLabel}" Text="Long edge sent to the model, pixels (512–1568)" />
+        <TextBox x:Name="LongEdge" Style="{StaticResource SettingsField}" MinWidth="80" />
+        <TextBlock Style="{StaticResource SettingsNote}" Text="Smaller sends fewer bytes but small labels get harder to read. Applies from the next look at the screen." />
+
+        <Button Style="{StaticResource AccentButton}" Margin="0,8,0,0" HorizontalAlignment="Left" Content="Apply" Click="OnApply" />
+
+        <TextBlock Style="{StaticResource SettingsHeading}" Text="Debugging" />
+        <CheckBox x:Name="OverlayBox" Style="{StaticResource SettingsCheck}" Content="Show the debug overlay (every detected control of the last scan)" Click="OnOverlayChanged" />
+        <TextBlock x:Name="Status" Style="{StaticResource SettingsNote}" Margin="0,8,0,0" />
+    </StackPanel>
+</UserControl>

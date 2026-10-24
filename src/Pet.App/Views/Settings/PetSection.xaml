@@ -1,0 +1,15 @@
+<UserControl x:Class="Pet.App.Views.Settings.PetSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Style="{StaticResource SettingsLabel}" Margin="0,0,0,2" Text="Size" />
+        <ComboBox x:Name="SizeBox" Style="{StaticResource SettingsField}" SelectionChanged="OnChanged" />
+        <TextBlock Style="{StaticResource SettingsLabel}" Text="Movement speed" />
+        <ComboBox x:Name="SpeedBox" Style="{StaticResource SettingsField}" SelectionChanged="OnChanged" />
+        <TextBlock Style="{StaticResource SettingsLabel}" Text="Preferred side of a target" />
+        <ComboBox x:Name="SideBox" Style="{StaticResource SettingsField}" SelectionChanged="OnChanged" />
+        <TextBlock Style="{StaticResource SettingsNote}" Text="A preference only: the pet still never covers the target or the obvious next control." />
+        <CheckBox x:Name="TopmostBox" Style="{StaticResource SettingsCheck}" Content="Always on top" Click="OnChanged" />
+        <CheckBox x:Name="ClickThroughBox" Style="{StaticResource SettingsCheck}" Content="Click-through (hold Ctrl to grab the pet)" Click="OnChanged" />
+    </StackPanel>
+</UserControl>

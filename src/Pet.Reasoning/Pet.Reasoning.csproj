@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Pet.Common\Pet.Common.csproj" />
+    <!-- SecretStore (API keys) and the audit log. -->
+    <ProjectReference Include="..\Pet.Privacy\Pet.Privacy.csproj" />
   </ItemGroup>
 
 </Project>

@@ -32,7 +32,7 @@ internal static class Program
 {
     private const string Usage =
         """
-        Usage: Pet.PlanCli --task "<text>" [--provider Anthropic|Replay] [--scope screen|window:<title>|region:l,t,r,b]
+        Usage: Pet.PlanCli --task "<text>" [--provider Anthropic|OpenAiCompatible|Replay] [--scope screen|window:<title>|region:l,t,r,b]
                            [--out <folder>] [--delay <seconds>] [--history "<done step>"]...
                Pet.PlanCli --verify <step.json> [--model [--task "<text>"] [--provider <name>] [--trigger "<text>"]]
                            [--scope ...] [--out <folder>] [--delay <seconds>] [--history "<done step>"]...
@@ -48,9 +48,14 @@ internal static class Program
           --model             also ask the provider to verify the step (VerifyAsync) from that observation
           --trigger <text>    what made the pet look, passed to the model (default: user pressed Done)
 
-        Anthropic reads ANTHROPIC_API_KEY. The exclusion list from config.json (or the defaults) is applied, and
-        excluded windows are black in frame.jpg.
+        Keys: the one stored (encrypted) from the settings window, else ANTHROPIC_API_KEY / OPENAI_API_KEY.
+        OpenAiCompatible uses OpenAiEndpoint and OpenAiModel from config.json. Every model call adds a line to
+        %LOCALAPPDATA%\aihelper\audit.jsonl. The exclusion list from config.json (or the defaults) is applied, and
+        excluded windows are black in frame.jpg; the redaction toggles from config.json are applied as in the app.
         """;
+
+    /// <summary>The redaction toggles from config.json, applied to every observation.</summary>
+    private static RedactionOptions Redaction { get; set; } = RedactionOptions.None;
 
     private static readonly JsonSerializerOptions Json = new(StepJson.Options)
     {
@@ -68,6 +73,7 @@ internal static class Program
         }
 
         var settings = new SettingsStore(SettingsStore.DefaultPath).Load();
+        Redaction = RedactionOptions.From(settings);
         IVisionModel? provider = null;
         if (options.VerifyStep is null || options.UseModel)
         {
@@ -77,6 +83,9 @@ internal static class Program
                 Console.Error.WriteLine(problem);
                 return 1;
             }
+
+            // Every call is audited in the user's audit log, as the app does.
+            provider = new AuditingVisionModel(provider, new AuditLog(AuditLog.DefaultPath));
         }
 
         var gate = new CaptureGate();
@@ -295,7 +304,10 @@ internal static class Program
     {
         using var observation = await reader.ReadAsync(scope, exclusions, permit);
         permit.ThrowIfRevoked();
-        return (observation.Model, observation.Frame.EncodeForModel());
+
+        // The same opt-in redaction the app applies before upload.
+        var redacted = Redactor.Redact(observation.Frame, observation.Model, Redaction);
+        return (redacted.Model, observation.Frame.EncodeForModel() with { Redacted = redacted.Ran });
     }
 
     /// <summary>The solver with the app's nominal sizes: a 128-DIP pet starting bottom-right, a 300 × 260-DIP bubble.</summary>

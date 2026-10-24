@@ -1,8 +1,10 @@
 using System.Text.Json;
 using Anthropic;
 using Anthropic.Exceptions;
-using Anthropic.Models.Messages;
+using Anthropic.Models.Beta.Messages;
 using Pet.Common.Reasoning;
+using Pet.Common.Settings;
+using Pet.Privacy;
 
 namespace Pet.Reasoning.Providers;
 
@@ -12,7 +14,7 @@ public sealed record AnthropicOptions
     /// <summary>The default model id (no date suffix).</summary>
     public const string DefaultModel = "claude-opus-5-5";
 
-    /// <summary>The environment variable the key comes from in M2 (DPAPI storage arrives with the settings window in M5).</summary>
+    /// <summary>The environment variable the key comes from when none is stored in settings.</summary>
     public const string ApiKeyVariable = "ANTHROPIC_API_KEY";
 
     /// <summary>The API key; null or blank means "not configured". Never logged.</summary>
@@ -21,31 +23,44 @@ public sealed record AnthropicOptions
     /// <summary>Model id.</summary>
     public string Model { get; init; } = DefaultModel;
 
+    /// <summary>API base URL; null uses the SDK's default endpoint.</summary>
+    public string? Endpoint { get; init; }
+
     /// <summary>Per-request client timeout.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(60);
 
     /// <summary>Output token cap per call (thinking included).</summary>
     public int MaxTokens { get; init; } = 4096;
 
-    /// <summary>Options with the key from <see cref="ApiKeyVariable"/>.</summary>
-    public static AnthropicOptions FromEnvironment(string? model) => new()
+    /// <summary>
+    /// Options from settings. The key is the DPAPI-protected one stored in settings when present, else
+    /// <see cref="ApiKeyVariable"/> (<see cref="SecretStore.Resolve"/>).
+    /// </summary>
+    public static AnthropicOptions FromSettings(PetSettings settings) => new()
     {
-        ApiKey = Environment.GetEnvironmentVariable(ApiKeyVariable),
-        Model = string.IsNullOrWhiteSpace(model) ? DefaultModel : model.Trim(),
+        ApiKey = SecretStore.Resolve(settings.AnthropicApiKeyProtected, ApiKeyVariable).Value,
+        Model = string.IsNullOrWhiteSpace(settings.AnthropicModel) ? DefaultModel : settings.AnthropicModel.Trim(),
+        Endpoint = string.IsNullOrWhiteSpace(settings.AnthropicEndpoint) ? null : settings.AnthropicEndpoint.Trim(),
     };
 }
 
 /// <summary>
 /// <see cref="IVisionModel"/> over the official Anthropic .NET SDK (plan section 6.1). One planning call per step (and at
 /// most one verification call) with structured output (the step or verify schema), low effort, the system prompt cached,
-/// and the screenshot as an image block followed by the packed context. A refusal becomes cannot_help (planning) or
-/// not_yet (verifying); a reply that fails validation or hits the token limit gets one repair call. Rate limits are retried twice with back-off, server errors once. Nothing is logged: not the key,
-/// not the image, not the reply.
+/// and the screenshot as an image block followed by the packed context. Calls go through the beta messages path with
+/// server-side refusal fallback (<c>server-side-fallback-2026-07-01</c>, <c>fallbacks: "default"</c>): a policy decline is
+/// answered by a fallback model within the same call, and <see cref="LastUsage"/> names the model that actually answered.
+/// A refusal that survives the fallback becomes cannot_help (planning) or not_yet (verifying); a reply that fails
+/// validation or hits the token limit gets one repair call. Rate limits are retried twice with back-off, server errors once.
+/// Nothing is logged: not the key, not the image, not the reply.
 /// </summary>
-public sealed class AnthropicVisionModel : IVisionModel
+public sealed class AnthropicVisionModel : IVisionModel, IConnectionTest
 {
     /// <summary>Provider name.</summary>
     public const string ProviderName = "Anthropic";
+
+    /// <summary>The beta that enables <c>fallbacks</c> on the messages call.</summary>
+    private const string FallbackBeta = "server-side-fallback-2026-07-01";
 
     private const int MaxRateLimitRetries = 2;
     private const int MaxServerRetries = 1;
@@ -53,15 +68,19 @@ public sealed class AnthropicVisionModel : IVisionModel
     private readonly AnthropicOptions _options;
     private readonly AnthropicClient? _client;
     private readonly PromptBuilder _prompts = new();
+    private UsageMeter _meter;
 
     /// <summary>Creates the provider. Without a key it reports <see cref="SetupProblem"/> and never calls the network.</summary>
     public AnthropicVisionModel(AnthropicOptions options)
     {
         _options = options;
+        _meter = new UsageMeter(options.Model);
         if (!string.IsNullOrWhiteSpace(options.ApiKey))
         {
             // Retries are ours (below), so the SDK's own retry loop is off.
-            _client = new AnthropicClient { ApiKey = options.ApiKey.Trim(), Timeout = options.Timeout, MaxRetries = 0 };
+            _client = options.Endpoint is { } endpoint
+                ? new AnthropicClient { ApiKey = options.ApiKey.Trim(), BaseUrl = endpoint, Timeout = options.Timeout, MaxRetries = 0 }
+                : new AnthropicClient { ApiKey = options.ApiKey.Trim(), Timeout = options.Timeout, MaxRetries = 0 };
         }
     }
 
@@ -75,9 +94,16 @@ public sealed class AnthropicVisionModel : IVisionModel
     public string Model => _options.Model;
 
     /// <inheritdoc />
+    public string? Endpoint => _options.Endpoint;
+
+    /// <inheritdoc />
+    public ModelUsage? LastUsage => _meter.Snapshot();
+
+    /// <inheritdoc />
     public string? SetupProblem => _client is null
-        ? $"I need an Anthropic API key to see and plan. Set the {AnthropicOptions.ApiKeyVariable} environment variable and restart me, "
-            + "or set \"Provider\": \"Replay\" in %LOCALAPPDATA%\\aihelper\\config.json to try the loop offline."
+        ? "I need an Anthropic API key to see and plan. Add one in Settings → Provider (it is stored encrypted for your "
+            + $"Windows user), or set the {AnthropicOptions.ApiKeyVariable} environment variable and restart me. "
+            + "The Replay provider tries the loop offline."
         : null;
 
     /// <inheritdoc />
@@ -106,6 +132,7 @@ public sealed class AnthropicVisionModel : IVisionModel
     private async Task<T> AskAsync<T>(Call<T> call, ModelImage image, string text, CancellationToken cancellationToken)
         where T : class
     {
+        _meter = new UsageMeter(_options.Model);
         var first = await SendAsync(call.System, call.Schema, [image], [text], cancellationToken);
         if (first.Refusal is { } refused)
         {
@@ -138,6 +165,7 @@ public sealed class AnthropicVisionModel : IVisionModel
     /// <inheritdoc />
     public async Task<ClarifyResponse> ResolveAmbiguityAsync(ClarifyRequest request, CancellationToken cancellationToken)
     {
+        _meter = new UsageMeter(_options.Model);
         var reply = await SendAsync(
             PromptBuilder.ClarifySystemPrompt,
             ClarifySchema.AsDictionary(),
@@ -157,6 +185,45 @@ public sealed class AnthropicVisionModel : IVisionModel
             : throw new VisionModelException(VisionModelError.Malformed, $"The model's answer did not fit the clarify format ({parsed.Error}).");
     }
 
+    /// <inheritdoc />
+    public async Task<string> TestConnectionAsync(CancellationToken cancellationToken)
+    {
+        var client = _client ?? throw new VisionModelException(VisionModelError.NotConfigured, SetupProblem!);
+        try
+        {
+            var response = await client.Beta.Messages.Create(
+                new MessageCreateParams
+                {
+                    Model = _options.Model,
+                    MaxTokens = 16,
+                    OutputConfig = new BetaOutputConfig { Effort = Effort.Low },
+                    Messages = [new BetaUserMessageParam { Content = "Reply with the word OK." }],
+                },
+                cancellationToken).ConfigureAwait(false);
+            return $"Connected: {response.Model.Raw()} answered.";
+        }
+        catch (AnthropicUnauthorizedException ex)
+        {
+            throw new VisionModelException(VisionModelError.NotConfigured, "Anthropic rejected the API key.", ex);
+        }
+        catch (AnthropicForbiddenException ex)
+        {
+            throw new VisionModelException(VisionModelError.NotConfigured, "This API key may not use the configured model.", ex);
+        }
+        catch (AnthropicRateLimitException ex)
+        {
+            throw new VisionModelException(VisionModelError.RateLimited, "Anthropic is rate limiting requests right now.", ex);
+        }
+        catch (Exception ex) when (IsTransient(ex))
+        {
+            throw new VisionModelException(VisionModelError.Unavailable, "I can't reach Anthropic right now.", ex);
+        }
+        catch (AnthropicApiException ex)
+        {
+            throw new VisionModelException(VisionModelError.Failed, $"The test call failed: {Shorten(ex.Message)}", ex);
+        }
+    }
+
     private async Task<Reply> SendAsync(
         string system,
         Dictionary<string, JsonElement> schema,
@@ -165,20 +232,25 @@ public sealed class AnthropicVisionModel : IVisionModel
         CancellationToken cancellationToken)
     {
         var client = _client ?? throw new VisionModelException(VisionModelError.NotConfigured, SetupProblem!);
-        var content = new List<ContentBlockParam>(images.Count + texts.Count);
-        content.AddRange(images.Select(image => (ContentBlockParam)new ImageBlockParam
+        var content = new List<BetaContentBlockParam>(images.Count + texts.Count);
+        content.AddRange(images.Select(image => (BetaContentBlockParam)new BetaImageBlockParam
         {
-            Source = new Base64ImageSource { Data = Convert.ToBase64String(image.Bytes), MediaType = image.MediaType },
+            Source = new BetaBase64ImageSource { Data = Convert.ToBase64String(image.Bytes), MediaType = image.MediaType },
         }));
-        content.AddRange(texts.Select(t => (ContentBlockParam)new TextBlockParam { Text = t }));
+        content.AddRange(texts.Select(t => (BetaContentBlockParam)new BetaTextBlockParam { Text = t }));
 
+        // The beta messages path for server-side refusal fallback: a policy decline is answered again by the fallback
+        // model the server picks for its category ("default"), inside the same call. Structured output, low effort,
+        // the cached system prompt and no thinking parameter are as before.
         var parameters = new MessageCreateParams
         {
             Model = _options.Model,
             MaxTokens = _options.MaxTokens,
-            System = new List<TextBlockParam> { new() { Text = system, CacheControl = new CacheControlEphemeral() } },
-            OutputConfig = new OutputConfig { Effort = Effort.Low, Format = new JsonOutputFormat { Schema = schema } },
-            Messages = [new UserMessageParam { Content = content }],
+            System = new List<BetaTextBlockParam> { new() { Text = system, CacheControl = new BetaCacheControlEphemeral() } },
+            OutputConfig = new BetaOutputConfig { Effort = Effort.Low, Format = new BetaJsonOutputFormat { Schema = schema } },
+            Messages = [new BetaUserMessageParam { Content = content }],
+            Betas = [FallbackBeta],
+            Fallbacks = new Default(),
         };
 
         var rateLimited = 0;
@@ -187,7 +259,10 @@ public sealed class AnthropicVisionModel : IVisionModel
         {
             try
             {
-                var response = await client.Messages.Create(parameters, cancellationToken).ConfigureAwait(false);
+                // Counted before it is sent: a request that fails may still have carried the frame.
+                _meter.Requests++;
+                var response = await client.Beta.Messages.Create(parameters, cancellationToken).ConfigureAwait(false);
+                _meter.Add(response);
                 return Interpret(response);
             }
             catch (AnthropicRateLimitException) when (rateLimited < MaxRateLimitRetries)
@@ -229,9 +304,9 @@ public sealed class AnthropicVisionModel : IVisionModel
 
     private static bool IsTransient(Exception ex) => ex is Anthropic5xxException or AnthropicIOException;
 
-    private static Reply Interpret(Message response)
+    private static Reply Interpret(BetaMessage response)
     {
-        var text = string.Concat(response.Content.Select(b => b.TryPickText(out TextBlock? t) ? t.Text : string.Empty));
+        var text = string.Concat(response.Content.Select(b => b.TryPickText(out BetaTextBlock? t) ? t.Text : string.Empty));
         string? stopReason = response.StopReason?.Raw();
         if (stopReason == "refusal")
         {
@@ -247,6 +322,35 @@ public sealed class AnthropicVisionModel : IVisionModel
     private static string Shorten(string message) => message.Length <= 200 ? message : message[..199] + "…";
 
     private sealed record Reply(string Text, bool Truncated, string? Refusal);
+
+    /// <summary>Requests, tokens and the answering model of one public call (repairs and retries included).</summary>
+    private sealed class UsageMeter(string requested)
+    {
+        private string? _served;
+        private bool _fellBack;
+        private long _input;
+        private long _output;
+
+        public int Requests { get; set; }
+
+        /// <summary>Adds one response: its usage, and the model that answered (the fallback's when one took over).</summary>
+        public void Add(BetaMessage response)
+        {
+            _input += response.Usage.InputTokens + (response.Usage.CacheReadInputTokens ?? 0) + (response.Usage.CacheCreationInputTokens ?? 0);
+            _output += response.Usage.OutputTokens;
+            _served = response.Model.Raw();
+            foreach (var block in response.Content)
+            {
+                if (block.TryPickFallback(out BetaFallbackBlock? fallback))
+                {
+                    _fellBack = true;
+                    _served = fallback.To.Model.Raw();
+                }
+            }
+        }
+
+        public ModelUsage Snapshot() => new(_served ?? requested, Requests, Requests > 0 ? _input : null, Requests > 0 ? _output : null, _fellBack);
+    }
 
     /// <summary>What one kind of structured call needs: prompt, schema, parser, refusal mapping and a name for errors.</summary>
     private sealed record Call<T>(
