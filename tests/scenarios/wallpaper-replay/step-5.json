@@ -1,0 +1,15 @@
+{
+  "status": "step",
+  "instruction": "Click one of the pictures under Recent images.",
+  "why": "Clicking a picture makes it your wallpaper straight away.",
+  "target": { "kind": "text", "element_id": null, "text": "Recent images", "point": null, "window_id": null, "confidence": 0.8 },
+  "action": "click",
+  "action_detail": null,
+  "expected": {
+    "description": "Your wallpaper and the preview at the top change to that picture.",
+    "checks": []
+  },
+  "question": null,
+  "options": [],
+  "progress": { "done": 4, "estimated_total": 5 }
+}

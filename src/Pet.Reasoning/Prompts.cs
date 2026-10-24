@@ -23,6 +23,12 @@ public static partial class Prompts
     /// <summary>The repair-turn template.</summary>
     public static string RepairTemplate => Get("repair");
 
+    /// <summary>The verification system prompt.</summary>
+    public static string VerifySystem => Get("verify-system");
+
+    /// <summary>The verification user-turn template.</summary>
+    public static string VerifyUserTemplate => Get("verify-user");
+
     /// <summary>The clarifying system prompt.</summary>
     public static string ClarifySystem => Get("clarify-system");
 

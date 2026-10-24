@@ -20,8 +20,16 @@ public interface IDebugFrames
     int DeleteAll();
 }
 
+/// <summary>The session transcripts folder (written only when "Save debug frames" is on).</summary>
+public interface ISessionTranscripts
+{
+    /// <summary>Opens the folder in Explorer, creating it if needed.</summary>
+    void OpenFolder();
+}
+
 /// <summary>What the shell hands the view model so it never needs to know about windows.</summary>
 /// <param name="ScopePicker">Window and region pickers.</param>
 /// <param name="DebugScan">The one-shot debug scan.</param>
 /// <param name="DebugFrames">The debug frames folder.</param>
-public sealed record ShellServices(IScopePicker ScopePicker, IDebugScan DebugScan, IDebugFrames DebugFrames);
+/// <param name="Sessions">The session transcripts folder.</param>
+public sealed record ShellServices(IScopePicker ScopePicker, IDebugScan DebugScan, IDebugFrames DebugFrames, ISessionTranscripts Sessions);

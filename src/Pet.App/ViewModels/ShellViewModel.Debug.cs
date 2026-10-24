@@ -7,7 +7,8 @@ using Pet.Perception.Pipeline;
 namespace Pet.App.ViewModels;
 
 /// <summary>
-/// M1 debug tools: the one-shot "/scan" command, the debug overlay toggle and debug frame storage.
+/// Debug tools: the one-shot "/scan" command, the debug overlay toggle, debug frame storage and (M3) the session
+/// transcripts folder, written while frame storage is on.
 /// </summary>
 public sealed partial class ShellViewModel
 {
@@ -15,6 +16,7 @@ public sealed partial class ShellViewModel
 
     private readonly IDebugScan _debugScan;
     private readonly IDebugFrames _debugFrames;
+    private readonly ISessionTranscripts _sessions;
 
     /// <summary>True from the moment a debug scan is requested (including its delay) until it finishes.</summary>
     [ObservableProperty]
@@ -68,6 +70,9 @@ public sealed partial class ShellViewModel
 
     [RelayCommand]
     private void OpenFramesFolder() => _debugFrames.OpenFolder();
+
+    [RelayCommand]
+    private void OpenSessionsFolder() => _sessions.OpenFolder();
 
     [RelayCommand]
     private void DeleteAllFrames()

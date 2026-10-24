@@ -21,6 +21,9 @@ internal sealed class UiaWindowWalker
     private readonly CacheRequest _request = UiaNode.CreateCacheRequest();
     private readonly TreeWalker _walker = TreeWalker.ControlViewWalker;
 
+    /// <summary>Elements kept since the scanner last cleared it, by id, so one can be found again without a scan.</summary>
+    public Dictionary<ElementRef, AutomationElement> Seen { get; } = [];
+
     /// <summary>Walks <paramref name="window"/>.</summary>
     /// <param name="window">The window.</param>
     /// <param name="deep">Deep (foreground / recent) or shallow walk.</param>
@@ -88,7 +91,9 @@ internal sealed class UiaWindowWalker
 
                 if (ElementRules.Keep(node, walk.Area, walk.Deep, insideActionable))
                 {
-                    walk.Kept.Add(Describe(node, childPath, precedingText, walk.Window));
+                    var info = Describe(node, childPath, precedingText, walk.Window);
+                    walk.Kept.Add(info);
+                    Seen[info.Id] = node.Element;
                 }
 
                 var actionable = ElementRules.IsActionable(node.Type);
@@ -148,6 +153,9 @@ internal sealed class UiaWindowWalker
             Focused = node.Focused,
             IsPassword = node.IsPassword,
             Patterns = node.Patterns,
+            ToggleState = node.ToggleState,
+            IsSelected = node.IsSelected,
+            Value = node.Value,
             AutomationId = node.AutomationId.Length > 0 ? node.AutomationId : null,
             HelpText = node.HelpText.Length > 0 && node.HelpText != name ? node.HelpText : null,
         };

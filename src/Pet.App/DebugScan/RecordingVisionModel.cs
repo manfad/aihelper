@@ -8,10 +8,11 @@ using Pet.Reasoning;
 namespace Pet.App.DebugScan;
 
 /// <summary>
-/// Decorates any <see cref="IVisionModel"/>: while "Save debug frames" is on, each planning call also writes
-/// <c>frame-&lt;ts&gt;.jpg</c> (what the model saw), <c>model-&lt;ts&gt;.json</c>, <c>request-&lt;ts&gt;.json</c> (the packed text
-/// context, no image bytes, no key) and <c>response-&lt;ts&gt;.json</c> to the frames folder, so real screens can become
-/// <c>tests/scenarios</c> later. Off, it only forwards. It never knows which provider it wraps.
+/// Decorates any <see cref="IVisionModel"/>: while "Save debug frames" is on, each planning and verification call also
+/// writes <c>frame-&lt;ts&gt;.jpg</c> (what the model saw), <c>model-&lt;ts&gt;.json</c>, <c>request-&lt;ts&gt;.json</c> (the packed
+/// text context, no image bytes, no key) and <c>response-&lt;ts&gt;.json</c> to the frames folder (verification stems end in
+/// <c>-verify</c>), so real screens can become <c>tests/scenarios</c> later. Off, it only forwards. It never knows which
+/// provider it wraps.
 /// </summary>
 internal sealed class RecordingVisionModel(IVisionModel inner, Func<bool> enabled, DebugFrameStore store) : IVisionModel
 {
@@ -27,38 +28,11 @@ internal sealed class RecordingVisionModel(IVisionModel inner, Func<bool> enable
     public string? SetupProblem => inner.SetupProblem;
 
     /// <inheritdoc />
-    public async Task<StepResponse> PlanNextStepAsync(PlanRequest request, CancellationToken cancellationToken)
-    {
-        if (!enabled())
-        {
-            return await inner.PlanNextStepAsync(request, cancellationToken);
-        }
-
-        var stem = DateTimeOffset.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
-        string responseJson;
-        try
-        {
-            var step = await inner.PlanNextStepAsync(request, cancellationToken);
-            responseJson = StepJson.Serialize(step);
-            await SaveAsync(stem, request, responseJson);
-            return step;
-        }
-        catch (VisionModelException ex)
-        {
-            responseJson = JsonSerializer.Serialize(new { error = ex.Error.ToString(), message = ex.Message }, StepJson.Options);
-            await SaveAsync(stem, request, responseJson);
-            throw;
-        }
-    }
-
-    /// <inheritdoc />
-    public Task<ClarifyResponse> ResolveAmbiguityAsync(ClarifyRequest request, CancellationToken cancellationToken) =>
-        inner.ResolveAmbiguityAsync(request, cancellationToken);
-
-    private async Task SaveAsync(string stem, PlanRequest request, string responseJson)
-    {
-        var requestJson = JsonSerializer.Serialize(
-            new
+    public Task<StepResponse> PlanNextStepAsync(PlanRequest request, CancellationToken cancellationToken) =>
+        RecordAsync(
+            () => inner.PlanNextStepAsync(request, cancellationToken),
+            StepJson.Serialize,
+            new Exchange(Stem(string.Empty), request.Image, request.Screen, () => new
             {
                 provider = inner.Name,
                 task = request.Task,
@@ -66,18 +40,73 @@ internal sealed class RecordingVisionModel(IVisionModel inner, Func<bool> enable
                 locale = request.Locale,
                 history = request.History,
                 lastOutcome = request.LastOutcome,
-                image = new { mediaType = request.Image.MediaType, width = request.Image.Size.Width, height = request.Image.Size.Height, bytes = request.Image.Bytes.Length },
+                image = Describe(request.Image),
                 system = "docs/PROMPTS.md#prompt:system",
                 text = _prompts.BuildPlanText(request),
-            },
-            StepJson.Options);
+            }));
+
+    /// <inheritdoc />
+    public Task<VerifyResponse> VerifyAsync(VerifyRequest request, CancellationToken cancellationToken) =>
+        RecordAsync(
+            () => inner.VerifyAsync(request, cancellationToken),
+            StepJson.Serialize,
+            new Exchange(Stem("-verify"), request.Image, request.Screen, () => new
+            {
+                provider = inner.Name,
+                task = request.Task,
+                scope = request.ScopeLabel,
+                locale = request.Locale,
+                history = request.History,
+                trigger = request.Trigger,
+                step = request.Step,
+                image = Describe(request.Image),
+                system = "docs/PROMPTS.md#prompt:verify-system",
+                text = _prompts.BuildVerifyText(request),
+            }));
+
+    /// <inheritdoc />
+    public Task<ClarifyResponse> ResolveAmbiguityAsync(ClarifyRequest request, CancellationToken cancellationToken) =>
+        inner.ResolveAmbiguityAsync(request, cancellationToken);
+
+    private static string Stem(string suffix) =>
+        DateTimeOffset.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture) + suffix;
+
+    private static object Describe(ModelImage image) =>
+        new { mediaType = image.MediaType, width = image.Size.Width, height = image.Size.Height, bytes = image.Bytes.Length };
+
+    private async Task<T> RecordAsync<T>(Func<Task<T>> call, Func<T, string> serialize, Exchange exchange)
+    {
+        if (!enabled())
+        {
+            return await call();
+        }
+
         try
         {
-            await store.SaveExchangeAsync(stem, request.Image.Bytes, ScreenModelJson.Serialize(request.Screen, indented: true), requestJson, responseJson);
+            var result = await call();
+            await SaveAsync(exchange, serialize(result));
+            return result;
+        }
+        catch (VisionModelException ex)
+        {
+            await SaveAsync(exchange, JsonSerializer.Serialize(new { error = ex.Error.ToString(), message = ex.Message }, StepJson.Options));
+            throw;
+        }
+    }
+
+    private async Task SaveAsync(Exchange exchange, string responseJson)
+    {
+        try
+        {
+            var requestJson = JsonSerializer.Serialize(exchange.Request(), StepJson.Options);
+            await store.SaveExchangeAsync(exchange.Stem, exchange.Image.Bytes, ScreenModelJson.Serialize(exchange.Screen, indented: true), requestJson, responseJson);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Debug recording is best effort; never break a session over it.
         }
     }
+
+    /// <summary>What one recorded call writes besides its response.</summary>
+    private sealed record Exchange(string Stem, ModelImage Image, ScreenModel Screen, Func<object> Request);
 }

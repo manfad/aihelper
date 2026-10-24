@@ -7,9 +7,9 @@
   "action_detail": null,
   "expected": {
     "description": "The Start menu opens with your pinned apps.",
-    "checks": [ { "type": "element_exists", "name": "Settings", "control_type": "ListItem", "text": null } ]
+    "checks": [ { "type": "element_exists", "name": "Settings", "control_type": null, "text": null } ]
   },
   "question": null,
   "options": [],
-  "progress": { "done": 0, "estimated_total": 4 }
+  "progress": { "done": 0, "estimated_total": 5 }
 }

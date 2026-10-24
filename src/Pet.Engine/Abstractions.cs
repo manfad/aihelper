@@ -18,7 +18,22 @@ public interface IScreenObserver
     /// <param name="cancellationToken">Cancelled when a newer command supersedes this one.</param>
     /// <exception cref="ScreenObservationException">The screen could not be read (scope gone, scan timed out).</exception>
     Task<ScreenObservation> ObserveAsync(CapturePermit permit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Finds one element of the last observation again, cheaply: a single-element lookup by its stable id, no full scan,
+    /// no capture, no model call (plan section 5.4, a moved window). Null when the element is gone.
+    /// </summary>
+    /// <param name="element">The element's stable id.</param>
+    /// <param name="window">The top-level window it lives in.</param>
+    /// <param name="permit">Capture permission (UI Automation reads go through the gate too).</param>
+    /// <param name="cancellationToken">Cancelled when a newer move supersedes this one.</param>
+    Task<ElementLocation?> TryLocateAsync(ElementRef element, nint window, CapturePermit permit, CancellationToken cancellationToken);
 }
+
+/// <summary>Where an element is now.</summary>
+/// <param name="Rect">Its bounding rectangle, physical pixels.</param>
+/// <param name="Offscreen">It is scrolled or clipped out of view.</param>
+public sealed record ElementLocation(PixelRect Rect, bool Offscreen);
 
 /// <summary>The screen could not be read; the message is phrased for the user.</summary>
 public sealed class ScreenObservationException(string message, Exception? inner = null) : Exception(message, inner);
@@ -33,15 +48,52 @@ public interface IPetMover
     Task MoveBesideAsync(PixelRect target, IReadOnlyList<PixelRect> avoid, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// Receives a structured account of a session (the M3 session transcript): state transitions, triggers, check results,
+/// model outcomes, timings and target rectangles. Never images, never keys. Implemented by the shell; calls arrive on the
+/// engine's context and must return quickly.
+/// </summary>
+public interface ISessionTrace
+{
+    /// <summary>A new session for <paramref name="task"/> starts (a new transcript).</summary>
+    void Begin(string task);
+
+    /// <summary>One entry: what happened (<paramref name="kind"/>) and its details (a plain object serializable to JSON).</summary>
+    void Record(string kind, object? data);
+}
+
+/// <summary>Discards the transcript.</summary>
+public sealed class NoSessionTrace : ISessionTrace
+{
+    /// <summary>The shared instance.</summary>
+    public static NoSessionTrace Instance { get; } = new();
+
+    /// <inheritdoc />
+    public void Begin(string task)
+    {
+    }
+
+    /// <inheritdoc />
+    public void Record(string kind, object? data)
+    {
+    }
+}
+
 /// <summary>Everything the engine talks to, as abstractions.</summary>
 /// <param name="Model">The vision model provider.</param>
 /// <param name="Observer">Reads the screen.</param>
 /// <param name="Resolver">Resolves targets against a screen model.</param>
 /// <param name="Mover">Moves the pet.</param>
 /// <param name="Gate">The capture gate the engine opens while it may capture.</param>
+/// <param name="Events">Window events and local change detection between observations (none: Done only).</param>
+/// <param name="Trace">The session transcript sink (none: discarded).</param>
+/// <param name="Clock">Time source for debounces, bursts and the nudge (default: system time).</param>
 public sealed record GuidanceServices(
     IVisionModel Model,
     IScreenObserver Observer,
     Targeting.ITargetResolver Resolver,
     IPetMover Mover,
-    CaptureGate Gate);
+    CaptureGate Gate,
+    IScreenEvents? Events = null,
+    ISessionTrace? Trace = null,
+    TimeProvider? Clock = null);

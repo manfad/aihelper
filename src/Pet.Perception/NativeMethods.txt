@@ -30,6 +30,9 @@ CreateCompatibleDC
 CreateCompatibleBitmap
 SelectObject
 BitBlt
+StretchBlt
+SetStretchBltMode
+SetBrushOrgEx
 DeleteObject
 DeleteDC
 // WinEvent hooks

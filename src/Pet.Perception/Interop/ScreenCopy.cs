@@ -58,4 +58,56 @@ internal static class ScreenCopy
             PInvoke.ReleaseDC(HWND.Null, screen);
         }
     }
+
+    /// <summary>
+    /// Copies <paramref name="rect"/> scaled down to <paramref name="size"/> in one <c>StretchBlt</c> with
+    /// <c>HALFTONE</c> averaging, without ever holding the full-resolution pixels. Same exclusions as <see cref="Copy"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A GDI call failed (for example on the secure desktop).</exception>
+    public static unsafe Bitmap CopyScaled(PixelRect rect, PixelSize size)
+    {
+        var screen = PInvoke.GetDC(HWND.Null);
+        if (screen.IsNull)
+        {
+            throw new InvalidOperationException("GetDC(NULL) failed.");
+        }
+
+        var memory = PInvoke.CreateCompatibleDC(screen);
+        var bitmap = PInvoke.CreateCompatibleBitmap(screen, size.Width, size.Height);
+        try
+        {
+            if (memory.IsNull || bitmap.IsNull)
+            {
+                throw new InvalidOperationException("Could not create a GDI bitmap for the sample.");
+            }
+
+            var previous = PInvoke.SelectObject(memory, bitmap);
+            PInvoke.SetStretchBltMode(memory, STRETCH_BLT_MODE.HALFTONE);
+            PInvoke.SetBrushOrgEx(memory, 0, 0, null);
+            var copied = PInvoke.StretchBlt(
+                memory, 0, 0, size.Width, size.Height, screen, rect.Left, rect.Top, rect.Width, rect.Height,
+                ROP_CODE.SRCCOPY | ROP_CODE.CAPTUREBLT);
+            PInvoke.SelectObject(memory, previous);
+            if (!copied)
+            {
+                throw new InvalidOperationException("StretchBlt from the desktop failed.");
+            }
+
+            return Image.FromHbitmap(bitmap);
+        }
+        finally
+        {
+            if (!bitmap.IsNull)
+            {
+                PInvoke.DeleteObject(bitmap);
+            }
+
+            if (!memory.IsNull)
+            {
+                PInvoke.DeleteDC(memory);
+            }
+
+            PInvoke.ReleaseDC(HWND.Null, screen);
+        }
+    }
 }

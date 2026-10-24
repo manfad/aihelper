@@ -2,7 +2,7 @@ namespace Pet.Common.Reasoning;
 
 /// <summary>
 /// The replaceable brain (plan sections 0.7 and 6.1). Providers know nothing about the engine or the UI; the engine
-/// never knows which provider it has. <c>VerifyAsync</c> joins in M3 together with the verifier and its contract.
+/// never knows which provider it has.
 /// </summary>
 public interface IVisionModel
 {
@@ -21,6 +21,14 @@ public interface IVisionModel
     /// <summary>Plans the next step from the current observation.</summary>
     /// <exception cref="VisionModelException">The provider failed (network, rate limit, malformed output).</exception>
     Task<StepResponse> PlanNextStepAsync(PlanRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Decides whether the user completed the step (plan section 5.3 item 3): verified, off_route (with the next step from
+    /// the current screen), not_yet, or error_dialog (with a step pointing at the dialog's safe choice). The engine calls it
+    /// only after its deterministic checks failed or were inconclusive and the screen changed.
+    /// </summary>
+    /// <exception cref="VisionModelException">The provider failed.</exception>
+    Task<VerifyResponse> VerifyAsync(VerifyRequest request, CancellationToken cancellationToken);
 
     /// <summary>Picks between candidate targets, or returns a question for the user.</summary>
     /// <exception cref="VisionModelException">The provider failed.</exception>

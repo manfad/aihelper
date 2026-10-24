@@ -7,9 +7,12 @@
   "action_detail": null,
   "expected": {
     "description": "The Background page opens with recent images and a Browse photos button.",
-    "checks": [ { "type": "text_visible", "name": null, "control_type": null, "text": "Browse photos" } ]
+    "checks": [
+      { "type": "element_exists", "name": "Browse photos", "control_type": "Button", "text": null },
+      { "type": "text_present", "name": null, "control_type": null, "text": "Recent images" }
+    ]
   },
   "question": null,
   "options": [],
-  "progress": { "done": 3, "estimated_total": 4 }
+  "progress": { "done": 3, "estimated_total": 5 }
 }

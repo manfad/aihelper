@@ -1,8 +1,6 @@
 namespace Pet.Engine;
 
-/// <summary>
-/// Guidance session states (plan section 5.1). M3 adds Verifying between Waiting and the next Planning.
-/// </summary>
+/// <summary>Guidance session states (plan section 5.1).</summary>
 public enum SessionState
 {
     /// <summary>No session. Nothing is observed.</summary>
@@ -17,16 +15,22 @@ public enum SessionState
     /// <summary>The pet travels beside the target.</summary>
     Moving,
 
-    /// <summary>The step is shown and pointed at; the user acts, then presses Done.</summary>
+    /// <summary>
+    /// The step is shown and pointed at; the user acts. Only window events and local change detection run (frames are
+    /// sampled locally and never leave the device).
+    /// </summary>
     Waiting,
+
+    /// <summary>The user acted: a short burst of observations checks the step, then at most one model call (capture allowed).</summary>
+    Verifying,
 
     /// <summary>The pet asked a question (from the model, or which of several candidates).</summary>
     Clarifying,
 
-    /// <summary>Something went wrong (target not found, model error, cannot help).</summary>
+    /// <summary>Something went wrong (target not found, model error, cannot help, the window was minimized).</summary>
     Confused,
 
-    /// <summary>The user paused; capture is torn down. Resume returns to the state it interrupted.</summary>
+    /// <summary>The user paused; capture and sensors are torn down. Resume returns to the state it interrupted.</summary>
     Paused,
 }
 
@@ -39,6 +43,15 @@ public static class SessionStateExtensions
     /// <summary>True while a live session is not paused.</summary>
     public static bool IsRunning(this SessionState state) => state is not (SessionState.Idle or SessionState.Paused);
 
-    /// <summary>True in the states where screen capture is allowed (plan section 5.1 invariants).</summary>
-    public static bool AllowsCapture(this SessionState state) => state is SessionState.Planning or SessionState.Locating;
+    /// <summary>
+    /// True in the states where full screen observations are allowed and frames may go to the model (plan section 5.1
+    /// invariants): Planning, Locating and Verifying.
+    /// </summary>
+    public static bool AllowsCapture(this SessionState state) => state is SessionState.Planning or SessionState.Locating or SessionState.Verifying;
+
+    /// <summary>
+    /// True in the state where only local sensors run: Waiting. The gate is then held open for local use only (change
+    /// detection samples and single-element lookups), under <see cref="GuidanceEngine.WatchDestination"/>.
+    /// </summary>
+    public static bool WatchesLocally(this SessionState state) => state == SessionState.Waiting;
 }

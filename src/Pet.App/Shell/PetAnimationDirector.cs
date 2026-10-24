@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows.Threading;
 using Pet.App.Animation;
 using Pet.App.ViewModels;
 using Pet.Engine;
@@ -7,17 +8,22 @@ namespace Pet.App.Shell;
 
 /// <summary>
 /// Maps engine and shell events to animation states (plan section 3.3) and tells the sprite player:
-/// Planning / Locating = Thinking, Moving = Moving, Waiting = Pointing, Clarifying / Confused = Confused,
-/// Paused = Paused, task complete = Celebrate briefly. Outside a session: thinking while a debug scan runs, otherwise
-/// listening (bubble open) or idle.
+/// Planning / Locating = Thinking, Moving = Moving, Waiting and Verifying = Pointing (the pet keeps still while the user
+/// works and while it checks), Clarifying / Confused = Confused, Paused = Paused. Short flashes on top: Celebrate when a
+/// step is verified or the task is done, Confused when the route changed (off-route, a dialog, a lost target); after a
+/// flash the state's own animation returns (Pointing once the new step is ready). Outside a session: thinking while a
+/// debug scan runs, otherwise listening (bubble open) or idle.
 /// </summary>
 internal sealed class PetAnimationDirector
 {
     private static readonly TimeSpan CelebrateFor = TimeSpan.FromSeconds(1.6);
+    private static readonly TimeSpan StepCelebrateFor = TimeSpan.FromSeconds(1.2);
+    private static readonly TimeSpan ConfusedFor = TimeSpan.FromSeconds(1.2);
 
     private readonly SpritePlayer _player;
     private readonly GuidanceEngine _engine;
     private readonly ShellViewModel _vm;
+    private readonly DispatcherTimer _flash;
     private bool _pointingCancelled;
 
     /// <summary>Subscribes to <paramref name="engine"/> and <paramref name="vm"/>.</summary>
@@ -26,12 +32,26 @@ internal sealed class PetAnimationDirector
         _player = player;
         _engine = engine;
         _vm = vm;
-        engine.StateChanged += (_, _) =>
+        _flash = new DispatcherTimer(DispatcherPriority.Normal);
+        _flash.Tick += (_, _) =>
         {
-            _pointingCancelled = false;
+            _flash.Stop();
             Apply();
         };
-        engine.TaskComplete += (_, _) => _player.PlayFor(AnimationState.Celebrate, CelebrateFor, Rest);
+        engine.StateChanged += (_, e) =>
+        {
+            _pointingCancelled = false;
+            if (e.Current is SessionState.Paused)
+            {
+                // Pause shows at once, whatever was flashing.
+                _flash.Stop();
+            }
+
+            Apply();
+        };
+        engine.TaskComplete += (_, _) => Flash(AnimationState.Celebrate, CelebrateFor);
+        engine.Celebrate += (_, _) => Flash(AnimationState.Celebrate, StepCelebrateFor);
+        engine.Rerouted += (_, _) => Flash(AnimationState.Confused, ConfusedFor);
         vm.PropertyChanged += OnViewModelChanged;
         _player.Play(Rest);
     }
@@ -52,16 +72,25 @@ internal sealed class PetAnimationDirector
     {
         SessionState.Planning or SessionState.Locating => AnimationState.Thinking,
         SessionState.Moving => AnimationState.Moving,
-        SessionState.Waiting => _pointingCancelled ? Rest : AnimationState.Pointing,
+        SessionState.Waiting or SessionState.Verifying => _pointingCancelled ? Rest : AnimationState.Pointing,
         SessionState.Clarifying or SessionState.Confused => AnimationState.Confused,
         SessionState.Paused => _vm.IsScanning ? AnimationState.Thinking : AnimationState.Paused,
         _ => Rest,
     };
 
+    /// <summary>Plays <paramref name="state"/> for <paramref name="duration"/>, then whatever the session state calls for.</summary>
+    private void Flash(AnimationState state, TimeSpan duration)
+    {
+        _flash.Stop();
+        _player.Play(state);
+        _flash.Interval = duration;
+        _flash.Start();
+    }
+
     private void Apply()
     {
-        // A celebration finishes on its own timer.
-        if (_player.State == AnimationState.Celebrate && _engine.State == SessionState.Idle)
+        // A flash finishes on its own timer.
+        if (_flash.IsEnabled)
         {
             return;
         }

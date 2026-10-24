@@ -1,9 +1,13 @@
 using System.Windows.Automation;
 using Pet.Common.Geometry;
+using Pet.Common.Perception;
 
 namespace Pet.Perception.Uia;
 
-/// <summary>The cached properties of one UIA element, read once on the UIA thread.</summary>
+/// <summary>
+/// The cached properties of one UIA element, read once on the UIA thread. Toggle, selection and value states come from
+/// the same cache request (no extra round trip) and are read only when the element supports the pattern.
+/// </summary>
 internal sealed record UiaNode(
     AutomationElement Element,
     string Type,
@@ -15,8 +19,13 @@ internal sealed record UiaNode(
     bool Focused,
     bool IsPassword,
     string HelpText,
-    IReadOnlyList<string> Patterns)
+    IReadOnlyList<string> Patterns,
+    string? ToggleState,
+    bool? IsSelected,
+    string? Value)
 {
+    private static readonly HashSet<string> ValueTypes = new(StringComparer.Ordinal) { "Edit", "ComboBox" };
+
     private static readonly (AutomationProperty Property, string Name)[] PatternProperties =
     [
         (AutomationElement.IsInvokePatternAvailableProperty, "Invoke"),
@@ -47,6 +56,9 @@ internal sealed record UiaNode(
             AutomationElement.HelpTextProperty,
             AutomationElement.IsPasswordProperty,
             AutomationElement.LabeledByProperty,
+            TogglePattern.ToggleStateProperty,
+            SelectionItemPattern.IsSelectedProperty,
+            ValuePattern.ValueProperty,
         })
         {
             request.Add(property);
@@ -81,6 +93,7 @@ internal sealed record UiaNode(
                 }
             }
 
+            var isPassword = cached.IsPassword;
             return new UiaNode(
                 element,
                 type,
@@ -90,15 +103,37 @@ internal sealed record UiaNode(
                 cached.IsEnabled,
                 cached.IsOffscreen,
                 cached.HasKeyboardFocus,
-                cached.IsPassword,
+                isPassword,
                 (cached.HelpText ?? string.Empty).Trim(),
-                patterns);
+                patterns,
+                patterns.Contains("Toggle") ? ReadToggle(element) : null,
+                patterns.Contains("Select") && Cached(element, SelectionItemPattern.IsSelectedProperty) is bool selected ? selected : null,
+                patterns.Contains("Value") && !isPassword && ValueTypes.Contains(type) ? ReadValue(element) : null);
         }
         catch (Exception ex) when (IsGone(ex))
         {
             return null;
         }
     }
+
+    /// <summary>A cached property value, or null when the provider does not support it.</summary>
+    private static object? Cached(AutomationElement element, AutomationProperty property)
+    {
+        var value = element.GetCachedPropertyValue(property, ignoreDefaultValue: true);
+        return ReferenceEquals(value, AutomationElement.NotSupported) ? null : value;
+    }
+
+    private static string? ReadToggle(AutomationElement element) => Cached(element, TogglePattern.ToggleStateProperty) switch
+    {
+        System.Windows.Automation.ToggleState.On => "on",
+        System.Windows.Automation.ToggleState.Off => "off",
+        System.Windows.Automation.ToggleState.Indeterminate => "indeterminate",
+        _ => null,
+    };
+
+    private static string? ReadValue(AutomationElement element) => Cached(element, ValuePattern.ValueProperty) is string value
+        ? value.Length <= UiElementInfo.MaxValueLength ? value : value[..UiElementInfo.MaxValueLength]
+        : null;
 
     /// <summary>The name of the element that labels this one (<c>LabeledBy</c>), or empty. One extra round trip.</summary>
     public string LabeledByName()
@@ -110,6 +145,20 @@ internal sealed record UiaNode(
         catch (Exception ex) when (IsGone(ex))
         {
             return string.Empty;
+        }
+    }
+
+    /// <summary>The element's live rectangle and offscreen flag (one fresh round trip); null when it is gone.</summary>
+    public static UiElementLocation? CurrentLocation(AutomationElement element)
+    {
+        try
+        {
+            var current = element.Current;
+            return new UiElementLocation(ToPixels(current.BoundingRectangle), current.IsOffscreen);
+        }
+        catch (Exception ex) when (IsGone(ex))
+        {
+            return null;
         }
     }
 

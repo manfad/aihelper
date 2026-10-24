@@ -7,13 +7,25 @@ using Pet.Engine;
 namespace Pet.App.ViewModels;
 
 /// <summary>
-/// Guidance session in the bubble: the input starts a task or answers a question, the engine's events fill the step
-/// card (instruction, action badge, expected result, why, progress) and the answer chips, and the step buttons drive
-/// the engine. Before the first session that would send frames off the device, a short consent notice is shown.
+/// Guidance session in the bubble: the input starts a task, answers a question, or (while the user works on a step) tells
+/// the pet how it is going; the engine's events fill the step card (instruction, action badge, expected result, why,
+/// progress), the answer chips and a short feedback line (verified, went another way, a dialog, a nudge), and the step
+/// buttons drive the engine. Before the first session that would send frames off the device, a short consent notice is
+/// shown.
 /// </summary>
 public sealed partial class ShellViewModel
 {
+    private static readonly TimeSpan CelebrationShownFor = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan RerouteShownFor = TimeSpan.FromSeconds(8);
+
     private string? _pendingTask;
+    private CancellationTokenSource? _feedbackTimer;
+    private bool _feedbackSticky;
+
+    /// <summary>Verification feedback shown briefly above the step ("Nice, that's done"); empty when there is none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Heading))]
+    private string _feedback = string.Empty;
 
     /// <summary>Action badge on the step card ("Click", "Type: Vacation photos").</summary>
     [ObservableProperty]
@@ -48,19 +60,23 @@ public sealed partial class ShellViewModel
     /// <summary>True while a session runs (not idle, not paused): the step buttons are shown.</summary>
     public bool IsSessionRunning => SessionState.IsRunning();
 
-    /// <summary>Placeholder of the input: an answer while the pet asks, otherwise a new request.</summary>
+    /// <summary>The step card's heading: the latest feedback while it is shown, otherwise what the user asked.</summary>
+    public string Heading => Feedback.Length > 0 ? Feedback : LastAsk;
+
+    /// <summary>Placeholder of the input: an answer while the pet asks, a note while the user works, otherwise a new request.</summary>
     public string PromptPlaceholder => SessionState switch
     {
         SessionState.Clarifying => "Type your answer…",
         SessionState.Confused => "Tell me what you see, or ask again…",
+        SessionState.Waiting or SessionState.Verifying => "Tell me how it's going, or press Done…",
         _ => "Ask me for help…",
     };
 
-    private bool CanAdvance => SessionState is SessionState.Waiting or SessionState.Moving;
+    private bool CanAdvance => SessionState is SessionState.Waiting or SessionState.Moving or SessionState.Verifying;
 
     private bool CanGoBack => SessionState.IsRunning() && SessionState != SessionState.Planning;
 
-    private bool CanSayNotThere => SessionState is SessionState.Waiting or SessionState.Clarifying or SessionState.Confused;
+    private bool CanSayNotThere => SessionState is SessionState.Waiting or SessionState.Verifying or SessionState.Clarifying or SessionState.Confused;
 
     private bool CanChoose => SessionState == SessionState.Clarifying;
 
@@ -84,6 +100,40 @@ public sealed partial class ShellViewModel
             ClearStep();
             Reply = e.Message;
         };
+        _engine.Celebrate += (_, e) => ShowFeedback(e.Message, CelebrationShownFor);
+        _engine.Rerouted += (_, e) => ShowFeedback(e.Message, RerouteShownFor);
+
+        // A nudge stays until something happens.
+        _engine.Nudge += (_, e) => ShowFeedback(e.Message, null);
+    }
+
+    /// <summary>Shows <paramref name="message"/> as the heading for <paramref name="duration"/>, or until the state moves on.</summary>
+    private void ShowFeedback(string message, TimeSpan? duration)
+    {
+        _feedbackTimer?.Cancel();
+        _feedbackTimer?.Dispose();
+        _feedbackTimer = null;
+        Feedback = message;
+        _feedbackSticky = duration is null;
+        if (duration is { } shownFor)
+        {
+            _feedbackTimer = new CancellationTokenSource();
+            _ = ClearFeedbackAsync(shownFor, _feedbackTimer.Token);
+        }
+    }
+
+    private async Task ClearFeedbackAsync(TimeSpan after, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(after, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        Feedback = string.Empty;
     }
 
     partial void OnSessionStateChanged(SessionState value)
@@ -95,6 +145,13 @@ public sealed partial class ShellViewModel
         BackCommand.NotifyCanExecuteChanged();
         NotThereCommand.NotifyCanExecuteChanged();
         ChooseOptionCommand.NotifyCanExecuteChanged();
+        if ((_feedbackSticky && value != SessionState.Waiting) || value is SessionState.Idle or SessionState.Paused)
+        {
+            _feedbackTimer?.Cancel();
+            _feedbackSticky = false;
+            Feedback = string.Empty;
+        }
+
         if (value is SessionState.Planning)
         {
             // A new step is on its way; the old card would mislead.
@@ -103,11 +160,14 @@ public sealed partial class ShellViewModel
         }
     }
 
-    /// <summary>A question pending: the text answers it. Otherwise it starts a new task (after consent, for cloud).</summary>
+    /// <summary>
+    /// A question pending or a step in progress: the text goes to the engine (an answer, or what the user says about the
+    /// step). Otherwise it starts a new task (after consent, for cloud). Stop ends a session to ask for something else.
+    /// </summary>
     /// <returns>True when the text was taken.</returns>
     private bool Submit(string text)
     {
-        if (SessionState is SessionState.Clarifying or SessionState.Confused)
+        if (SessionState is SessionState.Clarifying or SessionState.Confused or SessionState.Waiting or SessionState.Verifying)
         {
             _engine.Answer(text);
             return true;

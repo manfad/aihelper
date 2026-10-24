@@ -36,6 +36,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private string _input = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Heading))]
     private string _lastAsk = string.Empty;
 
     [ObservableProperty]
@@ -54,6 +55,7 @@ public sealed partial class ShellViewModel : ObservableObject
         _scopePicker = services.ScopePicker;
         _debugScan = services.DebugScan;
         _debugFrames = services.DebugFrames;
+        _sessions = services.Sessions;
         _sessionState = engine.State;
         _isClickThrough = settings.Current.ClickThrough;
         _saveDebugFrames = settings.Current.SaveDebugFrames;
@@ -83,6 +85,7 @@ public sealed partial class ShellViewModel : ObservableObject
         SessionState.Locating => "Finding it…",
         SessionState.Moving => "On my way",
         SessionState.Waiting => "Your turn",
+        SessionState.Verifying => "Checking…",
         SessionState.Clarifying => "Question",
         SessionState.Confused => "Hmm…",
         SessionState.Paused => "Paused",
@@ -90,11 +93,13 @@ public sealed partial class ShellViewModel : ObservableObject
     };
 
     /// <summary>
-    /// Capture indicator text. While the gate is open, who reads the screen comes from the gate (the provider during a
-    /// session, "Local (debug scan)" for a scan). Between captures a live session says it is waiting, not reading.
+    /// Capture indicator text, from the gate: "Reading screen · Cloud (Anthropic)" while the engine may send frames to the
+    /// provider (Planning, Locating, Verifying) or "· Local (debug scan)" for a scan; "Watching · Local" while it waits for
+    /// the user with only local sensors (hooks and the change detector's samples, which never leave the device);
+    /// "Paused"; and "Not reading · …" between those (moving, asking, confused).
     /// </summary>
     public string IndicatorText => _gate.IsOpen
-        ? $"Reading screen · {_gate.Destination ?? "…"}"
+        ? _gate.Destination == GuidanceEngine.WatchDestination ? "Watching · Local" : $"Reading screen · {_gate.Destination ?? "…"}"
         : SessionState == SessionState.Paused
             ? "Paused"
             : $"Not reading · {_engine.Destination}";

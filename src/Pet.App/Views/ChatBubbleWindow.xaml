@@ -27,7 +27,7 @@
         <StackPanel>
             <controls:StepCard Status="{Binding StateLabel}"
                                Progress="{Binding StepProgress}"
-                               Heading="{Binding LastAsk}"
+                               Heading="{Binding Heading}"
                                Badge="{Binding StepBadge}"
                                Body="{Binding Reply}"
                                Detail="{Binding StepExpected}"

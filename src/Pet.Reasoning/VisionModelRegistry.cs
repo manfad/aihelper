@@ -49,6 +49,9 @@ public static class VisionModelRegistry
         public Task<StepResponse> PlanNextStepAsync(PlanRequest request, CancellationToken cancellationToken) =>
             throw new VisionModelException(VisionModelError.NotConfigured, SetupProblem!);
 
+        public Task<VerifyResponse> VerifyAsync(VerifyRequest request, CancellationToken cancellationToken) =>
+            throw new VisionModelException(VisionModelError.NotConfigured, SetupProblem!);
+
         public Task<ClarifyResponse> ResolveAmbiguityAsync(ClarifyRequest request, CancellationToken cancellationToken) =>
             throw new VisionModelException(VisionModelError.NotConfigured, SetupProblem!);
     }
