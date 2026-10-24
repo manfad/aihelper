@@ -8,7 +8,12 @@ namespace Pet.Perception.Change;
 /// </summary>
 /// <param name="Size">Cells across and down.</param>
 /// <param name="Luma">Width × height luma values (0–255), row-major.</param>
-public sealed record LumaSample(PixelSize Size, byte[] Luma)
+/// <param name="Dirty">
+/// Screen rectangles (physical pixels, inside the sampled area) that the capture source reports as changed since its
+/// previous sample, or null when it cannot tell (GDI; the first frame of a desktop duplication). Empty means "nothing
+/// changed".
+/// </param>
+public sealed record LumaSample(PixelSize Size, byte[] Luma, IReadOnlyList<PixelRect>? Dirty = null)
 {
     /// <summary>Fraction (0–1) of cells whose luma differs from <paramref name="other"/> by more than <paramref name="delta"/>.</summary>
     /// <exception cref="ArgumentException">The samples have different sizes.</exception>

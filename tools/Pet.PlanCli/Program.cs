@@ -98,7 +98,8 @@ internal static class Program
 
             var scope = ResolveScope(options.Scope);
             using var scanner = new UiaScanner();
-            var reader = new ScreenReader(new ScreenModelBuilder(scanner, tracker: null, scanner.Limits), new GdiScreenCapture(), new WindowsOcrEngine());
+            using var capture = ScreenCaptures.CreateDefault();
+            var reader = new ScreenReader(new ScreenModelBuilder(scanner, tracker: null, scanner.Limits), capture, new WindowsOcrEngine());
             var exclusions = ExclusionList.From(settings.Exclusions);
             if (options.VerifyStep is { } stepFile)
             {

@@ -17,6 +17,7 @@ using Pet.Common.Reasoning;
 using Pet.Common.Settings;
 using Pet.Engine;
 using Pet.Engine.Targeting;
+using Pet.Perception.Capture;
 using Pet.Perception.Change;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Tracking;
@@ -67,6 +68,7 @@ internal sealed class PetShell : IDisposable
     /// <param name="scanner">The UI Automation scanner behind <paramref name="reader"/> (single-element lookups).</param>
     /// <param name="tracker">WinEvent tracker; started only while something needs it (see <see cref="SyncTracking"/>).</param>
     /// <param name="detector">Local change detector; the engine turns it on while it waits for the user.</param>
+    /// <param name="capture">The screen capture (DXGI with GDI fallback); which backend runs goes into the transcript.</param>
     /// <param name="model">The model provider named in settings.</param>
     public PetShell(
         SettingsStore settings,
@@ -75,6 +77,7 @@ internal sealed class PetShell : IDisposable
         IUiTreeScanner scanner,
         WindowTracker tracker,
         ChangeDetector detector,
+        FallbackScreenCapture capture,
         IVisionModel model)
     {
         _tracker = tracker;
@@ -158,6 +161,16 @@ internal sealed class PetShell : IDisposable
         _guidanceOverlay.Changed += (_, _) => Sync();
         _engine.StepReady += (_, e) => ShowTarget(e.Target, withArrow: true);
         _engine.StateChanged += (_, e) => OnSessionStateChanged(e.Previous, e.Current);
+
+        // The transcript says which capture backend served the session, and when it changed (DXGI lost → GDI).
+        _engine.StateChanged += (_, e) =>
+        {
+            if (e.Previous == SessionState.Idle && e.Current != SessionState.Idle)
+            {
+                transcript.Record("capture", new { backend = capture.Backend ?? "starts with the first observation" });
+            }
+        };
+        capture.BackendChanged += (_, e) => _pet.Dispatcher.BeginInvoke(() => transcript.Record("capture", new { backend = e.Backend, reason = e.Reason }));
     }
 
     /// <summary>The view model shared by every surface.</summary>

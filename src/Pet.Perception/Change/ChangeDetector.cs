@@ -20,8 +20,11 @@ public sealed class ScreenChangeEventArgs(double changedFraction, int hashDistan
 /// downsample of the area (one <c>StretchBlt</c>, never a full-resolution frame) through the <see cref="CaptureGate"/>,
 /// and raises <see cref="Changed"/> when the difference hash moved by more than <see cref="HashThreshold"/> bits or more
 /// than <see cref="FractionThreshold"/> of the cells changed, compared with the reference sample (the first one after
-/// <see cref="Start"/>, then the one that last raised). Samples are compared and dropped in memory; they never leave the
-/// device and are never stored.
+/// <see cref="Start"/>, then the one that last raised). When the capture reports dirty rectangles (DXGI desktop
+/// duplication), those are preferred: the cells they touch are accumulated since the reference, and more than
+/// <see cref="FractionThreshold"/> of the cells is a change (a blinking caret or a spinner keeps touching the same few
+/// cells and never adds up). Samples without that information fall back to the hash. Samples are compared and dropped in
+/// memory; they never leave the device and are never stored.
 /// <para>
 /// Sampling happens only between <see cref="Start"/> and <see cref="Stop"/>, and only while the gate grants a permit.
 /// <see cref="Stop"/> takes effect at once: a sample still being copied is discarded before it is hashed, and no event
@@ -56,6 +59,9 @@ public sealed class ChangeDetector : IDisposable
     private int _generation;
     private bool _running;
     private (LumaSample Sample, ulong Hash)? _reference;
+
+    /// <summary>Sample cells touched by dirty rectangles since the reference (only for captures that report them).</summary>
+    private readonly bool[] _dirtyCells = new bool[SampleSize.Width * SampleSize.Height];
 
     /// <summary>Creates a stopped detector.</summary>
     /// <param name="gate">Every sample needs a permit from it.</param>
@@ -156,7 +162,7 @@ public sealed class ChangeDetector : IDisposable
                 return;
             }
 
-            Compare(sample, generation, permit);
+            Compare(sample, area, generation, permit);
         }
         finally
         {
@@ -164,7 +170,7 @@ public sealed class ChangeDetector : IDisposable
         }
     }
 
-    private void Compare(LumaSample sample, int generation, CapturePermit permit)
+    private void Compare(LumaSample sample, PixelRect area, int generation, CapturePermit permit)
     {
         var hash = sample.DifferenceHash();
         ScreenChangeEventArgs? change = null;
@@ -179,14 +185,29 @@ public sealed class ChangeDetector : IDisposable
             if (_reference is not { } reference)
             {
                 _reference = (sample, hash);
+                Array.Clear(_dirtyCells);
                 return;
             }
 
             var distance = BitOperations.PopCount(hash ^ reference.Hash);
-            var fraction = sample.ChangedFraction(reference.Sample, CellDelta);
-            if (distance > HashThreshold || fraction > FractionThreshold)
+            bool changed;
+            double fraction;
+            if (sample.Dirty is { } dirty)
+            {
+                // The capture says what changed: accumulate the touched cells since the reference.
+                fraction = MarkDirty(dirty, area);
+                changed = fraction > FractionThreshold;
+            }
+            else
+            {
+                fraction = sample.ChangedFraction(reference.Sample, CellDelta);
+                changed = distance > HashThreshold || fraction > FractionThreshold;
+            }
+
+            if (changed)
             {
                 _reference = (sample, hash);
+                Array.Clear(_dirtyCells);
                 change = new ScreenChangeEventArgs(fraction, distance);
             }
         }
@@ -195,6 +216,35 @@ public sealed class ChangeDetector : IDisposable
         {
             _consumer.Post(_ => Raise(change, generation), null);
         }
+    }
+
+    /// <summary>Marks the sample cells <paramref name="dirty"/> touches; returns the fraction of cells marked so far.</summary>
+    private double MarkDirty(IReadOnlyList<PixelRect> dirty, PixelRect area)
+    {
+        var columns = SampleSize.Width;
+        var rows = SampleSize.Height;
+        foreach (var rect in dirty)
+        {
+            var local = rect.Intersect(area);
+            if (local.IsEmpty)
+            {
+                continue;
+            }
+
+            var c0 = (local.Left - area.Left) * columns / area.Width;
+            var c1 = Math.Min(columns - 1, (local.Right - 1 - area.Left) * columns / area.Width);
+            var r0 = (local.Top - area.Top) * rows / area.Height;
+            var r1 = Math.Min(rows - 1, (local.Bottom - 1 - area.Top) * rows / area.Height);
+            for (var r = r0; r <= r1; r++)
+            {
+                for (var c = c0; c <= c1; c++)
+                {
+                    _dirtyCells[(r * columns) + c] = true;
+                }
+            }
+        }
+
+        return _dirtyCells.Count(cell => cell) / (double)_dirtyCells.Length;
     }
 
     private void Raise(ScreenChangeEventArgs change, int generation)
