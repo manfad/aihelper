@@ -17,7 +17,7 @@ See `PLAN.md` section 9 for the full plan.
   **`tools/Pet.EvalCli`** (`eval-report.json` + `eval-summary.md`) plus the transcript, and for M5 from the **audit
   log** (`audit.jsonl`, also written by EvalCli), **`Pet.ScanCli --redact`** (`frame-redacted.png`) and the
   **`/privacy`** text (`Pet.ScanCli --privacy`), and for M6 from **`tools/Pet.SpriteCli`** (`check` report and
-  `sheet` contact sheet).
+  `sheet` contact sheet), and for themes from **`Pet.SpriteCli theme-sheet`** (the Appearance preview of a theme).
 
 Build (the typecheck; zero warnings, warnings are errors): `dotnet build DesktopPet.sln`
 Run tests: `dotnet test DesktopPet.sln`
@@ -76,6 +76,73 @@ for the paste checks and the Replay provider for anything that must not call the
 - [ ] Capture toggle on: tick "Hide the pet from screenshots and screen recordings"; at once, without restarting,
   a new screenshot and a screen recording show none of the pet, bubble, indicator, overlay ring or Settings window.
   Untick it: they are back in the next screenshot.
+
+## Appearance: themes and customization
+
+Themes (token files, `ThemeRegistry`, live apply), the Appearance editor, per-character options and user sprite packs.
+The code author verified the build (0 warnings) and the theme sheets below; **the app was not run**, so every live
+visual and every box in the checklist is unverified until you work through it.
+
+### The artifacts (no window, no capture, no model)
+
+- `dotnet run --project tools/Pet.SpriteCli -- theme-sheet assets/themes/<name>.json --out %TEMP%\aihelper-themes\<name>.png`
+  for `musume`, `musume-dark`, `purple`, `ocean`, `graphite` and `high-contrast`: each renders the Appearance preview
+  (the app's `ThemePreviewStrip` with the app's own button and bubble styles: step card, Done / Skip, a field, the
+  danger / warning / success chips, a sample screen with the ring and arrow), the WCAG checks, what was repaired and a
+  swatch of every token. Each built-in prints `0 repaired, 0 readability warnings`. Look for: readable status line and
+  badge, the ring and arrow in the theme's colours, dark themes with light text everywhere.
+- `… check assets/sprites/musume` now also lists `pack.json` (theme musume and its defaults) and ends with `PASS`. A
+  folder with a broken `pack.json` fails the check; a `theme.json` with bad values lists each repair and readability
+  warning.
+
+### Appearance checklist (Pet.App)
+
+- [ ] First start on a fresh config: the default theme is musume (orange accent, cream bubble, near-black text), not
+  purple. The tray icon's "P" and the capture pill's dot are orange.
+- [ ] Settings → Appearance lists musume, musume-dark, purple, ocean, graphite, high-contrast. Picking each recolours
+  at once, without reopening anything: the bubble (background, border, corner radius, shadow), step card status and
+  badge, Done / Skip and other buttons, the prompt box, the settings window (background, section list, text boxes,
+  drop-downs and their lists), the consent window (Privacy → Review…), the capture pill, the tray icon.
+- [ ] Start a Replay session on each of two themes: the ring, its fill and the arrow use the theme's ring and arrow
+  colours; Pick window… / Draw region… use the accent for the outline and readout.
+- [ ] musume-dark and high-contrast: no dark text on dark backgrounds anywhere in Settings (drop-downs, their open
+  lists, text boxes, check boxes, notes); context menus and tooltips keep the Windows look and stay readable.
+- [ ] Follow Windows light / dark mode: tick it; the picker greys out and the theme is musume or musume-dark per
+  Windows Settings → Personalization → Colors → "Choose your app mode". Switch the Windows mode with Settings open:
+  the pet follows within a second, without restarting. Untick: the picked theme returns.
+- [ ] Editor rows: one per colour token (swatch, hex box, picker), then Corner radius, Font size, Shadow, Font,
+  Scheme. Typing `#12` marks the hex box ("use #RRGGBB or #AARRGGBB") and changes nothing; `#3366CC` updates the swatch
+  and the preview at once. The swatch opens the picker beside it: dragging in the square, the hue bar and the opacity
+  slider updates the hex box and the preview; Esc in the hex box restores the value.
+- [ ] Edits change only the preview; **Apply** shows them in the app; picking another theme or restarting brings back
+  the saved one. **Discard edits** returns the editor to the saved theme.
+- [ ] Built-in themes are read-only: the button reads **Save as…**, the name box suggests `musume-custom`; saving
+  creates the user theme, selects it, and it appears in `%LOCALAPPDATA%\aihelper\themes\`. Saving under a built-in's
+  own name asks first, lists it as "(edited)", and **Reset to built-in** removes the copy and restores the original.
+- [ ] Contrast warning: set Ink to the Surface colour; a red "Readability: Ink on surface 1.0:1 (needs 4.5:1)" line
+  appears; Apply still applies it (then Discard edits).
+- [ ] Duplicate makes "<name> copy"; Delete (user themes only; disabled for built-ins) asks first and removes the file;
+  deleting the theme in use falls back to musume.
+- [ ] Export… writes a complete JSON file; Import… of that file (renamed) adds it under its `name` with " 2" appended
+  if taken. Import a file with a typo'd hex, an unknown key and a missing token: imported, and the status lists each
+  repair. Import a non-JSON or a 200 KB file: "Not imported: …", nothing copied.
+- [ ] A broken current theme (edit its file in the themes folder to `{`, then restart): musume shows and the bubble
+  says why. Open themes folder opens Explorer there.
+
+### Characters checklist (Pet.App)
+
+- [ ] Settings → Pet: Open packs folder opens `%LOCALAPPDATA%\aihelper\sprites\` (created if missing).
+- [ ] Import pack…: choose a copy of `assets\sprites\musume` renamed `musume2`: it is copied (images, JSON, licence and
+  attribution only), selected and shown at once; Remove is enabled for it and disabled for musume and Placeholder.
+  Import a folder without `idle.png`: "Not imported: idle.png is missing …". Import the same folder twice: the second
+  becomes `musume2-2`.
+- [ ] Remove (asks first) deletes the folder; if it was the current character the pet switches to musume.
+- [ ] Per-character options apply at once and are kept per pack (switch packs and back): Blinking Fast blinks every 1.5–3.5
+  s, Slow every 6–12 s; hearts off: a click still squashes but no heart; pout off: five quick clicks do nothing; hover
+  off: no happy look on hover; idle chatter on with 5 min: at most one line per 5 minutes at rest; Hand in the pointing
+  art Right makes the pointing pose stop mirroring (the pet points the other way), Auto restores it.
+- [ ] Use the pack's defaults resets them. A pack whose `pack.json` names a theme other than the current one shows
+  "Use its theme (…)", which switches the theme. A pack folder with a `theme.json` adds "<pack> (pack)" to Appearance.
 
 ## M6: character
 

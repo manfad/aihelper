@@ -7,7 +7,7 @@ namespace Pet.SpriteCli;
 /// <summary>
 /// Sprite pack tools: <c>prepare</c> processes a pack's images once (<see cref="Prepare"/>), <c>check</c> validates a
 /// character and prints a report (<see cref="Check"/>), <c>sheet</c> renders a contact sheet of every state as the app draws
-/// it (<see cref="Sheet"/>). Nothing here opens a window, captures the screen or calls a model.
+/// it (<see cref="Sheet"/>), <c>theme-sheet</c> renders a theme's preview (<see cref="ThemeSheet"/>). Nothing here opens a window, captures the screen or calls a model.
 /// </summary>
 internal static class Program
 {
@@ -16,6 +16,7 @@ internal static class Program
         Usage: Pet.SpriteCli prepare <pack-folder> [--max <px>] [--force]
                Pet.SpriteCli check <pack-folder | Placeholder> [--out <report.txt>]
                Pet.SpriteCli sheet <pack-folder | Placeholder> --out <png>
+               Pet.SpriteCli theme-sheet <theme.json> --out <png>
 
           prepare   one-time processing of a pack's PNGs, rewritten in place: white background removed when an image has
                     no transparency, poses cropped to their common box, squared and bottom-aligned, scaled to at most
@@ -26,6 +27,10 @@ internal static class Program
                     on errors. --out also writes the report to a file.
           sheet     renders every state as the app draws it (pose, mirroring, effects at the anchors, reactions, M
                     size, plus S / M / L) to a PNG, off-screen through the app's own SpriteStage.
+          theme-sheet
+                    renders a theme as Settings → Appearance previews it (the app's ThemePreviewStrip: bubble, step
+                    card, buttons, field, risk colours, ring and arrow), with its readability checks, what was repaired
+                    while reading it and every colour token, to a PNG, off-screen.
 
         <pack-folder> is a folder path, or the name of a folder under the app's assets\sprites; Placeholder is the
         built-in vector figure.
@@ -71,6 +76,8 @@ internal static class Program
             "check" => Check.Run(target, output),
             "sheet" when output is not null => RunSheet(target, output),
             "sheet" => Fail("sheet needs --out <png>."),
+            "theme-sheet" when output is not null => ThemeSheet.Run(target, output),
+            "theme-sheet" => Fail("theme-sheet needs --out <png>."),
             _ => Fail($"Unknown command '{command}'."),
         };
     }

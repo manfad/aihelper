@@ -291,6 +291,15 @@ internal sealed class PetShell : IDisposable
         _behaviours.Add(_fullscreen);
 
         _tray = CreateTray();
+
+        // The tray glyph is drawn in code, so it is redrawn when the theme changes.
+        _themes.Applier.Applied += (_, _) =>
+        {
+            if (_tray is { } tray)
+            {
+                tray.IconSource = TrayGlyph();
+            }
+        };
         Sync();
         _ = _vm.RunFirstRunAsync();
     }
@@ -338,6 +347,15 @@ internal sealed class PetShell : IDisposable
         _pet.Close();
     }
 
+    /// <summary>The tray icon's "P" glyph in the theme's accent (text in its on-accent colour).</summary>
+    private static GeneratedIconSource TrayGlyph() => new()
+    {
+        Text = "P",
+        Foreground = ThemeResources.Brush(ThemeKeys.OnAccent),
+        Background = ThemeResources.Brush(ThemeKeys.Accent),
+        FontWeight = FontWeights.Bold,
+    };
+
     private TaskbarIcon CreateTray()
     {
         var items = new List<Control> { PetMenu.Item("Show pet", _vm.ShowPetCommand), new Separator() };
@@ -345,13 +363,7 @@ internal sealed class PetShell : IDisposable
         var tray = new TaskbarIcon
         {
             ToolTipText = "aihelper",
-            IconSource = new GeneratedIconSource
-            {
-                Text = "P",
-                Foreground = Brushes.White,
-                Background = new SolidColorBrush(Color.FromRgb(0x6D, 0x5B, 0xD0)),
-                FontWeight = FontWeights.Bold,
-            },
+            IconSource = TrayGlyph(),
             ContextMenu = PetMenu.Compose(_vm, items),
             LeftClickCommand = _vm.ShowPetCommand,
             NoLeftClickDelay = true,
