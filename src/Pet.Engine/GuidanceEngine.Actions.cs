@@ -250,7 +250,6 @@ public sealed partial class GuidanceEngine
         var refusal = verdict is ActionVerdict.Blocked blocked ? blocked.Reason : plan?.Problem;
         if (refusal is not null || plan is null)
         {
-            Refuse(proposal, plan, refusal ?? "Actions are turned off in Settings → Actions.");
             if (decision != ActionDecision.Edited)
             {
                 // The original itself may no longer run (settings changed while the card was open): do it by hand.
@@ -258,7 +257,8 @@ public sealed partial class GuidanceEngine
                 ShowManualStep("refused on approval");
             }
 
-            // A refused edit keeps the card, so the text can be corrected or the offer declined.
+            // A refused edit keeps the card (state Proposing), so the text can be corrected or the offer declined.
+            Refuse(proposal, plan, refusal ?? "Actions are turned off in Settings → Actions.");
             return;
         }
 
@@ -280,8 +280,8 @@ public sealed partial class GuidanceEngine
         var runner = _services.Actions?.Invoke().Runners.For(offer.Proposal.Kind);
         if (runner is null)
         {
-            Refuse(offer.Proposal, plan, $"Nothing can run a {WireEnum<ActionKind>.ToWire(offer.Proposal.Kind)} action on this computer.");
             ShowManualStep("no runner");
+            Refuse(offer.Proposal, plan, $"Nothing can run a {WireEnum<ActionKind>.ToWire(offer.Proposal.Kind)} action on this computer.");
             return;
         }
 

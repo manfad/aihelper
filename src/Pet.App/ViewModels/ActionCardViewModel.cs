@@ -70,7 +70,10 @@ public sealed partial class ActionCardViewModel : ObservableObject
         engine.StepReady += (_, e) => OnStep(e.Step);
         engine.StateChanged += (_, e) =>
         {
-            if (e.Current == SessionState.Idle)
+            // An offer that is no longer pending (refused on approval, superseded, paused: Resume shows it again) leaves no
+            // live buttons behind; a finished card stays beside the next step; the session's end closes it.
+            if (e.Current == SessionState.Idle
+                || (Phase == ActionCardPhase.Proposed && e.Current is not (SessionState.Proposing or SessionState.Acting)))
             {
                 Hide();
             }
