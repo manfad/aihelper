@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 using Pet.App.Behaviors;
 using Pet.App.Interop;
 
@@ -10,7 +11,12 @@ namespace Pet.App.Views;
 /// </summary>
 public partial class PetWindow : Window
 {
+    private const double FullSize = 128;
+    private const double MiniSize = 64;
+
     private readonly DragToMove _drag;
+    private bool _facingLeft;
+    private bool _isMini;
 
     /// <summary>Creates the window. Call <see cref="Window.Show"/> to display it.</summary>
     public PetWindow()
@@ -32,6 +38,36 @@ public partial class PetWindow : Window
     {
         get => SpriteHost.Content as UIElement;
         set => SpriteHost.Content = value;
+    }
+
+    /// <summary>Mirrors the sprite horizontally (the character faces left). The sprite itself never knows.</summary>
+    public bool FacingLeft
+    {
+        get => _facingLeft;
+        set
+        {
+            _facingLeft = value;
+            SpriteHost.RenderTransformOrigin = new Point(0.5, 0.5);
+            SpriteHost.RenderTransform = value ? new ScaleTransform(-1, 1) : Transform.Identity;
+        }
+    }
+
+    /// <summary>Mini size (half the width and height) for spots where the full pet does not fit.</summary>
+    public bool IsMini
+    {
+        get => _isMini;
+        set
+        {
+            if (value == _isMini)
+            {
+                return;
+            }
+
+            _isMini = value;
+            Width = value ? MiniSize : FullSize;
+            Height = value ? MiniSize : FullSize;
+            SpriteHost.LayoutTransform = value ? new ScaleTransform(0.5, 0.5) : Transform.Identity;
+        }
     }
 
     /// <inheritdoc />

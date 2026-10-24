@@ -24,8 +24,9 @@ using Pet.Privacy;
 namespace Pet.App.Shell;
 
 /// <summary>
-/// Composes the shell surfaces (pet, chat bubble, capture indicator, debug overlay, picker overlays, tray icon) and
-/// their Win32 behaviours around one <see cref="ShellViewModel"/>, and keeps visibility in sync with it. This is the
+/// Composes the shell surfaces (pet, chat bubble, capture indicator, debug overlay, guidance ring overlay, picker
+/// overlays, tray icon), the guidance engine and its pet mover, and
+/// the Win32 behaviours around one <see cref="ShellViewModel"/>, and keeps visibility in sync with it. This is the
 /// only type that knows the full list of windows.
 /// </summary>
 internal sealed class PetShell : IDisposable
@@ -46,7 +47,13 @@ internal sealed class PetShell : IDisposable
     private readonly KeepPlaced _indicatorPlacement;
     private readonly SpritePlayer _sprite;
     private readonly ClickThrough _clickThrough;
+    private readonly OverlayWindow _guidanceWindow;
+    private readonly GuidanceOverlay _guidanceOverlay;
+    private readonly PetMover _mover;
+    private readonly GuidanceEngine _engine;
+    private readonly PetAnimationDirector _director;
     private readonly List<IDisposable> _behaviours = [];
+    private CancellationTokenSource? _homeTrip;
     private FullscreenWatcher? _fullscreen;
     private TaskbarIcon? _tray;
 
@@ -67,28 +74,33 @@ internal sealed class PetShell : IDisposable
             new DebugScanService(gate, reader, settings, _debugOverlay, frames, OwnWindowRects),
             frames);
 
-        // The engine runs on this (UI) thread's context, so its events arrive where the view model lives.
-        var observer = new ScreenObserver(reader, settings, () => _vm!.Scope, OwnWindowRects);
-        var engine = new GuidanceEngine(
-            new GuidanceServices(model, observer, new TargetResolver(), new StayPutMover(), gate),
-            new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
-        var vm = new ShellViewModel(engine, settings, gate, services);
-        _vm = vm;
-
         var sprite = new VectorPlaceholderSprite();
         _sprite = new SpritePlayer(sprite, TimeSpan.FromMilliseconds(66));
-        _ = new PetAnimationDirector(_sprite, engine, vm);
-
-        _pet = new PetWindow { DataContext = vm, Sprite = sprite.View };
-        _pet.ContextMenu = PetMenu.Compose(vm, PetMenu.SessionItems(vm));
+        _pet = new PetWindow { Sprite = sprite.View };
         _petPlacement = new PetPlacement(_pet, settings);
-        _pet.SourceInitialized += (_, _) => _petPlacement.Restore();
-        _pet.Clicked += (_, _) => vm.ToggleBubbleCommand.Execute(null);
-        _pet.Dropped += (_, _) => _petPlacement.Commit();
         _clickThrough = new ClickThrough(_pet);
         _behaviours.Add(_clickThrough);
+        _bubble = new ChatBubbleWindow();
+        _guidanceWindow = new OverlayWindow();
+        _guidanceOverlay = new GuidanceOverlay(_guidanceWindow);
+        _mover = new PetMover(_pet, _clickThrough, BubbleSize);
 
-        _bubble = new ChatBubbleWindow { DataContext = vm };
+        // The engine runs on this (UI) thread's context, so its events arrive where the view model lives.
+        var observer = new ScreenObserver(reader, settings, () => _vm!.Scope, OwnWindowRects);
+        _engine = new GuidanceEngine(
+            new GuidanceServices(model, observer, new TargetResolver(), _mover, gate),
+            new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+        var vm = new ShellViewModel(_engine, settings, gate, services);
+        _vm = vm;
+        _director = new PetAnimationDirector(_sprite, _engine, vm);
+
+        _pet.DataContext = vm;
+        _pet.ContextMenu = PetMenu.Compose(vm, PetMenu.SessionItems(vm));
+        _pet.SourceInitialized += (_, _) => _petPlacement.Restore();
+        _pet.Clicked += (_, _) => vm.ToggleBubbleCommand.Execute(null);
+        _pet.Dropped += (_, _) => OnPetDropped();
+
+        _bubble.DataContext = vm;
         _bubblePlacement = new KeepPlaced(_bubble, PlaceBubble);
         _pet.LocationChanged += (_, _) => _bubblePlacement.Refresh();
 
@@ -106,8 +118,17 @@ internal sealed class PetShell : IDisposable
         tracker.WindowGone += (_, e) => _debugOverlay.RemoveWindow(e.Hwnd);
         tracker.WindowMinimized += (_, e) => _debugOverlay.RemoveWindow(e.Hwnd);
         _debugOverlay.Changed += (_, _) => Sync();
-        vm.WatchingStopped += (_, _) => _debugOverlay.Clear();
+        vm.WatchingStopped += (_, _) =>
+        {
+            _debugOverlay.Clear();
+            _guidanceOverlay.Clear();
+        };
         vm.PropertyChanged += OnViewModelChanged;
+
+        // Guidance: the ring follows the engine's step; the pet goes home when a session ends.
+        _guidanceOverlay.Changed += (_, _) => Sync();
+        _engine.StepReady += (_, e) => ShowTarget(e.Target, withArrow: true);
+        _engine.StateChanged += (_, e) => OnSessionStateChanged(e.Previous, e.Current);
     }
 
     /// <summary>The view model shared by every surface.</summary>
@@ -147,6 +168,9 @@ internal sealed class PetShell : IDisposable
         }
 
         _tray?.Dispose();
+        _homeTrip?.Cancel();
+        _homeTrip?.Dispose();
+        _guidanceWindow.Close();
         _debugWindow.Close();
         _bubble.Close();
         _indicator.Close();
@@ -203,6 +227,7 @@ internal sealed class PetShell : IDisposable
 
         SetVisible(_indicator, _vm.IsIndicatorVisible);
         SetVisible(_debugWindow, _vm.IsDebugOverlayOn && _debugOverlay.HasResult);
+        SetVisible(_guidanceWindow, _guidanceOverlay.HasContent);
         _clickThrough.Enabled = _vm.IsClickThrough;
         SyncTracking();
     }
@@ -235,6 +260,70 @@ internal sealed class PetShell : IDisposable
         {
             window.Hide();
         }
+    }
+
+    /// <summary>Rings the step's target (with the arrow from the pet's hand unless the user moved the pet away).</summary>
+    private void ShowTarget(PixelRect? target, bool withArrow)
+    {
+        if (target is not { } rect)
+        {
+            _guidanceOverlay.Clear();
+            return;
+        }
+
+        var dpi = NativeWindow.MonitorAt(ScreenGeometry.Centre(rect)).Dpi;
+        _guidanceOverlay.Show(rect, withArrow ? _mover.HandAnchor() : null, dpi);
+    }
+
+    /// <summary>Dropping the pet remembers the spot; during a step it also drops the pointing pose (the ring stays).</summary>
+    private void OnPetDropped()
+    {
+        _petPlacement.Commit();
+        if (_engine.State == SessionState.Waiting && _guidanceOverlay.Target is { } target)
+        {
+            _director.CancelPointing();
+            ShowTarget(target, withArrow: false);
+        }
+    }
+
+    private void OnSessionStateChanged(SessionState previous, SessionState current)
+    {
+        if (current != SessionState.Waiting)
+        {
+            _guidanceOverlay.Clear();
+        }
+
+        _homeTrip?.Cancel();
+        _homeTrip?.Dispose();
+        _homeTrip = null;
+        if (current == SessionState.Idle && previous != SessionState.Idle)
+        {
+            // The session is over: glide back to the resting spot at full size.
+            _pet.IsMini = false;
+            _homeTrip = new CancellationTokenSource();
+            _ = ReturnHomeAsync(_homeTrip.Token);
+        }
+    }
+
+    private async Task ReturnHomeAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _mover.ReturnHomeAsync(_petPlacement.Home(), cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // A new session started; it moves the pet itself.
+        }
+    }
+
+    /// <summary>The bubble's size in physical pixels for the placement solver (its nominal size while hidden).</summary>
+    private PixelSize BubbleSize()
+    {
+        var hwnd = NativeWindow.HandleOf(_bubble);
+        var dpi = hwnd != 0 ? NativeWindow.DpiOf(hwnd) : NativeWindow.PrimaryMonitor().Dpi;
+        var height = _bubble.IsVisible && _bubble.ActualHeight > 0 ? _bubble.ActualHeight : 260;
+        return ScreenGeometry.ToPixels(_bubble.Width, height, dpi);
     }
 
     private PixelPoint PlaceBubble(PixelSize size)

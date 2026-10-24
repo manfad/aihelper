@@ -45,6 +45,38 @@ public static class ScreenGeometry
         return new PixelPoint(x, y);
     }
 
+    /// <summary>The rectangle grown by <paramref name="by"/> pixels on every side (shrunk when negative, never below empty).</summary>
+    public static PixelRect Inflate(PixelRect rect, int by) =>
+        new(rect.Left - by, rect.Top - by, Math.Max(0, rect.Width + (2 * by)), Math.Max(0, rect.Height + (2 * by)));
+
+    /// <summary>The centre of a rectangle.</summary>
+    public static PixelPoint Centre(PixelRect rect) => new(rect.Left + (rect.Width / 2), rect.Top + (rect.Height / 2));
+
+    /// <summary>
+    /// The point on the outline of <paramref name="rect"/> nearest to <paramref name="point"/> (for an arrow that should
+    /// end at the edge of a highlight). A point inside the rectangle maps to the nearest edge.
+    /// </summary>
+    public static PixelPoint NearestEdgePoint(PixelRect rect, PixelPoint point)
+    {
+        var x = Math.Clamp(point.X, rect.Left, rect.Right);
+        var y = Math.Clamp(point.Y, rect.Top, rect.Bottom);
+        if (x != point.X || y != point.Y)
+        {
+            return new PixelPoint(x, y);
+        }
+
+        // Inside: snap to the closest side.
+        var toLeft = point.X - rect.Left;
+        var toRight = rect.Right - point.X;
+        var toTop = point.Y - rect.Top;
+        var toBottom = rect.Bottom - point.Y;
+        var min = Math.Min(Math.Min(toLeft, toRight), Math.Min(toTop, toBottom));
+        return min == toLeft ? new PixelPoint(rect.Left, point.Y)
+            : min == toRight ? new PixelPoint(rect.Right, point.Y)
+            : min == toTop ? new PixelPoint(point.X, rect.Top)
+            : new PixelPoint(point.X, rect.Bottom);
+    }
+
     /// <summary>Position for a rectangle of <paramref name="size"/> in the bottom-right corner of <paramref name="area"/>.</summary>
     public static PixelPoint BottomRight(PixelSize size, PixelRect area, int margin) =>
         new(area.Right - size.Width - margin, area.Bottom - size.Height - margin);
