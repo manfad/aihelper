@@ -10,7 +10,8 @@ namespace Pet.App.Guidance;
 /// <summary>
 /// Adapts the perception sensors to the engine's <see cref="IScreenEvents"/>: the M1 <see cref="WindowTracker"/> (WinEvent
 /// hooks, already coalesced onto the UI context) and the <see cref="ChangeDetector"/> (hash of a 64 × 36 downsample of the
-/// scope area). It adds window titles and process names, drops moves of minimized windows, and forwards nothing outside
+/// scope area). It adds window titles and process names, drops moves of minimized windows and appearances of windows the
+/// scanner would not list (tooltips, hidden helpers), and forwards nothing outside
 /// <see cref="Start"/> … <see cref="Stop"/>. The hooks themselves are installed by the shell whenever
 /// <see cref="IsStarted"/> (or a debug tool) needs them; <see cref="ActiveChanged"/> tells it when to look again.
 /// Use on the UI thread.
@@ -32,7 +33,14 @@ internal sealed class ScreenEvents : IScreenEvents
         _scope = scope;
         _excluded = excluded;
         tracker.ForegroundChanged += (_, e) => Forward(ForegroundChanged, e.Hwnd);
-        tracker.WindowAppeared += (_, e) => Forward(WindowAppeared, e.Hwnd);
+        tracker.WindowAppeared += (_, e) =>
+        {
+            // Tooltips and hidden helper windows show up too; only windows the scanner would list count.
+            if (TopLevelWindows.IsListed(e.Hwnd))
+            {
+                Forward(WindowAppeared, e.Hwnd);
+            }
+        };
         tracker.WindowGone += (_, e) =>
         {
             // A destroyed window can no longer be described.

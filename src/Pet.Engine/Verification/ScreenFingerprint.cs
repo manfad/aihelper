@@ -10,10 +10,13 @@ namespace Pet.Engine.Verification;
 /// window's handle, title and frame, and (for windows walked completely) every element's id, rectangle and state
 /// (enabled, offscreen, toggle, selected, value). Two scans of an unchanged screen give the same fingerprint; any
 /// window, page, menu or control-state change gives another. Windows whose walk timed out or was truncated contribute
-/// only their frame, so a partial walk does not look like a change. Values are hashed, never kept.
+/// only their frame, so a partial walk does not look like a change, and so does the taskbar, whose clock and tray icons
+/// change on their own. Values are hashed, never kept.
 /// </summary>
 public static class ScreenFingerprint
 {
+    private static readonly HashSet<string> SelfUpdatingClasses = new(StringComparer.Ordinal) { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" };
+
     /// <summary>The fingerprint of <paramref name="screen"/> (hex).</summary>
     public static string Of(ScreenModel screen)
     {
@@ -27,7 +30,7 @@ public static class ScreenFingerprint
         foreach (var window in screen.Windows.OrderBy(w => w.Z))
         {
             Append(text, $"w {window.Hwnd} {window.Title} {window.Rect}");
-            if (window.TimedOut || window.Truncated)
+            if (window.TimedOut || window.Truncated || SelfUpdatingClasses.Contains(window.ClassName))
             {
                 continue;
             }

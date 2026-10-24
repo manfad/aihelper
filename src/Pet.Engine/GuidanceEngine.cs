@@ -341,6 +341,10 @@ public sealed partial class GuidanceEngine
         _step = step;
         _modelVerifies = 0;
         _pixelVerifyUsed = false;
+
+        // Triggers about the previous step are spent; events after the last observation wait in the pending list.
+        _triggers.Clear();
+        _pixelsChanged = false;
         switch (step.Status)
         {
             case StepStatus.Complete:
@@ -432,6 +436,7 @@ public sealed partial class GuidanceEngine
 
         // Only what happens after this look can be the user acting on the step about to be shown.
         _pendingTriggers.Clear();
+        _knownWindows.UnionWith(observation.Screen.Windows.Select(w => w.Hwnd));
         return observation;
     }
 

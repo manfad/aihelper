@@ -120,6 +120,24 @@ public static class TopLevelWindows
     /// <summary>True when the handle still names a window.</summary>
     public static bool Exists(nint hwnd) => Win32.IsWindow(hwnd);
 
+    /// <summary>
+    /// True when <see cref="Enumerate"/> would list the window: visible, not minimized or cloaked, not a tool window
+    /// (unless a shell surface), with a frame, and not of this process. Tooltips and hidden helper windows are not.
+    /// </summary>
+    public static bool IsListed(nint hwnd)
+    {
+        if (!Win32.IsWindow(hwnd) || !Win32.IsVisible(hwnd) || Win32.IsMinimized(hwnd) || Win32.IsCloaked(hwnd))
+        {
+            return false;
+        }
+
+        var exStyle = Win32.GetExStyle(hwnd);
+        var hidden = exStyle.HasFlag(WINDOW_EX_STYLE.WS_EX_TOOLWINDOW) || exStyle.HasFlag(WINDOW_EX_STYLE.WS_EX_NOACTIVATE);
+        return (!hidden || ShellClasses.Contains(Win32.GetClassName(hwnd)))
+            && !Win32.GetFrameBounds(hwnd).IsEmpty
+            && Win32.GetProcessId(hwnd) != Environment.ProcessId;
+    }
+
     /// <summary>True when the window exists and is minimized.</summary>
     public static bool IsMinimized(nint hwnd) => Win32.IsWindow(hwnd) && Win32.IsMinimized(hwnd);
 

@@ -39,6 +39,7 @@ public sealed partial class GuidanceEngine
 
     private readonly List<string> _triggers = [];
     private readonly List<string> _pendingTriggers = [];
+    private readonly HashSet<nint> _knownWindows = [];
     private bool _pixelsChanged;
     private CancellationTokenSource? _watch;
     private CancellationTokenSource? _debounce;
@@ -81,6 +82,19 @@ public sealed partial class GuidanceEngine
         if (!State.IsRunning())
         {
             return;
+        }
+
+        if (kind == "window gone")
+        {
+            // Apps destroy hidden helper windows all the time; only a window the user could see counts.
+            if (!_knownWindows.Remove(e.Hwnd))
+            {
+                return;
+            }
+        }
+        else
+        {
+            _knownWindows.Add(e.Hwnd);
         }
 
         _trace.Record("event", new { kind, hwnd = HwndText(e.Hwnd), title = e.Title, process = e.Process });
@@ -416,6 +430,7 @@ public sealed partial class GuidanceEngine
     {
         _triggers.Clear();
         _pendingTriggers.Clear();
+        _knownWindows.Clear();
         _pixelsChanged = false;
         _modelPhase = false;
         _modelVerifies = 0;
