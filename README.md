@@ -30,6 +30,19 @@ and where frames go.
 What is sent, when, and what is stored: [docs/PRIVACY.md](docs/PRIVACY.md). Prompts: [docs/PROMPTS.md](docs/PROMPTS.md).
 Testing (including the `tools/Pet.PlanCli` artifact): [docs/TESTING.md](docs/TESTING.md).
 
+## Resilience (M4)
+
+- **Perception fallbacks** (`src/Pet.Perception`): local OCR (`Ocr/`) names unlabelled controls, finds text targets UI
+  Automation misses and decides `text_present`; elevated windows and the secure desktop are detected and explained;
+  capture is DXGI desktop duplication with a GDI fallback (`Capture/ScreenCaptures.cs`), and change detection prefers
+  DXGI's dirty rectangles.
+- **Engine** (`src/Pet.Engine`): one model call with a close-up before asking you to choose between candidates, dialog
+  close-ups for verification, placement that avoids dense text, the real scroll bar for scrolled targets, and a
+  question before widening a window or region scope. Type `/task <text>` in the bubble to start a new task mid-session.
+- **Artifact:** `dotnet run --project tools/Pet.EvalCli -- --out <folder>` scores the loop offline over
+  `tests/scenarios` (target accuracy, clarify rate, placement validity); `Pet.EvalCli record --name <scenario>` turns a
+  recorded run into a scenario. See [docs/TESTING.md](docs/TESTING.md).
+
 ## The loop (M3)
 
 - **Sensors** (`src/Pet.Engine/IScreenEvents.cs`, adapted in `src/Pet.App/Guidance/ScreenEvents.cs`): WinEvent hooks

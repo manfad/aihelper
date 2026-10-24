@@ -7,6 +7,12 @@ exactly what the model receives; there is no second copy in code. Edit a block a
 Placeholders `{{name}}` are filled by `PromptBuilder`. Values are inserted once (a value containing `{{...}}` is not
 expanded again).
 
+M4 changes: the planning and verify system prompts tell the model that a window marked `"uiaUnavailable"` (for
+example `"elevated"`, a window running as administrator) has pixels but no element list and needs `point` targets;
+`text_present` is described as working (local OCR); the clarifying prompts describe the second image (the close-up
+around the candidates) and the candidates' rectangles; and three note blocks (`verify-dialog-note`,
+`clarify-crop-note`, `clarify-no-crop-note`) describe the close-ups.
+
 ## Planning: system prompt
 
 Sent as the cached system prompt of every planning call (Anthropic: one `TextBlockParam` with ephemeral cache
