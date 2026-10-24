@@ -39,8 +39,9 @@ public sealed partial class ShellViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(Heading))]
     private string _lastAsk = string.Empty;
 
+    /// <summary>The step card's body (the pet's greeting arrives from the animation director at start).</summary>
     [ObservableProperty]
-    private string _reply = "Hi! Tell me what you want to do and I'll guide you.";
+    private string _reply = string.Empty;
 
     /// <summary>Creates the view model.</summary>
     /// <param name="engine">The guidance engine.</param>

@@ -25,7 +25,8 @@ public sealed partial class GuidanceEngine
     /// <summary>Quiet time after the target's window last moved before the target is looked up again.</summary>
     public static readonly TimeSpan MoveDebounce = TimeSpan.FromMilliseconds(150);
 
-    private const string NudgeText = "Still with me? Click the highlighted control, or tell me if something looks different.";
+    /// <summary>The engine's own nudge when nothing happened for a while (the shell may say it in its own words).</summary>
+    public const string NudgeText = "Still with me? Click the highlighted control, or tell me if something looks different.";
     private const string MinimizedText = "The window was minimized. Restore it and I'll continue.";
     private const string LostText = "I lost sight of that control. Let me look again.";
 
@@ -263,7 +264,7 @@ public sealed partial class GuidanceEngine
     private void TargetLost(StepResponse step)
     {
         _trace.Record("target-lost", new { instruction = step.Instruction });
-        Rerouted?.Invoke(this, new GuidanceMessageEventArgs(LostText));
+        Rerouted?.Invoke(this, new ReroutedEventArgs(LostText, RerouteReason.LostTarget));
         var work = NewWork();
         _ = GuardAsync(() => ResumeStepAsync(step, null, work), work);
     }

@@ -7,8 +7,8 @@ using Pet.Common.Settings;
 namespace Pet.App.Views.Settings;
 
 /// <summary>
-/// Pet settings: the character (with a live preview of its states), size, movement speed, preferred side, always-on-top
-/// and click-through. All apply at once.
+/// Pet settings: the character (with a live preview of its states), size, movement speed, preferred side, always-on-top,
+/// click-through and idle chatter. All apply at once.
 /// </summary>
 public partial class PetSection : UserControl, ISettingsSection
 {
@@ -51,6 +51,7 @@ public partial class PetSection : UserControl, ISettingsSection
         SideBox.SelectedItem = s.PointerSide;
         TopmostBox.IsChecked = s.AlwaysOnTop;
         ClickThroughBox.IsChecked = s.ClickThrough;
+        ChatterBox.IsChecked = s.IdleChatter;
         _refreshing = false;
     }
 
@@ -80,6 +81,7 @@ public partial class PetSection : UserControl, ISettingsSection
             PointerSide = SideBox.SelectedItem is PointerSide side ? side : s.PointerSide,
             AlwaysOnTop = TopmostBox.IsChecked == true,
             ClickThrough = ClickThroughBox.IsChecked == true,
+            IdleChatter = ChatterBox.IsChecked == true,
         });
     }
 }

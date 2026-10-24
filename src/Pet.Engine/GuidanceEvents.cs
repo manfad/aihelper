@@ -36,6 +36,29 @@ public sealed class ClarificationEventArgs(string question, IReadOnlyList<string
     public IReadOnlyList<string> Options { get; } = options;
 }
 
+/// <summary>Why the plan changed course without the user asking.</summary>
+public enum RerouteReason
+{
+    /// <summary>The user went a different way; the next step starts from where they are.</summary>
+    OffRoute,
+
+    /// <summary>A dialog (an error, a confirmation) needs handling first.</summary>
+    Dialog,
+
+    /// <summary>The target vanished; the pet looks again.</summary>
+    LostTarget,
+}
+
+/// <summary>The plan changed course: the message explains (the model's words, or the engine's for a lost target).</summary>
+public sealed class ReroutedEventArgs(string message, RerouteReason reason) : EventArgs
+{
+    /// <summary>The explanation.</summary>
+    public string Message { get; } = message;
+
+    /// <summary>Why the course changed.</summary>
+    public RerouteReason Reason { get; } = reason;
+}
+
 /// <summary>A message for the user (task complete, why the pet is confused, verification feedback, a nudge).</summary>
 public sealed class GuidanceMessageEventArgs(string message) : EventArgs
 {

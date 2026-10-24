@@ -17,5 +17,7 @@
         <TextBlock Style="{StaticResource SettingsNote}" Text="A preference only: the pet still never covers the target or the obvious next control." />
         <CheckBox x:Name="TopmostBox" Style="{StaticResource SettingsCheck}" Content="Always on top" Click="OnChanged" />
         <CheckBox x:Name="ClickThroughBox" Style="{StaticResource SettingsCheck}" Content="Click-through (hold Ctrl to grab the pet)" Click="OnChanged" />
+        <CheckBox x:Name="ChatterBox" Style="{StaticResource SettingsCheck}" Content="Say something now and then while resting" Click="OnChanged" />
+        <TextBlock Style="{StaticResource SettingsNote}" Text="At most one short line every 20 minutes, only when no task is running. Off by default." />
     </StackPanel>
 </UserControl>

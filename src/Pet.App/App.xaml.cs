@@ -26,6 +26,7 @@ public partial class App : Application
     private WindowTracker? _tracker;
     private ChangeDetector? _detector;
     private FallbackScreenCapture? _capture;
+    private bool _quitting;
 
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
@@ -57,7 +58,22 @@ public partial class App : Application
         var model = VisionModelRegistry.Create(settings.Current);
 
         _shell = new PetShell(settings, gate, reader, _scanner, _tracker, _detector, _capture, model);
-        _shell.ViewModel.QuitRequested += (_, _) => Shutdown();
+        _shell.ViewModel.QuitRequested += async (_, _) =>
+        {
+            if (_quitting)
+            {
+                return;
+            }
+
+            // A one-line goodbye first (about a second, only when the pet is on screen).
+            _quitting = true;
+            if (_shell is { } shell)
+            {
+                await shell.SayGoodbyeAsync();
+            }
+
+            Shutdown();
+        };
         _shell.Start();
         _instance.ListenForShowRequests(Dispatcher, _shell.ShowPet);
     }

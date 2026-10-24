@@ -154,7 +154,8 @@ internal sealed class PetShell : IDisposable
             ui);
         var vm = new ShellViewModel(_engine, settings, gate, services);
         _vm = vm;
-        _director = new PetAnimationDirector(_sprite, _engine, vm);
+        _director = new PetAnimationDirector(_sprite, _engine, vm, () => settings.Current);
+        _director.Chatted += (_, _) => PeekBubble();
         _reactions = new PetReactions(_pet, _stage, _director);
 
         _pet.DataContext = vm;
@@ -274,6 +275,19 @@ internal sealed class PetShell : IDisposable
         _tray = CreateTray();
         Sync();
         _ = _vm.RunFirstRunAsync();
+    }
+
+    /// <summary>Quitting: the pet says goodbye in the bubble for a moment when it is on screen, then the caller exits.</summary>
+    public async Task SayGoodbyeAsync()
+    {
+        if (!_pet.IsVisible)
+        {
+            return;
+        }
+
+        var showFor = _director.Goodbye();
+        PeekBubble();
+        await Task.Delay(showFor);
     }
 
     /// <summary>Brings the pet back (second launch).</summary>
@@ -397,6 +411,23 @@ internal sealed class PetShell : IDisposable
         ShallowDepth = settings.Scan.ShallowDepth,
         ShallowElementCap = settings.Scan.ShallowElementCap,
     };
+
+    /// <summary>Shows the bubble without taking focus from the user's app (a line the pet says on its own).</summary>
+    private void PeekBubble()
+    {
+        if (!_pet.IsVisible)
+        {
+            return;
+        }
+
+        if (!_bubble.IsVisible)
+        {
+            _bubble.Peek();
+        }
+
+        // Already visible, so Sync leaves it as it is instead of opening it with focus.
+        _vm.IsBubbleOpen = true;
+    }
 
     /// <summary>Shows the pet and puts the caret in the bubble's input; when it is already up and focused, hides it.</summary>
     private void ToggleShowAndFocus()

@@ -85,6 +85,12 @@ public sealed record PetSettings
     /// </summary>
     public string SpritePack { get; init; } = "musume";
 
+    /// <summary>
+    /// Opt-in idle chatter: now and then a short line while the pet rests with no session (at most one every 20 minutes,
+    /// never while a task runs). Off by default.
+    /// </summary>
+    public bool IdleChatter { get; init; }
+
     /// <summary>Pet size.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<PetSize>))]
     public PetSize PetSize { get; init; } = PetSize.Medium;
