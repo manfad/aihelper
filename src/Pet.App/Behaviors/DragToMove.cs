@@ -18,6 +18,9 @@ internal sealed class DragToMove
     private PixelPoint _pressWindow;
     private bool _pressed;
     private bool _dragging;
+    private PixelPoint _lastCursor;
+    private long _lastTicks;
+    private double _velocityX;
 
     /// <summary>Attaches to <paramref name="handle"/>, which moves <paramref name="window"/>.</summary>
     public DragToMove(Window window, UIElement handle)
@@ -35,6 +38,12 @@ internal sealed class DragToMove
 
     /// <summary>A drag ended; the window is at its new position.</summary>
     public event EventHandler? Dropped;
+
+    /// <summary>The press turned into a drag (past the system drag threshold).</summary>
+    public event EventHandler? DragStarted;
+
+    /// <summary>The window moved during a drag; the value is the smoothed horizontal speed in physical pixels per second.</summary>
+    public event EventHandler<double>? DragMoved;
 
     /// <summary>True while a drag is in progress.</summary>
     public bool IsDragging => _dragging;
@@ -72,9 +81,21 @@ internal sealed class DragToMove
             }
 
             _dragging = true;
+            _lastCursor = cursor;
+            _lastTicks = Environment.TickCount64;
+            _velocityX = 0;
+            DragStarted?.Invoke(this, EventArgs.Empty);
         }
 
         NativeWindow.MoveTo(hwnd, new PixelPoint(_pressWindow.X + dx, _pressWindow.Y + dy));
+
+        // Smoothed horizontal speed, for the body to lean with the drag.
+        var now = Environment.TickCount64;
+        var seconds = Math.Max(0.008, (now - _lastTicks) / 1000.0);
+        _velocityX += (((cursor.X - _lastCursor.X) / seconds) - _velocityX) * 0.35;
+        _lastCursor = cursor;
+        _lastTicks = now;
+        DragMoved?.Invoke(this, _velocityX);
     }
 
     private void OnUp(object sender, MouseButtonEventArgs e)

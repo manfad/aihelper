@@ -27,7 +27,20 @@ public partial class PetWindow : Window
         _drag = new DragToMove(this, SpriteHost);
         _drag.Clicked += (_, _) => Clicked?.Invoke(this, EventArgs.Empty);
         _drag.Dropped += (_, _) => Dropped?.Invoke(this, EventArgs.Empty);
+        _drag.DragStarted += (_, _) => DragStarted?.Invoke(this, EventArgs.Empty);
+        _drag.DragMoved += (_, v) => DragMoved?.Invoke(this, v);
+        SpriteHost.MouseEnter += (_, _) => HoverChanged?.Invoke(this, true);
+        SpriteHost.MouseLeave += (_, _) => HoverChanged?.Invoke(this, false);
     }
+
+    /// <summary>The pointer came onto the sprite (true) or left it (false).</summary>
+    public event EventHandler<bool>? HoverChanged;
+
+    /// <summary>A press on the sprite turned into a drag.</summary>
+    public event EventHandler? DragStarted;
+
+    /// <summary>The pet moved during a drag; the value is the horizontal speed in physical pixels per second.</summary>
+    public event EventHandler<double>? DragMoved;
 
     /// <summary>Left press and release on the sprite without dragging.</summary>
     public event EventHandler? Clicked;

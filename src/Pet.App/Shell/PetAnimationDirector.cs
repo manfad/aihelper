@@ -24,7 +24,11 @@ internal sealed class PetAnimationDirector
     private readonly GuidanceEngine _engine;
     private readonly ShellViewModel _vm;
     private readonly DispatcherTimer _flash;
+    private static readonly TimeSpan PoutFor = TimeSpan.FromSeconds(2);
+
     private bool _pointingCancelled;
+    private bool _hovered;
+    private bool _dragging;
 
     /// <summary>Subscribes to <paramref name="engine"/> and <paramref name="vm"/>.</summary>
     public PetAnimationDirector(SpritePlayer player, GuidanceEngine engine, ShellViewModel vm)
@@ -63,12 +67,43 @@ internal sealed class PetAnimationDirector
         Apply();
     }
 
+    /// <summary>The pointer is over the pet: at rest it looks up happily (Listening).</summary>
+    public bool Hovered
+    {
+        get => _hovered;
+        set
+        {
+            _hovered = value;
+            Apply();
+        }
+    }
+
+    /// <summary>The user is carrying the pet: the drag pose (Moving), whatever else is going on.</summary>
+    public bool Dragging
+    {
+        get => _dragging;
+        set
+        {
+            _dragging = value;
+            if (value)
+            {
+                // Being picked up interrupts a flash.
+                _flash.Stop();
+            }
+
+            Apply();
+        }
+    }
+
+    /// <summary>Clicked too often: a two-second pout, then whatever the state calls for.</summary>
+    public void Pout() => Flash(AnimationState.Annoyed, PoutFor);
+
     /// <summary>Where the pet settles outside a session.</summary>
     private AnimationState Rest => _vm.IsScanning
         ? AnimationState.Thinking
-        : _vm.IsBubbleOpen ? AnimationState.Listening : AnimationState.Idle;
+        : _vm.IsBubbleOpen || _hovered ? AnimationState.Listening : AnimationState.Idle;
 
-    private AnimationState Current => _engine.State switch
+    private AnimationState Current => _dragging ? AnimationState.Moving : _engine.State switch
     {
         SessionState.Planning or SessionState.Locating => AnimationState.Thinking,
         SessionState.Moving => AnimationState.Moving,
@@ -82,7 +117,7 @@ internal sealed class PetAnimationDirector
     private void Flash(AnimationState state, TimeSpan duration)
     {
         _flash.Stop();
-        _player.Play(state);
+        _player.Restart(state);
         _flash.Interval = duration;
         _flash.Start();
     }

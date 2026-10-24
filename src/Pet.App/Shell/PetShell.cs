@@ -61,6 +61,7 @@ internal sealed class PetShell : IDisposable
     private readonly PetMover _mover;
     private readonly GuidanceEngine _engine;
     private readonly PetAnimationDirector _director;
+    private readonly PetReactions _reactions;
     private readonly List<IDisposable> _behaviours = [];
     private CancellationTokenSource? _homeTrip;
     private FullscreenWatcher? _fullscreen;
@@ -152,6 +153,7 @@ internal sealed class PetShell : IDisposable
         var vm = new ShellViewModel(_engine, settings, gate, services);
         _vm = vm;
         _director = new PetAnimationDirector(_sprite, _engine, vm);
+        _reactions = new PetReactions(_pet, _stage, _director);
 
         _pet.DataContext = vm;
         _pet.ContextMenu = PetMenu.Compose(vm, PetMenu.SessionItems(vm));
