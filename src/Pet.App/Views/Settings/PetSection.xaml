@@ -4,16 +4,16 @@
              xmlns:controls="clr-namespace:Pet.App.Views.Controls">
     <StackPanel>
         <TextBlock Style="{StaticResource SettingsLabel}" Margin="0,0,0,2" Text="Character" />
-        <ComboBox x:Name="PackBox" Style="{StaticResource SettingsField}" SelectionChanged="OnChanged" />
+        <ComboBox x:Name="PackBox" Style="{StaticResource SettingsCombo}" SelectionChanged="OnChanged" />
         <TextBlock x:Name="PackNote" Style="{StaticResource SettingsNote}" />
         <!-- Live preview of the selected character in every state; decorative, so it takes no focus. -->
         <controls:SpritePreviewStrip x:Name="PreviewStrip" Margin="0,6,0,4" />
         <TextBlock Style="{StaticResource SettingsLabel}" Text="Size" />
-        <ComboBox x:Name="SizeBox" Style="{StaticResource SettingsField}" SelectionChanged="OnChanged" />
+        <ComboBox x:Name="SizeBox" Style="{StaticResource SettingsCombo}" SelectionChanged="OnChanged" />
         <TextBlock Style="{StaticResource SettingsLabel}" Text="Movement speed" />
-        <ComboBox x:Name="SpeedBox" Style="{StaticResource SettingsField}" SelectionChanged="OnChanged" />
+        <ComboBox x:Name="SpeedBox" Style="{StaticResource SettingsCombo}" SelectionChanged="OnChanged" />
         <TextBlock Style="{StaticResource SettingsLabel}" Text="Preferred side of a target" />
-        <ComboBox x:Name="SideBox" Style="{StaticResource SettingsField}" SelectionChanged="OnChanged" />
+        <ComboBox x:Name="SideBox" Style="{StaticResource SettingsCombo}" SelectionChanged="OnChanged" />
         <TextBlock Style="{StaticResource SettingsNote}" Text="A preference only: the pet still never covers the target or the obvious next control." />
         <CheckBox x:Name="TopmostBox" Style="{StaticResource SettingsCheck}" Content="Always on top" Click="OnChanged" />
         <CheckBox x:Name="ClickThroughBox" Style="{StaticResource SettingsCheck}" Content="Click-through (hold Ctrl to grab the pet)" Click="OnChanged" />

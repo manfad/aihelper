@@ -1,12 +1,13 @@
 using System.Windows.Media;
 using Pet.App.Overlay;
+using Pet.App.Theming;
 using Pet.App.Views;
 using Pet.Common.Geometry;
 
 namespace Pet.App.Guidance;
 
 /// <summary>
-/// Adopts an <see cref="OverlayWindow"/> to highlight a step's target (plan section 3.4 item 5): a rounded ring 6 px
+/// Adopts an <see cref="OverlayWindow"/> to highlight a step's target (plan section 3.4 item 5): a rounded ring in the theme's ring colour 6 px
 /// (at 100 %) outside the target with a soft glow, and an arrow from the pet's hand to the nearest edge of the ring.
 /// It owns the overlay's shapes; the shell decides when the window is visible. The overlay window excludes itself from
 /// capture, like every pet window.
@@ -15,11 +16,6 @@ internal sealed class GuidanceOverlay(OverlayWindow window)
 {
     private const double PaddingDips = 6;
     private const double MinArrowDips = 12;
-
-    private static readonly Color Accent = Color.FromRgb(0x8E, 0x7C, 0xFF);
-    private static readonly Brush RingBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xA8, 0x9A, 0xFF)));
-    private static readonly Brush ArrowBrush = Freeze(new SolidColorBrush(Accent));
-    private static readonly Brush ArrowHalo = Freeze(new SolidColorBrush(Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF)));
 
     private PixelRect? _target;
 
@@ -41,9 +37,19 @@ internal sealed class GuidanceOverlay(OverlayWindow window)
         var hadContent = HasContent;
         _target = target;
         var ring = ScreenGeometry.Inflate(target, ScreenGeometry.ToPixels(PaddingDips, dpi));
+
+        // Colours and corner radius come from the theme applied when the step is shown.
         var shapes = new List<OverlayShape>
         {
-            new OverlayRoundedRect(ring) { Stroke = RingBrush, StrokeThickness = 3, CornerRadius = 8, Glow = Accent, GlowWidth = 10 },
+            new OverlayRoundedRect(ring)
+            {
+                Stroke = ThemeResources.Brush(ThemeKeys.Ring),
+                Fill = ThemeResources.Brush(ThemeKeys.HighlightFill),
+                StrokeThickness = 3,
+                CornerRadius = Math.Max(2, ThemeResources.Radius * 2 / 3),
+                Glow = ThemeResources.ColorOf(ThemeKeys.Ring),
+                GlowWidth = 10,
+            },
         };
 
         if (hand is { } from)
@@ -52,7 +58,7 @@ internal sealed class GuidanceOverlay(OverlayWindow window)
             var length = Math.Sqrt(Math.Pow(tip.X - from.X, 2) + Math.Pow(tip.Y - from.Y, 2));
             if (!ring.Contains(from) && length >= ScreenGeometry.ToPixels(MinArrowDips, dpi))
             {
-                shapes.Add(new OverlayArrow(from, tip) { Stroke = ArrowBrush, Halo = ArrowHalo, StrokeThickness = 3, HeadLength = 12 });
+                shapes.Add(new OverlayArrow(from, tip) { Stroke = ThemeResources.Brush(ThemeKeys.Arrow), Halo = Halo(), StrokeThickness = 3, HeadLength = 12 });
             }
         }
 
@@ -76,8 +82,11 @@ internal sealed class GuidanceOverlay(OverlayWindow window)
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private static Brush Freeze(Brush brush)
+    /// <summary>The arrow's halo: the theme's canvas, 60 % opaque, so the arrow reads on busy backgrounds.</summary>
+    private static Brush Halo()
     {
+        var canvas = ThemeResources.ColorOf(ThemeKeys.Canvas);
+        var brush = new SolidColorBrush(Color.FromArgb(0x99, canvas.R, canvas.G, canvas.B));
         brush.Freeze();
         return brush;
     }

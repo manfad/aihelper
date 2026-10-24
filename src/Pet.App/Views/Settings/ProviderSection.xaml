@@ -4,13 +4,13 @@
              xmlns:local="clr-namespace:Pet.App.Views.Settings">
     <StackPanel>
         <TextBlock Style="{StaticResource SettingsLabel}" Text="Provider" />
-        <ComboBox x:Name="ProviderBox" Style="{StaticResource SettingsField}" DisplayMemberPath="Label" SelectedValuePath="Name" />
+        <ComboBox x:Name="ProviderBox" Style="{StaticResource SettingsCombo}" DisplayMemberPath="Label" SelectedValuePath="Name" />
         <TextBlock Style="{StaticResource SettingsNote}"
                    Text="Cloud providers get screenshots only after you agree in the consent window, which opens when you switch to one or change its endpoint." />
 
         <TextBlock Style="{StaticResource SettingsHeading}" Text="Anthropic" />
         <TextBlock Style="{StaticResource SettingsLabel}" Text="Model" />
-        <ComboBox x:Name="ModelBox" Style="{StaticResource SettingsField}" MinWidth="320" HorizontalAlignment="Stretch"
+        <ComboBox x:Name="ModelBox" Style="{StaticResource SettingsCombo}" MinWidth="320" HorizontalAlignment="Stretch"
                   DisplayMemberPath="Label" AutomationProperties.Name="Anthropic model" SelectionChanged="OnModelPicked" />
         <TextBlock x:Name="ModelDescription" Style="{StaticResource SettingsNote}" />
         <TextBox x:Name="AnthropicModel" Style="{StaticResource SettingsField}" MinWidth="320" HorizontalAlignment="Stretch"

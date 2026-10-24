@@ -10,12 +10,14 @@ using Pet.App.DebugScan;
 using Pet.App.Guidance;
 using Pet.App.Interop;
 using Pet.App.Pickers;
+using Pet.App.Theming;
 using Pet.App.ViewModels;
 using Pet.App.Views;
 using Pet.App.Views.Settings;
 using Pet.Common.Geometry;
 using Pet.Common.Reasoning;
 using Pet.Common.Settings;
+using Pet.Common.Themes;
 using Pet.Engine;
 using Pet.Engine.Targeting;
 using Pet.Perception.Capture;
@@ -69,6 +71,7 @@ internal sealed class PetShell : IDisposable
     private readonly AuditFile _auditFile;
     private readonly UiaScanner _scanner;
     private readonly GlobalHotkeys _hotkeys;
+    private readonly ThemeController _themes;
     private SettingsWindow? _settingsWindow;
     private TaskbarIcon? _tray;
     private bool _providerStale;
@@ -96,6 +99,13 @@ internal sealed class PetShell : IDisposable
     {
         _settings = settings;
         _tracker = tracker;
+
+        // The theme first, so every window opens in it; afterwards it follows the settings (and Windows, if asked) live.
+        _themes = new ThemeController(
+            settings,
+            new ThemeRegistry(ThemeRegistry.DefaultBuiltInFolder, ThemeRegistry.DefaultUserFolder, SpritePacks.Folders),
+            new ThemeApplier(Application.Current.Resources));
+        var themeProblem = _themes.ApplyFromSettings();
         _provider = new SwitchableVisionModel(model);
         _debugWindow = new OverlayWindow();
         _debugOverlay = new DebugOverlay(_debugWindow);
@@ -156,6 +166,12 @@ internal sealed class PetShell : IDisposable
         _vm = vm;
         _director = new PetAnimationDirector(_sprite, _engine, vm, () => settings.Current);
         _director.Chatted += (_, _) => PeekBubble();
+        _themes.Notice += (_, message) => vm.ShowNotice(message);
+        if (themeProblem is not null)
+        {
+            vm.ShowNotice(themeProblem);
+        }
+
         _reactions = new PetReactions(_pet, _stage, _director);
 
         _pet.DataContext = vm;
@@ -299,6 +315,7 @@ internal sealed class PetShell : IDisposable
     {
         _vm.PropertyChanged -= OnViewModelChanged;
         _settings.Changed -= OnSettingsChanged;
+        _themes.Dispose();
         _hotkeys.Dispose();
         _screenEvents.Stop();
         _focusEvents.Dispose();

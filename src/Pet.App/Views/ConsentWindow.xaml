@@ -8,21 +8,24 @@
         Topmost="True"
         ShowInTaskbar="True"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource SurfaceBrush}">
+        Background="{DynamicResource CanvasBrush}"
+        Foreground="{DynamicResource InkBrush}"
+        FontFamily="{DynamicResource ThemeFontFamily}"
+        FontSize="{DynamicResource ThemeFontSize}">
     <StackPanel Margin="20">
         <TextBlock x:Name="Heading"
-                   FontSize="18"
+                   FontSize="{DynamicResource ThemeFontSizeTitle}"
                    FontWeight="SemiBold"
                    TextWrapping="Wrap"
-                   Foreground="{StaticResource InkBrush}" />
+                   Foreground="{DynamicResource InkBrush}" />
 
         <!-- One heading + paragraph per section; the window knows nothing about what each section says. -->
         <ItemsControl x:Name="Sections" Margin="0,12,0,0" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <StackPanel Margin="0,0,0,12">
-                        <TextBlock FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" Text="{Binding Heading}" />
-                        <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{StaticResource InkBrush}" Text="{Binding Body}" />
+                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" Text="{Binding Heading}" />
+                        <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource InkBrush}" Text="{Binding Body}" />
                     </StackPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>

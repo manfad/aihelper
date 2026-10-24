@@ -7,7 +7,10 @@
         MinWidth="560"
         MinHeight="400"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource SurfaceBrush}">
+        Background="{DynamicResource CanvasBrush}"
+        Foreground="{DynamicResource InkBrush}"
+        FontFamily="{DynamicResource ThemeFontFamily}"
+        FontSize="{DynamicResource ThemeFontSize}">
     <Grid Margin="12">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="150" />
@@ -21,18 +24,12 @@
                  Background="Transparent"
                  DisplayMemberPath="Title"
                  AutomationProperties.Name="Settings sections"
-                 SelectionChanged="OnSectionChanged">
-            <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
-                    <Setter Property="Padding" Value="10,6" />
-                    <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
-                </Style>
-            </ListBox.ItemContainerStyle>
-        </ListBox>
+                 ItemContainerStyle="{StaticResource SectionListItem}"
+                 SelectionChanged="OnSectionChanged" />
 
         <DockPanel Grid.Column="1" Margin="16,0,0,0">
             <StackPanel DockPanel.Dock="Top">
-                <TextBlock x:Name="SectionTitle" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
+                <TextBlock x:Name="SectionTitle" FontSize="{DynamicResource ThemeFontSizeTitle}" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
                 <TextBlock x:Name="SectionApplies" Style="{StaticResource SettingsNote}" Margin="0,2,0,8" />
             </StackPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

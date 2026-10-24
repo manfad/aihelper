@@ -27,7 +27,7 @@
                        VerticalAlignment="Center"
                        IsHitTestVisible="False"
                        TextTrimming="CharacterEllipsis"
-                       Foreground="{StaticResource MutedInkBrush}" />
+                       Foreground="{DynamicResource MutedInkBrush}" />
         </Grid>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal">
@@ -35,7 +35,7 @@
             <Button x:Name="ClearButton" Style="{StaticResource ShellButton}" Content="Clear saved key" Click="OnClear" />
         </StackPanel>
 
-        <TextBlock x:Name="Problem" Grid.Row="2" Style="{StaticResource SettingsNote}" Foreground="#FFB3261E" Visibility="Collapsed" />
+        <TextBlock x:Name="Problem" Grid.Row="2" Style="{StaticResource SettingsNote}" Foreground="{DynamicResource DangerBrush}" Visibility="Collapsed" />
         <TextBlock x:Name="KeyStatus" Grid.Row="3" Style="{StaticResource SettingsNote}" />
     </Grid>
 </UserControl>

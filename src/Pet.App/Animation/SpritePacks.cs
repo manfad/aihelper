@@ -34,6 +34,10 @@ public static class SpritePacks
         return [Placeholder, .. folders];
     }
 
+    /// <summary>Every pack folder (the folders behind <see cref="Available"/>, without the placeholder).</summary>
+    public static IReadOnlyList<string> Folders() =>
+        Directory.Exists(Root) ? Directory.EnumerateDirectories(Root).Where(SpritePackFiles.IsPack).ToList() : [];
+
     /// <summary>
     /// Loads the character named <paramref name="name"/> (a folder under <paramref name="root"/>, or a folder path), or
     /// the placeholder with the reason when it cannot be loaded.

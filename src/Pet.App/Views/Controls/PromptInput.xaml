@@ -15,13 +15,13 @@
                      TextWrapping="Wrap"
                      AcceptsReturn="True"
                      MaxHeight="96"
-                     Foreground="{StaticResource InkBrush}"
+                     Foreground="{DynamicResource InkBrush}"
                      Text="{Binding Text, ElementName=Root, UpdateSourceTrigger=PropertyChanged}"
                      PreviewKeyDown="OnBoxPreviewKeyDown" />
             <TextBlock Margin="9,0,0,0"
                        VerticalAlignment="Center"
                        IsHitTestVisible="False"
-                       Foreground="{StaticResource MutedInkBrush}"
+                       Foreground="{DynamicResource MutedInkBrush}"
                        Text="{Binding Placeholder, ElementName=Root}">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
