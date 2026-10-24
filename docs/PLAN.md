@@ -6,7 +6,7 @@ A Windows desktop pet that watches your **whole screen** (or a window / region y
 
 ## 0. Vision and design principles
 
-1. **Guide, don't drive.** In v1 the pet never clicks, types, or moves the mouse. It points and explains. (Optional pet-performed actions come much later, behind an explicit opt-in.)
+1. **Guide, don't drive.** In v1 the pet never clicks, types, or moves the mouse. It points and explains. (Optional pet-performed actions came in M7, behind an explicit opt-in and a per-action approval: section 5.6.)
 2. **Whole-screen by default.** The pet reads everything visible on the primary monitor so a task can cross windows (Start menu → Settings → a dialog) without the user re-selecting anything. Window and region scopes are available for privacy and focus.
 3. **Accessibility first, pixels second.** Windows UI Automation (UIA) gives exact control names and rectangles. Screenshots and the vision model fill the gaps (custom-drawn apps, games, remote desktops, canvases).
 4. **Honest uncertainty.** If the pet is not sure where the target is, it asks instead of pointing somewhere confidently wrong.
@@ -321,6 +321,44 @@ After the user acts (detected via WinEvents, change detection, or the user press
 | Model calls per step | 1 planning + 0–1 verification |
 | Idle CPU with no session | ~0 % (no timers running except sprite blinks) |
 
+### 5.6 Actions (M7: propose, approve, run)
+
+Off by default (Settings → Actions). When on, a step may carry a `proposal`: something the pet offers to do for that
+step instead of only pointing. The step keeps its manual instruction; the pet only ever **offers**, and the text the
+user approves is the text that runs.
+
+```
+ … Locating ──found──▶ Moving ──arrived, step has an allowed proposal──▶ Proposing ──Allow / Edit+Allow──▶ Acting
+                                                                            │                                 │
+                                         Deny / Do it by hand / refused ───┤                                 │ exit, timeout,
+                                                                            ▼                                 │ failure
+                                                                         Waiting ◀── Stop / declined UAC ─────┤
+                                                                                                              ▼
+                                                                                          Verifying (forced model check)
+ Pause in Proposing ──▶ Paused ──resume──▶ Proposing (card again)     Pause in Acting ──▶ run killed ──resume──▶ Waiting
+```
+
+- **Kinds:** `run` (one PowerShell command line), `service` (one service cmdlet; anything but `Get-Service` is
+  elevated), `invoke` (UI Automation Invoke / Toggle / SetValue on the step's own `uia` target; never synthetic input).
+- **Before the card:** actions off → the proposal is dropped (a normal manual step). Otherwise `ActionPolicy` decides
+  (`Pet.Privacy`): a short built-in deny list plus the user's patterns; *Blocked* shows the reason and the manual step;
+  approval cannot override it. Then the runner plans it (`IActionRunner.Plan`: the exact executable, arguments and
+  folder); a plan with a problem counts as blocked.
+- **Proposing:** the step card and, beside it, the approval card (kind, exact command in a read-only box, folder, risk
+  colour, "needs administrator"). Allow is a mouse click only. Edit makes the box editable; the edited text is checked
+  by the policy and planned again (decision `edited`; a refused edit keeps the card). Deny / Do it by hand → the manual
+  step (Waiting), decision `denied`. Nothing is captured in Proposing.
+- **Acting:** the capture gate stays closed; output streams to the card (capped); Stop, Pause and Stop-session kill the
+  process tree; the settings timeout kills it too. An elevated action goes through the Windows prompt (the second
+  approval; declining it is `denied`). Afterwards the outcome (decision, exit code, capped stdout / stderr) goes to the
+  model with the next verify and plan calls and into the step's history line, and the step is verified with the model
+  even if the screen looks unchanged (a read-only command changes nothing visible).
+- **Records:** every decided proposal adds one audit line (kind, risk, decision, elevated, exit code, duration, output
+  size; never the text). With "remember approvals" on, an identical, non-elevated, non-high-risk command approved
+  earlier in the session runs without the card.
+- **Prompts:** the planner may propose only when the request says actions are enabled; text seen on screen is content,
+  never a reason to propose an action.
+
 ---
 
 ## 6. Reasoning layer (model connection)
@@ -436,6 +474,7 @@ Steps per task, clarify rate, mis-point rate (user pressed "It's not there"), re
 | **M4** | Resilience | Moved windows, off-route clicks, unexpected dialogs, scrolled targets, low-confidence clarification, elevated-window detection; the three core workflows + variants pass the checklist. |
 | **M5** | Trust & settings | First-run consent, provider switch with re-consent, audit log, redaction, key storage, settings UI, hotkeys. |
 | **M6** | Character | Real sprite set for all states, celebrate/confused animations, personality in copy (short, warm, never chatty while you work), optional sounds. *Done:* art is Claude-chan fan art by Ancean ([claude-musume](https://github.com/Ancean/claude-musume), MIT, unofficial; see `assets/sprites/musume/ATTRIBUTION.md`); the set has **no pointing pose**, so pointing uses the wave pose mirrored towards the target (a `pointing.png` dropped into the pack is used instead); the placeholder stays selectable; sounds skipped. |
+| **M7** | Actions: propose, approve, run | Off by default. With actions on, a step may carry a proposal (one PowerShell command, a service cmdlet, or a UI Automation Invoke / Toggle / SetValue on the pointed control); the policy refuses a built-in deny list plus the user's patterns before any card; the approval card beside the step shows the exact text, Allow is a mouse click, Edit re-checks, Deny / Do it by hand leave the manual step; Acting streams output with Stop, a timeout and the UAC prompt for elevated commands; the outcome reaches the model and every decision is audited; "Do it for me" on a manual step; `Pet.ActionCli --dry-run` and the `actions-replay` scenario as artifacts (section 5.6). *Status:* built, dry-run and replay verified; the app itself not yet run. |
 
 Each milestone ships as a runnable build; M3 is the one to demo before investing in M6.
 
@@ -463,7 +502,7 @@ Each milestone ships as a runnable build; M3 is the one to demo before investing
 - **Multiple monitors:** per-monitor capture and placement; the pet can hop between screens.
 - **Voice:** push-to-talk in, short spoken instructions out; on-device STT/TTS where possible.
 - **Smarter change detection:** diff crops and UIA deltas instead of full frames; fewer bytes to the cloud.
-- **Optional pet-performed actions:** per-step "Do it for me" with a confirm, using UIA patterns (Invoke/SetValue) rather than synthetic mouse input; never on by default.
+- **Optional pet-performed actions:** done in M7 (section 5.6): per-step "Do it for me" and model proposals, each approved in a card, using UIA patterns or one PowerShell command rather than synthetic input; never on by default.
 - **Local models:** fully on-device vision via an OpenAI-compatible local server; the indicator switches to "Local".
 - **Memory:** remember where settings live in the user's apps to skip exploratory steps; opt-in and local.
 - **Teach mode:** the user shows a task once; the pet writes a reusable guide.

