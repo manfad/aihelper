@@ -3,6 +3,8 @@ using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
 using Pet.Common.Reasoning;
+using Pet.Common.Settings;
+using Pet.Privacy;
 
 namespace Pet.Reasoning.Providers;
 
@@ -12,7 +14,7 @@ public sealed record AnthropicOptions
     /// <summary>The default model id (no date suffix).</summary>
     public const string DefaultModel = "claude-opus-5-5";
 
-    /// <summary>The environment variable the key comes from in M2 (DPAPI storage arrives with the settings window in M5).</summary>
+    /// <summary>The environment variable the key comes from when none is stored in settings.</summary>
     public const string ApiKeyVariable = "ANTHROPIC_API_KEY";
 
     /// <summary>The API key; null or blank means "not configured". Never logged.</summary>
@@ -21,17 +23,24 @@ public sealed record AnthropicOptions
     /// <summary>Model id.</summary>
     public string Model { get; init; } = DefaultModel;
 
+    /// <summary>API base URL; null uses the SDK's default endpoint.</summary>
+    public string? Endpoint { get; init; }
+
     /// <summary>Per-request client timeout.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(60);
 
     /// <summary>Output token cap per call (thinking included).</summary>
     public int MaxTokens { get; init; } = 4096;
 
-    /// <summary>Options with the key from <see cref="ApiKeyVariable"/>.</summary>
-    public static AnthropicOptions FromEnvironment(string? model) => new()
+    /// <summary>
+    /// Options from settings. The key is the DPAPI-protected one stored in settings when present, else
+    /// <see cref="ApiKeyVariable"/> (<see cref="SecretStore.Resolve"/>).
+    /// </summary>
+    public static AnthropicOptions FromSettings(PetSettings settings) => new()
     {
-        ApiKey = Environment.GetEnvironmentVariable(ApiKeyVariable),
-        Model = string.IsNullOrWhiteSpace(model) ? DefaultModel : model.Trim(),
+        ApiKey = SecretStore.Resolve(settings.AnthropicApiKeyProtected, ApiKeyVariable).Value,
+        Model = string.IsNullOrWhiteSpace(settings.AnthropicModel) ? DefaultModel : settings.AnthropicModel.Trim(),
+        Endpoint = string.IsNullOrWhiteSpace(settings.AnthropicEndpoint) ? null : settings.AnthropicEndpoint.Trim(),
     };
 }
 
@@ -61,7 +70,9 @@ public sealed class AnthropicVisionModel : IVisionModel
         if (!string.IsNullOrWhiteSpace(options.ApiKey))
         {
             // Retries are ours (below), so the SDK's own retry loop is off.
-            _client = new AnthropicClient { ApiKey = options.ApiKey.Trim(), Timeout = options.Timeout, MaxRetries = 0 };
+            _client = options.Endpoint is { } endpoint
+                ? new AnthropicClient { ApiKey = options.ApiKey.Trim(), BaseUrl = endpoint, Timeout = options.Timeout, MaxRetries = 0 }
+                : new AnthropicClient { ApiKey = options.ApiKey.Trim(), Timeout = options.Timeout, MaxRetries = 0 };
         }
     }
 
@@ -76,8 +87,9 @@ public sealed class AnthropicVisionModel : IVisionModel
 
     /// <inheritdoc />
     public string? SetupProblem => _client is null
-        ? $"I need an Anthropic API key to see and plan. Set the {AnthropicOptions.ApiKeyVariable} environment variable and restart me, "
-            + "or set \"Provider\": \"Replay\" in %LOCALAPPDATA%\\aihelper\\config.json to try the loop offline."
+        ? "I need an Anthropic API key to see and plan. Add one in Settings → Provider (it is stored encrypted for your "
+            + $"Windows user), or set the {AnthropicOptions.ApiKeyVariable} environment variable and restart me. "
+            + "The Replay provider tries the loop offline."
         : null;
 
     /// <inheritdoc />
