@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using Pet.App.Shell;
 using Pet.App.ViewModels;
 using Pet.Common.Settings;
@@ -22,7 +22,7 @@ public partial class App : Application
         var vm = new ShellViewModel(engine, settings);
         vm.QuitRequested += (_, _) => Shutdown();
 
-        _shell = new PetShell(vm, settings);
+        _shell = new PetShell(vm, engine, settings);
         _shell.Start();
     }
 

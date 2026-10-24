@@ -2,12 +2,14 @@ using System.ComponentModel;
 using System.Windows.Controls;
 using System.Windows.Media;
 using H.NotifyIcon;
+using Pet.App.Animation;
 using Pet.App.Behaviors;
 using Pet.App.Interop;
 using Pet.App.ViewModels;
 using Pet.App.Views;
 using Pet.Common.Geometry;
 using Pet.Common.Settings;
+using Pet.Engine;
 
 namespace Pet.App.Shell;
 
@@ -28,18 +30,19 @@ internal sealed class PetShell : IDisposable
     private readonly PetPlacement _petPlacement;
     private readonly KeepPlaced _bubblePlacement;
     private readonly KeepPlaced _indicatorPlacement;
+    private readonly SpritePlayer _sprite;
     private TaskbarIcon? _tray;
 
     /// <summary>Builds every surface; nothing is shown until <see cref="Start"/>.</summary>
-    public PetShell(ShellViewModel vm, SettingsStore settings)
+    public PetShell(ShellViewModel vm, GuidanceEngine engine, SettingsStore settings)
     {
         _vm = vm;
 
-        _pet = new PetWindow
-        {
-            DataContext = vm,
-            Sprite = new System.Windows.Shapes.Ellipse { Width = 96, Height = 80, Fill = Brushes.MediumPurple },
-        };
+        var sprite = new VectorPlaceholderSprite();
+        _sprite = new SpritePlayer(sprite, TimeSpan.FromMilliseconds(66));
+        _ = new PetAnimationDirector(_sprite, engine, vm);
+
+        _pet = new PetWindow { DataContext = vm, Sprite = sprite.View };
         _pet.ContextMenu = PetMenu.Compose(vm, PetMenu.SessionItems(vm));
         _petPlacement = new PetPlacement(_pet, settings);
         _pet.SourceInitialized += (_, _) => _petPlacement.Restore();
@@ -64,6 +67,7 @@ internal sealed class PetShell : IDisposable
     {
         _pet.Show();
         _bubble.Owner = _pet;
+        _sprite.Start();
         _tray = CreateTray();
         Sync();
     }
@@ -75,6 +79,7 @@ internal sealed class PetShell : IDisposable
     public void Dispose()
     {
         _vm.PropertyChanged -= OnViewModelChanged;
+        _sprite.Dispose();
         _tray?.Dispose();
         _bubble.Close();
         _indicator.Close();
