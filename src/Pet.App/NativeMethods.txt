@@ -1,0 +1,25 @@
+// Win32 surface used by Pet.App/Interop. CsWin32 generates these into Windows.Win32.PInvoke.
+GetWindow
+GetWindowLongPtr
+SetWindowLongPtr
+SetWindowPos
+GetWindowRect
+GetForegroundWindow
+IsWindowVisible
+IsZoomed
+GetClassName
+MonitorFromWindow
+MonitorFromPoint
+GetMonitorInfo
+GetDpiForWindow
+GetDpiForMonitor
+GetCursorPos
+GetAsyncKeyState
+SetWindowDisplayAffinity
+SHQueryUserNotificationState
+HWND_TOPMOST
+WINDOW_EX_STYLE
+SET_WINDOW_POS_FLAGS
+GET_WINDOW_CMD
+WINDOW_DISPLAY_AFFINITY
+VIRTUAL_KEY
