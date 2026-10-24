@@ -1,0 +1,118 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Pet.Common.Perception;
+using Pet.Perception.Pipeline;
+
+namespace Pet.App.ViewModels;
+
+/// <summary>
+/// M1 debug tools: the one-shot "/scan" command, the debug overlay toggle and debug frame storage.
+/// </summary>
+public sealed partial class ShellViewModel
+{
+    private const int MaxScanDelaySeconds = 30;
+
+    private readonly IDebugScan _debugScan;
+    private readonly IDebugFrames _debugFrames;
+
+    /// <summary>True from the moment a debug scan is requested (including its delay) until it finishes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StateLabel))]
+    [NotifyCanExecuteChangedFor(nameof(ScanNowCommand), nameof(PauseCommand), nameof(TogglePauseCommand), nameof(StopCommand))]
+    private bool _isScanning;
+
+    /// <summary>Whether the last scan result is drawn on screen. Session-only.</summary>
+    [ObservableProperty]
+    private bool _isDebugOverlayOn = true;
+
+    /// <summary>Persisted: also write each scan's redacted frame and model to the frames folder. Off by default.</summary>
+    [ObservableProperty]
+    private bool _saveDebugFrames;
+
+    partial void OnSaveDebugFramesChanged(bool value) => _settings.Update(s => s with { SaveDebugFrames = value });
+
+    /// <summary>Recognises <c>/scan</c> and <c>/scan N</c> (wait N seconds first, so a menu can be opened).</summary>
+    private static bool TryParseScanCommand(string text, out TimeSpan delay)
+    {
+        delay = TimeSpan.Zero;
+        var parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length is 0 or > 2 || !parts[0].Equals("/scan", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (parts.Length == 2)
+        {
+            if (!int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
+            {
+                return false;
+            }
+
+            delay = TimeSpan.FromSeconds(Math.Min(seconds, MaxScanDelaySeconds));
+        }
+
+        return true;
+    }
+
+    private bool CanScan => !IsScanning;
+
+    [RelayCommand(CanExecute = nameof(CanScan))]
+    private Task ScanNowAsync() => RunScanAsync(TimeSpan.Zero);
+
+    [RelayCommand]
+    private void ToggleDebugOverlay() => IsDebugOverlayOn = !IsDebugOverlayOn;
+
+    [RelayCommand]
+    private void ToggleSaveDebugFrames() => SaveDebugFrames = !SaveDebugFrames;
+
+    [RelayCommand]
+    private void OpenFramesFolder() => _debugFrames.OpenFolder();
+
+    [RelayCommand]
+    private void DeleteAllFrames()
+    {
+        var removed = _debugFrames.DeleteAll();
+        LastAsk = "Delete all frames";
+        Reply = removed == 1 ? "Deleted 1 file." : $"Deleted {removed} files.";
+    }
+
+    private async Task RunScanAsync(TimeSpan delay)
+    {
+        if (IsScanning)
+        {
+            return;
+        }
+
+        IsScanning = true;
+        LastAsk = delay > TimeSpan.Zero ? $"/scan {delay.TotalSeconds:0}" : "/scan";
+        Reply = delay > TimeSpan.Zero
+            ? $"Scanning in {delay.TotalSeconds:0} s. Open the menu or window you want me to read."
+            : "Reading the screen…";
+        try
+        {
+            Reply = await _debugScan.ScanAsync(Scope, delay);
+        }
+        catch (OperationCanceledException)
+        {
+            Reply = "Scan cancelled. Nothing was kept.";
+        }
+        catch (TimeoutException)
+        {
+            Reply = "The scan took too long and was stopped. An app may be hung.";
+        }
+        catch (ScopeUnavailableException ex)
+        {
+            Scope = Scope.WholeScreen;
+            Reply = $"{ex.Message} Scope reset to Screen.";
+        }
+        catch (InvalidOperationException ex)
+        {
+            Reply = $"Could not read the screen: {ex.Message}";
+        }
+        finally
+        {
+            IsScanning = false;
+        }
+    }
+}

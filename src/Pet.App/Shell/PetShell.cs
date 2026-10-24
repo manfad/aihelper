@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using H.NotifyIcon;
 using Pet.App.Animation;
 using Pet.App.Behaviors;
+using Pet.App.DebugScan;
 using Pet.App.Interop;
 using Pet.App.Pickers;
 using Pet.App.ViewModels;
@@ -13,13 +14,16 @@ using Pet.App.Views;
 using Pet.Common.Geometry;
 using Pet.Common.Settings;
 using Pet.Engine;
+using Pet.Perception.Pipeline;
+using Pet.Perception.Tracking;
+using Pet.Privacy;
 
 namespace Pet.App.Shell;
 
 /// <summary>
-/// Composes the shell surfaces (pet, chat bubble, capture indicator, tray icon) and their Win32 behaviours
-/// around one <see cref="ShellViewModel"/>, and keeps visibility in sync with it. This is the only type that
-/// knows the full list of windows.
+/// Composes the shell surfaces (pet, chat bubble, capture indicator, debug overlay, picker overlays, tray icon) and
+/// their Win32 behaviours around one <see cref="ShellViewModel"/>, and keeps visibility in sync with it. This is the
+/// only type that knows the full list of windows.
 /// </summary>
 internal sealed class PetShell : IDisposable
 {
@@ -28,9 +32,12 @@ internal sealed class PetShell : IDisposable
     private static readonly TimeSpan WatchInterval = TimeSpan.FromSeconds(1.5);
 
     private readonly ShellViewModel _vm;
+    private readonly WindowTracker _tracker;
     private readonly PetWindow _pet;
     private readonly ChatBubbleWindow _bubble;
     private readonly CaptureIndicatorWindow _indicator;
+    private readonly OverlayWindow _debugWindow;
+    private readonly DebugOverlay _debugOverlay;
     private readonly PetPlacement _petPlacement;
     private readonly KeepPlaced _bubblePlacement;
     private readonly KeepPlaced _indicatorPlacement;
@@ -41,10 +48,22 @@ internal sealed class PetShell : IDisposable
     private TaskbarIcon? _tray;
 
     /// <summary>Builds the view model and every surface; nothing is shown until <see cref="Start"/>.</summary>
-    public PetShell(GuidanceEngine engine, SettingsStore settings)
+    /// <param name="engine">The guidance engine.</param>
+    /// <param name="settings">Persisted settings.</param>
+    /// <param name="gate">The capture gate every read goes through.</param>
+    /// <param name="reader">The perception pipeline.</param>
+    /// <param name="tracker">WinEvent tracker; started only while something needs it (see <see cref="SyncTracking"/>).</param>
+    public PetShell(GuidanceEngine engine, SettingsStore settings, CaptureGate gate, ScreenReader reader, WindowTracker tracker)
     {
-        var pickers = new ScopePickers(CreatePickerOverlay, Dispatcher.CurrentDispatcher);
-        var vm = new ShellViewModel(engine, settings, pickers);
+        _tracker = tracker;
+        _debugWindow = new OverlayWindow();
+        _debugOverlay = new DebugOverlay(_debugWindow);
+        var frames = new DebugFrameStore(DebugFrameStore.DefaultFolder);
+        var services = new ShellServices(
+            new ScopePickers(CreatePickerOverlay, Dispatcher.CurrentDispatcher),
+            new DebugScanService(gate, reader, settings, _debugOverlay, frames, OwnWindowRects),
+            frames);
+        var vm = new ShellViewModel(engine, settings, gate, services);
         _vm = vm;
 
         var sprite = new VectorPlaceholderSprite();
@@ -67,18 +86,25 @@ internal sealed class PetShell : IDisposable
         _indicator = new CaptureIndicatorWindow { DataContext = vm, ClickCommand = vm.PauseCommand };
         _indicatorPlacement = new KeepPlaced(_indicator, PlaceIndicator);
 
-        // Future screenshots (M1) must never contain the pet's own windows.
+        // Screenshots must never contain the pet's own windows (overlays exclude themselves).
         foreach (var window in Windows)
         {
             window.SourceInitialized += (_, _) => NativeWindow.ExcludeFromCapture(NativeWindow.HandleOf(window));
         }
 
+        // The debug overlay follows moved windows and drops closed or minimized ones without rescanning (seed of 5.4).
+        tracker.WindowMoved += (_, e) => _debugOverlay.MoveWindow(e.Hwnd, e.Rect);
+        tracker.WindowGone += (_, e) => _debugOverlay.RemoveWindow(e.Hwnd);
+        tracker.WindowMinimized += (_, e) => _debugOverlay.RemoveWindow(e.Hwnd);
+        _debugOverlay.Changed += (_, _) => Sync();
+        vm.WatchingStopped += (_, _) => _debugOverlay.Clear();
         vm.PropertyChanged += OnViewModelChanged;
     }
 
     /// <summary>The view model shared by every surface.</summary>
     public ShellViewModel ViewModel => _vm;
 
+    /// <summary>The pet's own surfaces that can show content; blacked out of frames belt-and-braces.</summary>
     private IEnumerable<Window> Windows => [_pet, _bubble, _indicator];
 
     /// <summary>Shows the pet, starts animation and behaviours, and creates the tray icon.</summary>
@@ -104,6 +130,7 @@ internal sealed class PetShell : IDisposable
     public void Dispose()
     {
         _vm.PropertyChanged -= OnViewModelChanged;
+        _tracker.Stop();
         _sprite.Dispose();
         foreach (var behaviour in _behaviours)
         {
@@ -111,6 +138,7 @@ internal sealed class PetShell : IDisposable
         }
 
         _tray?.Dispose();
+        _debugWindow.Close();
         _bubble.Close();
         _indicator.Close();
         _pet.Close();
@@ -142,6 +170,9 @@ internal sealed class PetShell : IDisposable
     /// <summary>A fresh interactive overlay for one pick; the picker closes it when done.</summary>
     private static OverlayWindow CreatePickerOverlay() => new(interactive: true);
 
+    private IReadOnlyCollection<PixelRect> OwnWindowRects() =>
+        [.. Windows.Where(w => w.IsVisible).Select(w => NativeWindow.GetRect(NativeWindow.HandleOf(w)))];
+
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => Sync();
 
     /// <summary>Applies view-model and full-screen state to every window.</summary>
@@ -162,7 +193,27 @@ internal sealed class PetShell : IDisposable
         }
 
         SetVisible(_indicator, _vm.IsIndicatorVisible);
+        SetVisible(_debugWindow, _vm.IsDebugOverlayOn && _debugOverlay.HasResult);
         _clickThrough.Enabled = _vm.IsClickThrough;
+        SyncTracking();
+    }
+
+    /// <summary>
+    /// WinEvent hooks exist only while something needs them: an active session, a debug scan (including its delay,
+    /// so menus opened meanwhile count as recent), or a visible debug overlay that follows windows. Pause, Stop and
+    /// Hide end all three, which removes the hooks.
+    /// </summary>
+    private void SyncTracking()
+    {
+        var wanted = _vm.SessionState == SessionState.Active || _vm.IsScanning || _debugWindow.IsVisible;
+        if (wanted && !_tracker.IsRunning)
+        {
+            _tracker.Start();
+        }
+        else if (!wanted && _tracker.IsRunning)
+        {
+            _tracker.Stop();
+        }
     }
 
     private static void SetVisible(Window window, bool visible)

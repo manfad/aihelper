@@ -2,12 +2,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Pet.Common.Settings;
 using Pet.Engine;
+using Pet.Privacy;
 
 namespace Pet.App.ViewModels;
 
 /// <summary>
 /// State and commands shared by every shell surface (pet menu, tray menu, chat bubble, capture indicator).
-/// Mirrors the engine's session state and holds the shell's own toggles; it never touches windows.
+/// Mirrors the engine's session state and the capture gate, and holds the shell's own toggles; it never touches
+/// windows. Use it on the UI thread only.
 /// </summary>
 public sealed partial class ShellViewModel : ObservableObject
 {
@@ -16,6 +18,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
     private readonly GuidanceEngine _engine;
     private readonly SettingsStore _settings;
+    private readonly CaptureGate _gate;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StateLabel), nameof(IndicatorText), nameof(IsIndicatorVisible), nameof(PauseLabel))]
@@ -41,44 +44,69 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     private string _reply = "Hi! Tell me what you want to do and I'll guide you.";
 
-    /// <summary>Creates the view model over the engine, the settings store and the shell's scope pickers.</summary>
-    public ShellViewModel(GuidanceEngine engine, SettingsStore settings, IScopePicker scopePicker)
+    /// <summary>Creates the view model.</summary>
+    /// <param name="engine">The guidance engine.</param>
+    /// <param name="settings">Persisted settings.</param>
+    /// <param name="gate">The capture gate (drives the indicator; closed by Pause, Stop and Hide).</param>
+    /// <param name="services">Shell-provided services: scope pickers, debug scan, debug frames.</param>
+    public ShellViewModel(GuidanceEngine engine, SettingsStore settings, CaptureGate gate, ShellServices services)
     {
         _engine = engine;
         _settings = settings;
-        _scopePicker = scopePicker;
+        _gate = gate;
+        _scopePicker = services.ScopePicker;
+        _debugScan = services.DebugScan;
+        _debugFrames = services.DebugFrames;
         _sessionState = engine.State;
         _isClickThrough = settings.Current.ClickThrough;
+        _saveDebugFrames = settings.Current.SaveDebugFrames;
         engine.StateChanged += (_, e) => SessionState = e.Current;
+        gate.Changed += (_, _) =>
+        {
+            OnPropertyChanged(nameof(IndicatorText));
+            OnPropertyChanged(nameof(IsIndicatorVisible));
+        };
     }
 
     /// <summary>Raised when the user chooses Quit.</summary>
     public event EventHandler? QuitRequested;
 
+    /// <summary>
+    /// Raised when the user stops the pet from watching (Pause, Stop, Hide): capture is already revoked, and the shell
+    /// should drop anything it shows about the screen.
+    /// </summary>
+    public event EventHandler? WatchingStopped;
+
     /// <summary>Human-readable session state for the step card.</summary>
     public string StateLabel => SessionState switch
     {
+        _ when IsScanning => "Debug scan",
         SessionState.Active => "Session active",
         SessionState.Paused => "Paused",
         _ => "Idle",
     };
 
-    /// <summary>Capture indicator text. "Cloud" because the default provider sends frames off-device.</summary>
-    public string IndicatorText => SessionState == SessionState.Paused ? "Paused" : "Reading screen · Cloud";
+    /// <summary>
+    /// Capture indicator text. Who reads the screen comes from the capture gate (the pipeline that holds it open),
+    /// for example "Local (debug scan)"; M2 supplies the model provider for sessions.
+    /// </summary>
+    public string IndicatorText => SessionState == SessionState.Paused && !_gate.IsOneShotRunning
+        ? "Paused"
+        : $"Reading screen · {_gate.Destination ?? "…"}";
 
-    /// <summary>The indicator is shown whenever a session exists (Active or Paused).</summary>
-    public bool IsIndicatorVisible => SessionState != SessionState.Idle;
+    /// <summary>Shown whenever a session exists (Active or Paused) or a one-shot scan holds the gate open.</summary>
+    public bool IsIndicatorVisible => SessionState != SessionState.Idle || _gate.IsOneShotRunning;
 
     /// <summary>Label for the bubble's pause toggle.</summary>
     public string PauseLabel => SessionState == SessionState.Paused ? "Resume" : "Pause";
 
-    private bool CanPause => SessionState == SessionState.Active;
+    private bool CanPause => SessionState == SessionState.Active || IsScanning;
 
     private bool CanResume => SessionState == SessionState.Paused;
 
-    private bool CanTogglePause => SessionState != SessionState.Idle;
+    private bool CanTogglePause => SessionState != SessionState.Idle || IsScanning;
 
-    private bool CanStop => SessionState != SessionState.Idle;
+    private bool CanStop => SessionState != SessionState.Idle || IsScanning;
 
     private bool CanSend => !string.IsNullOrWhiteSpace(Input);
 
@@ -88,6 +116,14 @@ public sealed partial class ShellViewModel : ObservableObject
     private void Send()
     {
         var text = Input.Trim();
+        if (TryParseScanCommand(text, out var delay))
+        {
+            LastAsk = text;
+            Input = string.Empty;
+            _ = RunScanAsync(delay);
+            return;
+        }
+
         if (_engine.Ask(text))
         {
             LastAsk = text;
@@ -96,8 +132,13 @@ public sealed partial class ShellViewModel : ObservableObject
         }
     }
 
+    /// <summary>Pause revokes capture at once (including a running scan), then pauses the session.</summary>
     [RelayCommand(CanExecute = nameof(CanPause))]
-    private void Pause() => _engine.Pause();
+    private void Pause()
+    {
+        StopWatching();
+        _engine.Pause();
+    }
 
     [RelayCommand(CanExecute = nameof(CanResume))]
     private void Resume() => _engine.Resume();
@@ -111,17 +152,22 @@ public sealed partial class ShellViewModel : ObservableObject
         }
         else
         {
-            _engine.Pause();
+            Pause();
         }
     }
 
     [RelayCommand(CanExecute = nameof(CanStop))]
-    private void Stop() => _engine.Stop();
+    private void Stop()
+    {
+        StopWatching();
+        _engine.Stop();
+    }
 
-    /// <summary>Hide collapses the pet to the tray; a running session is paused (plan section 3.2).</summary>
+    /// <summary>Hide collapses the pet to the tray; capture stops and a running session is paused (plan section 3.2).</summary>
     [RelayCommand]
     private void HidePet()
     {
+        StopWatching();
         _engine.Pause();
         IsBubbleOpen = false;
         IsPetVisible = false;
@@ -149,4 +195,10 @@ public sealed partial class ShellViewModel : ObservableObject
 
     [RelayCommand]
     private void Quit() => QuitRequested?.Invoke(this, EventArgs.Empty);
+
+    private void StopWatching()
+    {
+        _gate.CloseAll();
+        WatchingStopped?.Invoke(this, EventArgs.Empty);
+    }
 }

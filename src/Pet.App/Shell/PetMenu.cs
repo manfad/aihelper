@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -11,6 +12,8 @@ namespace Pet.App.Shell;
 /// </summary>
 internal static class PetMenu
 {
+    private static readonly BooleanToVisibilityConverter VisibleWhenTrue = new();
+
     /// <summary>Session and pet entries shared by every menu.</summary>
     public static IEnumerable<Control> SessionItems(ShellViewModel vm)
     {
@@ -18,8 +21,14 @@ internal static class PetMenu
         yield return Item("Resume", vm.ResumeCommand);
         yield return Item("Stop session", vm.StopCommand);
         yield return new Separator();
+        foreach (var item in DebugItems(vm))
+        {
+            yield return item;
+        }
+
+        yield return new Separator();
         yield return Item("Hide pet", vm.HidePetCommand);
-        yield return ClickThroughItem(vm);
+        yield return CheckItem("Click-through (hold Ctrl to grab)", vm.ToggleClickThroughCommand, vm, nameof(ShellViewModel.IsClickThrough));
         yield return Item("Settings", vm.OpenSettingsCommand);
         yield return new Separator();
         yield return Item("Quit", vm.QuitCommand);
@@ -40,10 +49,26 @@ internal static class PetMenu
     /// <summary>A plain command entry.</summary>
     public static MenuItem Item(string header, ICommand command) => new() { Header = header, Command = command };
 
-    private static MenuItem ClickThroughItem(ShellViewModel vm)
+    /// <summary>M1 debug entries: one-shot scan, overlay toggle, and frame storage (folder entries only while saving).</summary>
+    private static IEnumerable<Control> DebugItems(ShellViewModel vm)
     {
-        var item = Item("Click-through (hold Ctrl to grab)", vm.ToggleClickThroughCommand);
-        item.SetBinding(MenuItem.IsCheckedProperty, new Binding(nameof(ShellViewModel.IsClickThrough)) { Source = vm, Mode = BindingMode.OneWay });
+        yield return Item("Scan now (debug)", vm.ScanNowCommand);
+        yield return CheckItem("Debug overlay", vm.ToggleDebugOverlayCommand, vm, nameof(ShellViewModel.IsDebugOverlayOn));
+        yield return CheckItem("Save debug frames", vm.ToggleSaveDebugFramesCommand, vm, nameof(ShellViewModel.SaveDebugFrames));
+        yield return VisibleWhen(Item("Open frames folder", vm.OpenFramesFolderCommand), vm, nameof(ShellViewModel.SaveDebugFrames));
+        yield return VisibleWhen(Item("Delete all frames", vm.DeleteAllFramesCommand), vm, nameof(ShellViewModel.SaveDebugFrames));
+    }
+
+    private static MenuItem CheckItem(string header, ICommand command, ShellViewModel vm, string property)
+    {
+        var item = Item(header, command);
+        item.SetBinding(MenuItem.IsCheckedProperty, new Binding(property) { Source = vm, Mode = BindingMode.OneWay });
+        return item;
+    }
+
+    private static MenuItem VisibleWhen(MenuItem item, ShellViewModel vm, string property)
+    {
+        item.SetBinding(UIElement.VisibilityProperty, new Binding(property) { Source = vm, Converter = VisibleWhenTrue });
         return item;
     }
 }
