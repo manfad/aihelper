@@ -29,9 +29,16 @@ fill in its fields and press **Apply**. Provider changes apply to the next sessi
 tiny text-only request (no screenshot) so you can check the setup.
 
 - **Claude (default):** paste your Anthropic API key and press **Save key**. It is stored encrypted (Windows DPAPI)
-  for your Windows user only and never shown again. Alternatively set the environment variable before starting the
-  pet, for example `setx ANTHROPIC_API_KEY "<your key>"` and open a new terminal; a saved key takes precedence. The
-  model id defaults to `claude-opus-5-5`. Calls use server-side refusal fallback.
+  for your Windows user only and never shown again: the box stays empty by design, and the line under it says
+  "Saved key ends in ••••abcd", "Using ANTHROPIC_API_KEY from the environment" or "No key". **Clear saved key**
+  removes it. Alternatively set the environment variable before starting the pet, for example
+  `setx ANTHROPIC_API_KEY "<your key>"` and open a new terminal; a saved key takes precedence.
+  - **Model:** a picker with a rough cost per guided step (about 5,000 input and 300 output tokens per plan call).
+    The default is **Sonnet 5.5** (`claude-sonnet-5-5`, about $0.013 per step); **Opus 5.5** (`claude-opus-5-5`) is
+    about twice that, **Haiku 5.5** (`claude-haiku-5-5`) about a twentieth but may point less precisely. **Other…**
+    takes any model id. A config still on the old default (Opus) is switched to Sonnet once, and Settings says so.
+    Calls use server-side refusal fallback on the models that support it (Opus 5.x, Sonnet 5.5, Fable); Haiku and other
+    ids are sent without it. The pill shows the model: "Cloud (Anthropic · Sonnet 5.5)".
 - **A local model (OpenAI-compatible):** run a vision model in a local server and point the pet at it; frames then
   never leave your computer and no consent is needed (the pill reads "Local (<model>)").
   - LM Studio: load a vision model, start the server (Developer tab), then endpoint `http://localhost:1234` and the
