@@ -1,7 +1,8 @@
 <UserControl x:Class="Pet.App.Views.Controls.StepCard"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Name="Root">
+             x:Name="Root"
+             Focusable="False">
     <UserControl.Resources>
         <!-- Text parts collapse when empty, so the card is only as tall as what it says. -->
         <Style x:Key="HideWhenEmpty" TargetType="TextBlock">
@@ -15,48 +16,23 @@
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
+    <!-- Hierarchy: a muted heading line, an uppercase accent eyebrow, the body in display size, a muted detail line. -->
     <StackPanel>
-        <DockPanel LastChildFill="True">
-            <TextBlock DockPanel.Dock="Right"
-                       Margin="8,0,0,0"
-                       FontSize="{DynamicResource ThemeFontSizeSmall}"
-                       Foreground="{DynamicResource MutedInkBrush}"
-                       Style="{StaticResource HideWhenEmpty}"
-                       Text="{Binding Progress, ElementName=Root}" />
-            <TextBlock FontSize="{DynamicResource ThemeFontSizeSmall}"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource AccentStrongBrush}"
-                       Text="{Binding Status, ElementName=Root}" />
-        </DockPanel>
-        <TextBlock Margin="0,4,0,0"
+        <TextBlock Margin="0,0,0,8"
                    TextWrapping="Wrap"
-                   FontStyle="Italic"
+                   FontSize="{DynamicResource ThemeFontSizeSmall}"
                    Foreground="{DynamicResource MutedInkBrush}"
                    Style="{StaticResource HideWhenEmpty}"
                    Text="{Binding Heading, ElementName=Root}" />
-        <Border
-                Margin="0,6,0,0"
-                Padding="6,1"
-                HorizontalAlignment="Left"
-                CornerRadius="{DynamicResource ThemeBadgeCornerRadius}"
-                Background="{DynamicResource AccentBrush}">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding Badge, ElementName=Root}" Value="">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <TextBlock FontSize="{DynamicResource ThemeFontSizeSmall}"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource AccentInkBrush}"
-                       Text="{Binding Badge, ElementName=Root}" />
-        </Border>
-        <TextBlock Margin="0,4,0,0"
+        <TextBlock Margin="0,0,0,4"
                    TextWrapping="Wrap"
-                   FontSize="{DynamicResource ThemeFontSizeLarge}"
+                   FontSize="{DynamicResource ThemeFontSizeSmall}"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource AccentStrongBrush}"
+                   Style="{StaticResource HideWhenEmpty}"
+                   Text="{Binding BadgeText, ElementName=Root}" />
+        <TextBlock TextWrapping="Wrap"
+                   FontSize="{DynamicResource ThemeFontSizeDisplay}"
                    Foreground="{DynamicResource InkBrush}"
                    Text="{Binding Body, ElementName=Root}">
             <TextBlock.Style>
@@ -70,9 +46,8 @@
                 </Style>
             </TextBlock.Style>
         </TextBlock>
-        <TextBlock Margin="0,3,0,0"
+        <TextBlock Margin="0,6,0,0"
                    TextWrapping="Wrap"
-                   FontSize="{DynamicResource ThemeFontSizeSmall}"
                    Foreground="{DynamicResource MutedInkBrush}"
                    Style="{StaticResource HideWhenEmpty}"
                    Text="{Binding Detail, ElementName=Root}" />

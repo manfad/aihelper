@@ -90,11 +90,14 @@ public static class ThemeKeys
     /// <summary>Notes and progress (about 0.9 × body).</summary>
     public const string FontSizeSmall = "ThemeFontSizeSmall";
 
-    /// <summary>The step text (about 1.1 × body).</summary>
+    /// <summary>Text a step above body (about 1.1 × body).</summary>
     public const string FontSizeLarge = "ThemeFontSizeLarge";
 
     /// <summary>Settings group headings (about 1.15 × body).</summary>
     public const string FontSizeHeading = "ThemeFontSizeHeading";
+
+    /// <summary>What the pet says in the bubble: the step text or its question (about 1.35 × body).</summary>
+    public const string FontSizeDisplay = "ThemeFontSizeDisplay";
 
     /// <summary>Window titles (1.5 × body).</summary>
     public const string FontSizeTitle = "ThemeFontSizeTitle";

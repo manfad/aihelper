@@ -3,8 +3,9 @@ using System.Windows.Media;
 namespace Pet.App.Views.Controls;
 
 /// <summary>
-/// Line icons for small buttons (the <c>IconButton</c> style strokes them with the theme's ink brush). Each one is drawn
-/// in a 14 × 14 box and frozen, so one instance serves every button.
+/// Line icons for small buttons (the <c>IconButton</c> style strokes them with the theme's ink brush, the
+/// <c>AccentIconButton</c> style with the text-on-accent brush). Each one is drawn in a 14 × 14 box and frozen, so one
+/// instance serves every button.
 /// </summary>
 public static class Icons
 {
@@ -19,6 +20,24 @@ public static class Icons
 
     /// <summary>Done: a check mark.</summary>
     public static Geometry Check { get; } = Create("M2.5,7.5 L5.5,10.5 L11.5,3.5");
+
+    /// <summary>Close or hide: a cross.</summary>
+    public static Geometry Close { get; } = Create("M3.5,3.5 L10.5,10.5 M10.5,3.5 L3.5,10.5");
+
+    /// <summary>Pause: two upright bars.</summary>
+    public static Geometry Pause { get; } = Create("M5,3 V11 M9,3 V11");
+
+    /// <summary>Resume: a right-pointing triangle, a little smaller than <see cref="Run"/> so it matches <see cref="Stop"/>.</summary>
+    public static Geometry Play { get; } = Create("M4.5,3 L11,7 L4.5,11 Z");
+
+    /// <summary>Stop: a square.</summary>
+    public static Geometry Stop { get; } = Create("M3.5,3.5 H10.5 V10.5 H3.5 Z");
+
+    /// <summary>Send: an arrow pointing up.</summary>
+    public static Geometry Send { get; } = Create("M7,11.5 V2.5 M3,6.5 L7,2.5 L11,6.5");
+
+    /// <summary>A menu that opens below: a chevron pointing down.</summary>
+    public static Geometry ChevronDown { get; } = Create("M3.5,5.5 L7,9 L10.5,5.5");
 
     private static Geometry Create(string path)
     {

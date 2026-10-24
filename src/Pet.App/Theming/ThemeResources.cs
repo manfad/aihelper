@@ -51,6 +51,7 @@ public static class ThemeResources
             [ThemeKeys.FontSizeSmall] = Math.Round(tokens.FontSize * 0.92),
             [ThemeKeys.FontSizeLarge] = Math.Round(tokens.FontSize * 1.08),
             [ThemeKeys.FontSizeHeading] = Math.Round(tokens.FontSize * 1.17),
+            [ThemeKeys.FontSizeDisplay] = Math.Round(tokens.FontSize * 1.35),
             [ThemeKeys.FontSizeTitle] = Math.Round(tokens.FontSize * 1.5),
             [ThemeKeys.Shadow] = Shadow(tokens),
 

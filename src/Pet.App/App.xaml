@@ -16,13 +16,14 @@
             <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="{DynamicResource ThemeCornerRadius}" />
-            <Setter Property="Padding" Value="12" />
+            <Setter Property="Padding" Value="14" />
         </Style>
 
         <Style x:Key="ShellButton" TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
             <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
-            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="MinHeight" Value="30" />
             <Setter Property="Margin" Value="0,0,6,0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
@@ -61,12 +62,16 @@
         </Style>
 
         <!--
-          A small square button whose content is an icon geometry (Views/Controls/Icons), stroked with the ink brush. The
-          adopter sets ToolTip and AutomationProperties.Name, since the icon alone says nothing to a screen reader.
+          A small square button whose content is an icon geometry (Views/Controls/Icons), stroked with the ink brush:
+          transparent until hovered. The adopter sets ToolTip and AutomationProperties.Name, since the icon alone says
+          nothing to a screen reader.
         -->
         <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource ShellButton}">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Padding" Value="4" />
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
             <Setter Property="ContentTemplate">
@@ -80,6 +85,143 @@
                               StrokeLineJoin="Round"
                               StrokeStartLineCap="Round"
                               StrokeEndLineCap="Round" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
+          A round accent button whose content is an icon geometry, stroked with the text-on-accent brush (the prompt's
+          Send). Like IconButton, the adopter sets ToolTip and AutomationProperties.Name.
+        -->
+        <Style x:Key="AccentIconButton" TargetType="Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <Path Width="14"
+                              Height="14"
+                              Data="{Binding}"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.8"
+                              StrokeLineJoin="Round"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Ellipse Fill="{TemplateBinding Background}" />
+                            <Ellipse x:Name="Hover" Fill="{DynamicResource InkBrush}" Opacity="0" />
+                            <Ellipse x:Name="Focus" Margin="-3" Stroke="{DynamicResource AccentStrongBrush}" StrokeThickness="1.5" Visibility="Collapsed" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hover" Property="Opacity" Value="0.12" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Hover" Property="Opacity" Value="0.2" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Focus" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A quiet text button (muted, small, no fill until hovered): secondary actions such as the bubble's scope menu. -->
+        <Style x:Key="QuietButton" TargetType="Button" BasedOn="{StaticResource ShellButton}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedInkBrush}" />
+            <Setter Property="FontSize" Value="{DynamicResource ThemeFontSizeSmall}" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+
+        <!--
+          One answer in a stacked list of choices: a full-width row (field colour, 1 px outline) whose content is the
+          answer's text, wrapped. PrimaryChoiceButton is the suggested answer: the accent tint, accent text and an arrow at
+          the right edge.
+        -->
+        <Style x:Key="ChoiceButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+            <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock TextWrapping="Wrap" Text="{Binding}" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{DynamicResource ThemeControlCornerRadius}" />
+                            <Border x:Name="Hover" Background="{DynamicResource InkBrush}" CornerRadius="{DynamicResource ThemeControlCornerRadius}" Opacity="0" />
+                            <Border x:Name="Focus" BorderBrush="{DynamicResource AccentStrongBrush}" BorderThickness="1.5" CornerRadius="{DynamicResource ThemeControlCornerRadius}" Visibility="Collapsed" />
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hover" Property="Opacity" Value="0.08" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Hover" Property="Opacity" Value="0.16" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Focus" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryChoiceButton" TargetType="Button" BasedOn="{StaticResource ChoiceButton}">
+            <Setter Property="Foreground" Value="{DynamicResource AccentStrongBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <DockPanel LastChildFill="True">
+                            <TextBlock Margin="8,0,0,0" DockPanel.Dock="Right" VerticalAlignment="Center" Text="&#x2192;" />
+                            <TextBlock TextWrapping="Wrap" Text="{Binding}" />
+                        </DockPanel>
                     </DataTemplate>
                 </Setter.Value>
             </Setter>

@@ -1,44 +1,81 @@
 <UserControl x:Class="Pet.App.Views.Controls.PromptInput"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Pet.App.Views.Controls"
              x:Name="Root">
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-
+    <!-- One rounded field: the text box (borderless, with its placeholder) and, at its right edge, the adopter's Trailing
+         content followed by the round Send button. The text box and the buttons are siblings; neither is inside the
+         other. -->
+    <Border x:Name="Frame"
+            Padding="10,6"
+            BorderThickness="1"
+            Background="{DynamicResource FieldBrush}"
+            CornerRadius="{DynamicResource ThemeCornerRadius}">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=Box}" Value="True">
+                        <Setter Property="BorderBrush" Value="{DynamicResource AccentStrongBrush}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
         <Grid>
-            <TextBox x:Name="Box"
-                     Padding="6,4"
-                     VerticalContentAlignment="Center"
-                     TextWrapping="Wrap"
-                     AcceptsReturn="True"
-                     MaxHeight="96"
-                     Foreground="{DynamicResource InkBrush}"
-                     Text="{Binding Text, ElementName=Root, UpdateSourceTrigger=PropertyChanged}"
-                     PreviewKeyDown="OnBoxPreviewKeyDown" />
-            <TextBlock Margin="9,0,0,0"
-                       VerticalAlignment="Center"
-                       IsHitTestVisible="False"
-                       Foreground="{DynamicResource MutedInkBrush}"
-                       Text="{Binding Placeholder, ElementName=Root}">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Text, ElementName=Box}" Value="">
-                                <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
-        </Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-        <Button Grid.Column="1"
-                Style="{StaticResource AccentButton}"
-                Content="{Binding SubmitLabel, ElementName=Root}"
-                Command="{Binding SubmitCommand, ElementName=Root}" />
-    </Grid>
+            <Grid VerticalAlignment="Center">
+                <TextBox x:Name="Box"
+                         VerticalContentAlignment="Center"
+                         TextWrapping="Wrap"
+                         AcceptsReturn="True"
+                         MaxHeight="96"
+                         AutomationProperties.Name="{Binding Placeholder, ElementName=Root}"
+                         Text="{Binding Text, ElementName=Root, UpdateSourceTrigger=PropertyChanged}"
+                         PreviewKeyDown="OnBoxPreviewKeyDown">
+                    <TextBox.Style>
+                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="Padding" Value="0" />
+                        </Style>
+                    </TextBox.Style>
+                </TextBox>
+                <TextBlock Margin="2,0,0,0"
+                           VerticalAlignment="Center"
+                           IsHitTestVisible="False"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource MutedInkBrush}"
+                           Text="{Binding Placeholder, ElementName=Root}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=Box}" Value="">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+
+            <StackPanel Grid.Column="1"
+                        Margin="6,0,0,0"
+                        VerticalAlignment="Bottom"
+                        Orientation="Horizontal">
+                <ContentPresenter VerticalAlignment="Center" Content="{Binding Trailing, ElementName=Root}" />
+                <Button Margin="4,0,0,0"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource AccentIconButton}"
+                        Content="{x:Static controls:Icons.Send}"
+                        ToolTip="Send"
+                        AutomationProperties.Name="Send"
+                        Command="{Binding SubmitCommand, ElementName=Root}" />
+            </StackPanel>
+        </Grid>
+    </Border>
 </UserControl>

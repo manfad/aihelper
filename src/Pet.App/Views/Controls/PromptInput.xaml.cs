@@ -5,8 +5,9 @@ using System.Windows.Input;
 namespace Pet.App.Views.Controls;
 
 /// <summary>
-/// A text box with a placeholder and a submit button. Enter submits (Shift+Enter inserts a newline).
-/// It owns keyboard handling for its own text box only; what "submit" means is the adopter's command.
+/// One rounded field: a text box with a placeholder and, at its right edge, the adopter's <see cref="Trailing"/> content
+/// and a round Send button. Enter submits (Shift+Enter inserts a newline). It owns keyboard handling for its own text box
+/// only; what "submit" means is the adopter's command, and what sits in <see cref="Trailing"/> is the adopter's choice.
 /// </summary>
 public partial class PromptInput : UserControl
 {
@@ -21,13 +22,16 @@ public partial class PromptInput : UserControl
     public static readonly DependencyProperty PlaceholderProperty = DependencyProperty.Register(
         nameof(Placeholder), typeof(string), typeof(PromptInput), new PropertyMetadata(string.Empty));
 
-    /// <summary>Caption of the submit button.</summary>
-    public static readonly DependencyProperty SubmitLabelProperty = DependencyProperty.Register(
-        nameof(SubmitLabel), typeof(string), typeof(PromptInput), new PropertyMetadata("Send"));
-
-    /// <summary>Executed by the submit button and by Enter.</summary>
+    /// <summary>Executed by the Send button and by Enter; the Send button greys out while it cannot execute.</summary>
     public static readonly DependencyProperty SubmitCommandProperty = DependencyProperty.Register(
         nameof(SubmitCommand), typeof(ICommand), typeof(PromptInput), new PropertyMetadata(null));
+
+    /// <summary>
+    /// What sits inside the field just left of the Send button (typically a row of <c>IconButton</c> buttons); beside the
+    /// text box, never inside it.
+    /// </summary>
+    public static readonly DependencyProperty TrailingProperty = DependencyProperty.Register(
+        nameof(Trailing), typeof(object), typeof(PromptInput), new PropertyMetadata(null));
 
     /// <summary>Creates the control.</summary>
     public PromptInput() => InitializeComponent();
@@ -46,18 +50,18 @@ public partial class PromptInput : UserControl
         set => SetValue(PlaceholderProperty, value);
     }
 
-    /// <inheritdoc cref="SubmitLabelProperty" />
-    public string SubmitLabel
-    {
-        get => (string)GetValue(SubmitLabelProperty);
-        set => SetValue(SubmitLabelProperty, value);
-    }
-
     /// <inheritdoc cref="SubmitCommandProperty" />
     public ICommand? SubmitCommand
     {
         get => (ICommand?)GetValue(SubmitCommandProperty);
         set => SetValue(SubmitCommandProperty, value);
+    }
+
+    /// <inheritdoc cref="TrailingProperty" />
+    public object? Trailing
+    {
+        get => GetValue(TrailingProperty);
+        set => SetValue(TrailingProperty, value);
     }
 
     /// <summary>Moves keyboard focus into the text box.</summary>
