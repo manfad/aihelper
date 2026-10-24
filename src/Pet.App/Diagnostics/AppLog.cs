@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 
@@ -19,6 +20,36 @@ internal static class AppLog
         "aihelper",
         "logs",
         "app.log");
+
+    /// <summary>
+    /// Opens the log in the program Windows associates with it (Notepad when there is none). The file is created first
+    /// when it does not exist yet, so the menu entry always has something to open. Best effort; never throws.
+    /// </summary>
+    public static void Open()
+    {
+        try
+        {
+            lock (Lock)
+            {
+                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
+                using var _ = new FileStream(Path, FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite);
+            }
+
+            try
+            {
+                using var shell = Process.Start(new ProcessStartInfo(Path) { UseShellExecute = true });
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                // No program is associated with .log files.
+                using var notepad = Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Path}\"") { UseShellExecute = true });
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            // Nothing to show; the menu entry simply does nothing.
+        }
+    }
 
     /// <summary>Appends one line. Safe to call from any thread.</summary>
     public static void Write(string source, string message)

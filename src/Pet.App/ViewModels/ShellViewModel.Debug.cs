@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Pet.App.Diagnostics;
 using Pet.Common.Perception;
 using Pet.Perception.Pipeline;
 
@@ -79,6 +80,9 @@ public sealed partial class ShellViewModel
 
     [RelayCommand]
     private void OpenAuditLog() => _audit.Open();
+
+    [RelayCommand]
+    private void OpenAppLog() => AppLog.Open();
 
     /// <summary>
     /// Deletes every saved frame, then offers (one chip question each, separately confirmed) to delete the session

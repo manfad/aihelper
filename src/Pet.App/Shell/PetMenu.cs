@@ -51,7 +51,7 @@ internal static class PetMenu
 
     /// <summary>
     /// Debug and privacy entries: one-shot scan, overlay toggle, frame storage, the frames and session folders (only while
-    /// saving), deleting frames, and the audit log.
+    /// saving), deleting frames, and the audit and app logs.
     /// </summary>
     private static IEnumerable<Control> DebugItems(ShellViewModel vm)
     {
@@ -61,9 +61,10 @@ internal static class PetMenu
         yield return VisibleWhen(Item("Open frames folder", vm.OpenFramesFolderCommand), vm, nameof(ShellViewModel.SaveDebugFrames));
         yield return VisibleWhen(Item("Open sessions folder", vm.OpenSessionsFolderCommand), vm, nameof(ShellViewModel.SaveDebugFrames));
 
-        // Always offered: frames may remain from before saving was turned off, and the audit log is always written.
+        // Always offered: frames may remain from before saving was turned off, and the audit log is always written (and the app log, for window diagnostics).
         yield return Item("Delete all frames…", vm.DeleteAllFramesCommand);
         yield return Item("Open audit log", vm.OpenAuditLogCommand);
+        yield return Item("Open app log", vm.OpenAppLogCommand);
     }
 
     private static MenuItem CheckItem(string header, ICommand command, ShellViewModel vm, string property)
