@@ -87,8 +87,14 @@ public sealed class Frame : IRedactableFrame, IDisposable
     /// The frame as a model receives it (plan section 5.5): JPEG, long edge at most <see cref="ModelImage.MaxLongEdge"/>
     /// pixels, quality <see cref="ModelImage.JpegQuality"/>. CPU-bound; call it off the UI thread.
     /// </summary>
-    public ModelImage EncodeForModel() =>
-        new(Encode(ImageFormat.Jpeg, ModelImage.MaxLongEdge, ModelImage.JpegQuality), ModelImage.Jpeg, ScaledSize(ModelImage.MaxLongEdge));
+    public ModelImage EncodeForModel() => EncodeForModel(ModelImage.MaxLongEdge);
+
+    /// <summary>The frame as a model image with its long edge at most <paramref name="maxLongEdge"/> (capped at <see cref="ModelImage.MaxLongEdge"/>).</summary>
+    public ModelImage EncodeForModel(int maxLongEdge)
+    {
+        var limit = Math.Clamp(maxLongEdge, 1, ModelImage.MaxLongEdge);
+        return new(Encode(ImageFormat.Jpeg, limit, ModelImage.JpegQuality), ModelImage.Jpeg, ScaledSize(limit));
+    }
 
     /// <summary>The pixel size <see cref="Encode"/> produces for <paramref name="maxLongEdge"/> (0 keeps full size).</summary>
     public PixelSize ScaledSize(int maxLongEdge)
@@ -101,6 +107,41 @@ public sealed class Frame : IRedactableFrame, IDisposable
 
         var scale = maxLongEdge / (double)longEdge;
         return new PixelSize(Math.Max(1, (int)Math.Round(Bitmap.Width * scale)), Math.Max(1, (int)Math.Round(Bitmap.Height * scale)));
+    }
+
+    /// <summary>
+    /// True when every pixel of a 64 × 36 grid across the frame is (almost) pure black: what capture returns for the secure
+    /// desktop, exclusive full-screen apps and protected video. A dark theme still has text and edges, so it is not black.
+    /// </summary>
+    public bool IsBlack()
+    {
+        const int columns = 64;
+        const int rows = 36;
+        const int threshold = 4;
+        var data = Bitmap.LockBits(new Rectangle(0, 0, Bitmap.Width, Bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            var pixel = new byte[4];
+            for (var r = 0; r < rows; r++)
+            {
+                var y = Math.Min(Bitmap.Height - 1, (int)((r + 0.5) * Bitmap.Height / rows));
+                for (var c = 0; c < columns; c++)
+                {
+                    var x = Math.Min(Bitmap.Width - 1, (int)((c + 0.5) * Bitmap.Width / columns));
+                    System.Runtime.InteropServices.Marshal.Copy(data.Scan0 + (y * data.Stride) + (x * 4), pixel, 0, 4);
+                    if (pixel[0] > threshold || pixel[1] > threshold || pixel[2] > threshold)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+        finally
+        {
+            Bitmap.UnlockBits(data);
+        }
     }
 
     /// <inheritdoc />

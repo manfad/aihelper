@@ -21,7 +21,8 @@
 // 11. The avoid list contains the target itself or duplicates: harmless, overlapping the target is rejected anyway.
 // 12. The bubble cannot sit beside the pet without covering the target: the candidate stays valid but scores lower.
 //
-// Not done here: plan 3.4's "do not cover text near the target" edge-density check needs the screenshot; M4.
+// 13. Dense text beside the target (a paragraph the user is reading): the injected Clutter scorer lowers candidates that
+//     would cover it; without a scorer every spot counts as empty.                                         [Score]
 
 namespace Pet.Common.Geometry;
 
@@ -63,6 +64,10 @@ public enum PlacementSide
 /// <param name="Current">Current top-left of the pet (for travel distance).</param>
 /// <param name="GapMin">Smallest gap between pet and target (plan: 12 px at 100 %).</param>
 /// <param name="GapMax">Largest gap tried (plan: 24 px at 100 %).</param>
+/// <param name="Clutter">
+/// Optional scorer: how much text or detail (0–1) a candidate pet rectangle would cover (plan section 3.4, an edge-density
+/// check on the screenshot). Injected so the solver stays pure; null scores every spot as empty.
+/// </param>
 public sealed record PlacementRequest(
     PixelRect Target,
     PixelRect WorkArea,
@@ -72,7 +77,8 @@ public sealed record PlacementRequest(
     PixelSize Bubble,
     PixelPoint Current,
     int GapMin,
-    int GapMax);
+    int GapMax,
+    Func<PixelRect, double>? Clutter = null);
 
 /// <summary>The solver's answer.</summary>
 /// <param name="Pet">Where the pet window goes (its size is the full or the mini size).</param>
@@ -90,6 +96,12 @@ public sealed record Placement(PixelRect Pet, PlacementSide Side, bool Mini, boo
 /// </summary>
 public static class PlacementSolver
 {
+    /// <summary>Multiplier on edge density: 1/3 or more counts as fully cluttered (text areas sit around 0.2–0.4).</summary>
+    private const double ClutterGain = 3.0;
+
+    /// <summary>Score lost by a fully cluttered spot (a fitting bubble is worth 8).</summary>
+    private const double ClutterWeight = 12.0;
+
     private static readonly PlacementSide[] Order =
     [
         PlacementSide.Right, PlacementSide.Left, PlacementSide.Below, PlacementSide.Above,
@@ -231,7 +243,10 @@ public static class PlacementSolver
         return !bubble.Intersects(r.Target) && !bubble.Intersects(pet);
     }
 
-    /// <summary>Room on that side, short travel (case 4), alignment, bubble readability, plain sides before diagonals.</summary>
+    /// <summary>
+    /// Room on that side, short travel (case 4), alignment, bubble readability, plain sides before diagonals, and not
+    /// covering dense text (case 13).
+    /// </summary>
     private static double Score(PixelRect rect, PlacementSide side, bool bubbleFits, PlacementRequest r)
     {
         var t = r.Target;
@@ -244,7 +259,9 @@ public static class PlacementSolver
             _ => 0,
         };
         var diagonal = side >= PlacementSide.BelowRight;
+        var clutter = r.Clutter is { } scorer ? Math.Clamp(scorer(rect) * ClutterGain, 0, 1) : 0;
         return (Math.Min(room, 3) * 10)
+            - (clutter * ClutterWeight)
             - Math.Min(travel / 100, 20)
             - (offset / 50.0)
             + (bubbleFits ? 8 : 0)

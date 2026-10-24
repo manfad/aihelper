@@ -10,6 +10,7 @@ using Pet.Engine.Targeting;
 using Pet.Engine.Verification;
 using Pet.Perception.Capture;
 using Pet.Perception.Desktop;
+using Pet.Perception.Ocr;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Uia;
 using Pet.Privacy;
@@ -97,7 +98,8 @@ internal static class Program
 
             var scope = ResolveScope(options.Scope);
             using var scanner = new UiaScanner();
-            var reader = new ScreenReader(new ScreenModelBuilder(scanner, tracker: null, scanner.Limits), new GdiScreenCapture());
+            using var capture = ScreenCaptures.CreateDefault();
+            var reader = new ScreenReader(new ScreenModelBuilder(scanner, tracker: null, scanner.Limits), capture, new WindowsOcrEngine());
             var exclusions = ExclusionList.From(settings.Exclusions);
             if (options.VerifyStep is { } stepFile)
             {
@@ -165,7 +167,7 @@ internal static class Program
             Console.Error.WriteLine($"Model error ({ex.Error}): {ex.Message}");
             return 1;
         }
-        catch (Exception ex) when (ex is TimeoutException or ScopeUnavailableException or InvalidOperationException or ArgumentException or IOException)
+        catch (Exception ex) when (ex is TimeoutException or ScopeUnavailableException or ScreenUnavailableException or InvalidOperationException or ArgumentException or IOException)
         {
             Console.Error.WriteLine($"Failed: {ex.Message}");
             return 1;

@@ -1,0 +1,41 @@
+{
+  "monitor": {"w":1920,"h":1080,"dpi":96},
+  "scope": {"kind":"screen"},
+  "area": [0,0,1920,1080],
+  "foreground": {"hwnd":"0x20030","title":"Start","process":"StartMenuExperienceHost"},
+  "windows": [
+    {"id":"w1","hwnd":"0x20030","title":"Start","process":"StartMenuExperienceHost","pid":6604,"class":"Windows.UI.Core.CoreWindow","rect":[560,200,1360,1020],"z":0,"foreground":true,"deep":true, "elements": [
+      {"id":"e7a00201","type":"Edit","name":"Search for apps, settings, and documents","rect":[600,230,1320,270],"patterns":["Value"]},
+      {"id":"e7a00202","type":"Text","name":"Pinned","rect":[600,300,680,320]},
+      {"id":"e7a00203","type":"Button","name":"All apps","rect":[1220,296,1320,324],"patterns":["Invoke"]},
+      {"id":"e7a00210","type":"Button","name":"Microsoft Edge","rect":[600,340,700,430],"patterns":["Invoke"]},
+      {"id":"e7a00211","type":"Button","name":"Mail","rect":[710,340,810,430],"patterns":["Invoke"]},
+      {"id":"e7a00212","type":"Button","name":"Calendar","rect":[820,340,920,430],"patterns":["Invoke"]},
+      {"id":"e7a00213","type":"Button","name":"Microsoft Store","rect":[930,340,1030,430],"patterns":["Invoke"]},
+      {"id":"e7a00214","type":"Button","name":"Photos","rect":[1040,340,1140,430],"patterns":["Invoke"]},
+      {"id":"e7a00215","type":"Button","name":"Settings","rect":[1150,340,1250,430],"patterns":["Invoke"]},
+      {"id":"e7a00216","type":"Button","name":"Notepad","rect":[600,440,700,530],"patterns":["Invoke"]},
+      {"id":"e7a00217","type":"Button","name":"File Explorer","rect":[710,440,810,530],"patterns":["Invoke"]},
+      {"id":"e7a00218","type":"Button","name":"Calculator","rect":[820,440,920,530],"patterns":["Invoke"]},
+      {"id":"e7a00219","type":"Button","name":"Clock","rect":[930,440,1030,530],"patterns":["Invoke"]},
+      {"id":"e7a0021a","type":"Button","name":"Paint","rect":[1040,440,1140,530],"patterns":["Invoke"]},
+      {"id":"e7a0021b","type":"Button","name":"Snipping Tool","rect":[1150,440,1250,530],"patterns":["Invoke"]},
+      {"id":"e7a00204","type":"Text","name":"Recommended","rect":[600,600,760,620]},
+      {"id":"e7a00205","type":"Button","name":"Manfad","rect":[600,960,760,1000],"patterns":["Invoke"]},
+      {"id":"e7a00206","type":"Button","name":"Power","rect":[1290,960,1330,1000],"patterns":["Invoke"]}
+    ]},
+    {"id":"w2","hwnd":"0x10010","title":"","process":"explorer","pid":4120,"class":"Shell_TrayWnd","rect":[0,1032,1920,1080],"z":1, "elements": [
+      {"id":"e7a00001","type":"Button","name":"Start","rect":[840,1036,880,1076],"patterns":["Invoke"]},
+      {"id":"e7a00002","type":"Button","name":"Search","rect":[884,1036,924,1076],"patterns":["Invoke"]},
+      {"id":"e7a00003","type":"Button","name":"Task View","rect":[928,1036,968,1076],"patterns":["Invoke"]},
+      {"id":"e7a00004","type":"Button","name":"File Explorer - 1 running window","rect":[972,1036,1012,1076],"patterns":["Invoke"]},
+      {"id":"e7a00005","type":"Button","name":"Microsoft Edge","rect":[1016,1036,1056,1076],"patterns":["Invoke"]},
+      {"id":"e7a00006","type":"Button","name":"Clock 10:42 AM","rect":[1800,1036,1900,1076],"patterns":["Invoke"]}
+    ]},
+    {"id":"w3","hwnd":"0x10020","title":"Program Manager","process":"explorer","pid":4120,"class":"Progman","rect":[0,0,1920,1080],"z":2, "elements": [
+      {"id":"e7a00101","type":"ListItem","name":"Recycle Bin","rect":[10,10,86,96],"patterns":["Select","Invoke"]}
+    ]}
+  ],
+  "capturedAt": "2026-10-24T10:42:00+00:00",
+  "scanMs": 180
+}

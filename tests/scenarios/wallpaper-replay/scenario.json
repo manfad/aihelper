@@ -1,0 +1,41 @@
+{
+  "task": "Help me change my wallpaper",
+  "scope": "Screen",
+  "description": "The M3 wallpaper replay on hand-made Windows 11 screens (1920x1080, 100 %): desktop, Start menu, Settings, Personalization, Background. The last step's target, the \"Recent images\" heading, is not exposed by UI Automation and is found by OCR, then snapped to the first picture.",
+  "steps": [
+    {
+      "call": "plan",
+      "screen": "screen-desktop.json",
+      "answer": "step-1.json",
+      "after": "screen-start.json",
+      "expected": { "element": "e7a00001", "text": "Start" }
+    },
+    {
+      "call": "plan",
+      "screen": "screen-start.json",
+      "answer": "step-2.json",
+      "after": "screen-settings.json",
+      "expected": { "element": "e7a00215", "text": "Settings" }
+    },
+    {
+      "call": "plan",
+      "screen": "screen-settings.json",
+      "answer": "step-3.json",
+      "after": "screen-personalization.json",
+      "expected": { "element": "e7a00314", "text": "Personalization" }
+    },
+    {
+      "call": "plan",
+      "screen": "screen-personalization.json",
+      "answer": "step-4.json",
+      "after": "screen-background.json",
+      "expected": { "element": "e7a00502", "text": "Background" }
+    },
+    {
+      "call": "plan",
+      "screen": "screen-background.json",
+      "answer": "step-5.json",
+      "expected": { "text": "Recent images", "rect": [610, 290, 1370, 440] }
+    }
+  ]
+}

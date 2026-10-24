@@ -4,8 +4,8 @@ using Pet.Privacy;
 namespace Pet.Perception.Capture;
 
 /// <summary>
-/// Takes one frame of a screen area. Implementations are swappable (GDI in M1; DXGI duplication and
-/// Windows.Graphics.Capture later) and must refuse to run without a valid <see cref="CapturePermit"/>.
+/// Takes one frame of a screen area. Implementations are swappable (DXGI duplication with a GDI floor, chosen by
+/// <see cref="ScreenCaptures"/>; Windows.Graphics.Capture later) and must refuse to run without a valid <see cref="CapturePermit"/>.
 /// </summary>
 public interface IScreenCapture
 {

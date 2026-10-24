@@ -1,0 +1,41 @@
+{
+  "monitor": {"w":1920,"h":1080,"dpi":96},
+  "scope": {"kind":"screen"},
+  "area": [0,0,1920,1080],
+  "foreground": {"hwnd":"0x30040","title":"Settings","process":"SystemSettings"},
+  "windows": [
+    {"id":"w1","hwnd":"0x30040","title":"Settings","process":"SystemSettings","pid":7312,"class":"ApplicationFrameWindow","rect":[260,80,1660,1000],"z":0,"foreground":true,"deep":true, "elements": [
+      {"id":"e7a00301","type":"Button","name":"Back","rect":[272,92,312,124],"patterns":["Invoke"]},
+      {"id":"e7a00302","type":"Edit","name":"Find a setting","rect":[280,200,580,236],"patterns":["Value"]},
+      {"id":"e7a00310","type":"ListItem","name":"Home","rect":[276,250,584,286],"patterns":["Select"],"selected":true},
+      {"id":"e7a00311","type":"ListItem","name":"System","rect":[276,290,584,326],"patterns":["Select"]},
+      {"id":"e7a00312","type":"ListItem","name":"Bluetooth & devices","rect":[276,330,584,366],"patterns":["Select"]},
+      {"id":"e7a00313","type":"ListItem","name":"Network & internet","rect":[276,370,584,406],"patterns":["Select"]},
+      {"id":"e7a00314","type":"ListItem","name":"Personalization","rect":[276,410,584,446],"patterns":["Select"]},
+      {"id":"e7a00315","type":"ListItem","name":"Apps","rect":[276,450,584,486],"patterns":["Select"]},
+      {"id":"e7a00316","type":"ListItem","name":"Accounts","rect":[276,490,584,526],"patterns":["Select"]},
+      {"id":"e7a00317","type":"ListItem","name":"Time & language","rect":[276,530,584,566],"patterns":["Select"]},
+      {"id":"e7a00318","type":"ListItem","name":"Gaming","rect":[276,570,584,606],"patterns":["Select"]},
+      {"id":"e7a00319","type":"ListItem","name":"Accessibility","rect":[276,610,584,646],"patterns":["Select"]},
+      {"id":"e7a0031a","type":"ListItem","name":"Privacy & security","rect":[276,650,584,686],"patterns":["Select"]},
+      {"id":"e7a0031b","type":"ListItem","name":"Windows Update","rect":[276,690,584,726],"patterns":["Select"]},
+      {"id":"e7a00401","type":"Text","name":"Home","rect":[620,140,760,180]},
+      {"id":"e7a00402","type":"Button","name":"Recommended settings","rect":[620,220,1620,300],"patterns":["Invoke"]},
+      {"id":"e7a00403","type":"Button","name":"Cloud storage","rect":[620,320,1100,420],"patterns":["Invoke"]},
+      {"id":"e7a00404","type":"Button","name":"Bluetooth devices","rect":[1120,320,1620,420],"patterns":["Invoke"]}
+    ]},
+    {"id":"w2","hwnd":"0x10010","title":"","process":"explorer","pid":4120,"class":"Shell_TrayWnd","rect":[0,1032,1920,1080],"z":1, "elements": [
+      {"id":"e7a00001","type":"Button","name":"Start","rect":[840,1036,880,1076],"patterns":["Invoke"]},
+      {"id":"e7a00002","type":"Button","name":"Search","rect":[884,1036,924,1076],"patterns":["Invoke"]},
+      {"id":"e7a00003","type":"Button","name":"Task View","rect":[928,1036,968,1076],"patterns":["Invoke"]},
+      {"id":"e7a00004","type":"Button","name":"File Explorer - 1 running window","rect":[972,1036,1012,1076],"patterns":["Invoke"]},
+      {"id":"e7a00005","type":"Button","name":"Microsoft Edge","rect":[1016,1036,1056,1076],"patterns":["Invoke"]},
+      {"id":"e7a00006","type":"Button","name":"Clock 10:42 AM","rect":[1800,1036,1900,1076],"patterns":["Invoke"]}
+    ]},
+    {"id":"w3","hwnd":"0x10020","title":"Program Manager","process":"explorer","pid":4120,"class":"Progman","rect":[0,0,1920,1080],"z":2, "elements": [
+      {"id":"e7a00101","type":"ListItem","name":"Recycle Bin","rect":[10,10,86,96],"patterns":["Select","Invoke"]}
+    ]}
+  ],
+  "capturedAt": "2026-10-24T10:42:00+00:00",
+  "scanMs": 180
+}

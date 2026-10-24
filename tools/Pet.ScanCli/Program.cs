@@ -6,6 +6,7 @@ using Pet.Common.Perception;
 using Pet.Common.Settings;
 using Pet.Perception.Capture;
 using Pet.Perception.Desktop;
+using Pet.Perception.Ocr;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Uia;
 using Pet.Privacy;
@@ -62,7 +63,8 @@ internal static class Program
             var scope = ResolveScope(options);
             var settings = new SettingsStore(SettingsStore.DefaultPath).Load();
             using var scanner = new UiaScanner();
-            var reader = new ScreenReader(new ScreenModelBuilder(scanner, tracker: null, scanner.Limits), new GdiScreenCapture());
+            using var capture = ScreenCaptures.CreateDefault();
+            var reader = new ScreenReader(new ScreenModelBuilder(scanner, tracker: null, scanner.Limits), capture, new WindowsOcrEngine());
 
             using var permit = gate.BeginOneShot("Local (ScanCli)");
             using var observation = await reader.ReadAsync(scope, ExclusionList.From(settings.Exclusions), permit);
@@ -83,7 +85,7 @@ internal static class Program
             Console.Error.WriteLine("Cancelled. Nothing was written.");
             return 1;
         }
-        catch (Exception ex) when (ex is TimeoutException or ScopeUnavailableException or InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (ex is TimeoutException or ScopeUnavailableException or ScreenUnavailableException or InvalidOperationException or ArgumentException)
         {
             Console.Error.WriteLine($"Scan failed: {ex.Message}");
             return 1;

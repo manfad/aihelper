@@ -12,6 +12,7 @@ namespace Pet.Perception.Desktop;
 /// <param name="ProcessName">Owning process name without extension.</param>
 /// <param name="Rect">Visible frame in physical pixels (DWM extended frame bounds).</param>
 /// <param name="IsTopmost">The window has <c>WS_EX_TOPMOST</c> (taskbar, menus, overlays).</param>
+/// <param name="Elevated">Its process runs as administrator and this one does not: UI Automation cannot read it.</param>
 public sealed record TopLevelWindow(
     nint Hwnd,
     string Title,
@@ -19,7 +20,8 @@ public sealed record TopLevelWindow(
     int ProcessId,
     string ProcessName,
     PixelRect Rect,
-    bool IsTopmost);
+    bool IsTopmost,
+    bool Elevated = false);
 
 /// <summary>
 /// Enumerates the windows a user can see, in z-order (top first): visible, not minimized, not cloaked by DWM, not
@@ -51,7 +53,7 @@ public static class TopLevelWindows
     public static IReadOnlyList<TopLevelWindow> Enumerate(PixelRect? within = null, bool includeOwnProcess = false)
     {
         var ownPid = Environment.ProcessId;
-        var processNames = new Dictionary<int, string>();
+        var processes = new Dictionary<int, (string Name, bool Elevated)>();
         var result = new List<TopLevelWindow>();
         foreach (var hwnd in Win32.EnumerateTopLevel())
         {
@@ -80,10 +82,10 @@ public static class TopLevelWindows
                 continue;
             }
 
-            if (!processNames.TryGetValue(pid, out var processName))
+            if (!processes.TryGetValue(pid, out var process))
             {
-                processName = Win32.GetProcessName(pid);
-                processNames[pid] = processName;
+                process = (Win32.GetProcessName(pid), Win32.IsElevatedAboveUs(pid));
+                processes[pid] = process;
             }
 
             result.Add(new TopLevelWindow(
@@ -91,9 +93,10 @@ public static class TopLevelWindows
                 Win32.GetTitle(hwnd),
                 className,
                 pid,
-                processName,
+                process.Name,
                 rect,
-                exStyle.HasFlag(WINDOW_EX_STYLE.WS_EX_TOPMOST)));
+                exStyle.HasFlag(WINDOW_EX_STYLE.WS_EX_TOPMOST),
+                process.Elevated));
         }
 
         return result;

@@ -1,0 +1,19 @@
+{
+  "outcome": "off_route",
+  "explanation": "Looks like you opened Colors instead, that's fine. Let's go back to Personalization.",
+  "next_step": {
+    "status": "step",
+    "instruction": "Click Personalization in the left list to go back.",
+    "why": "Background is on the Personalization page, one level up from Colors.",
+    "target": { "kind": "uia", "element_id": "e7a00314", "text": "Personalization", "point": null, "window_id": "w1", "confidence": 0.9 },
+    "action": "click",
+    "action_detail": null,
+    "expected": {
+      "description": "The Personalization page opens again with Background at the top.",
+      "checks": [ { "type": "element_exists", "name": "Background", "control_type": "Button", "text": null } ]
+    },
+    "question": null,
+    "options": [],
+    "progress": { "done": 3, "estimated_total": 6 }
+  }
+}

@@ -4,6 +4,7 @@ using Pet.App.Shell;
 using Pet.Common.Settings;
 using Pet.Perception.Capture;
 using Pet.Perception.Change;
+using Pet.Perception.Ocr;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Tracking;
 using Pet.Perception.Uia;
@@ -24,6 +25,7 @@ public partial class App : Application
     private UiaScanner? _scanner;
     private WindowTracker? _tracker;
     private ChangeDetector? _detector;
+    private FallbackScreenCapture? _capture;
 
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
@@ -48,12 +50,13 @@ public partial class App : Application
         _scanner = new UiaScanner();
         var ui = new DispatcherSynchronizationContext(Dispatcher);
         _tracker = new WindowTracker(ui);
-        var capture = new GdiScreenCapture();
-        _detector = new ChangeDetector(gate, capture, ui);
-        var reader = new ScreenReader(new ScreenModelBuilder(_scanner, _tracker, _scanner.Limits), capture);
+        // DXGI desktop duplication, falling back to GDI by itself (the shell records which one runs in the transcript).
+        _capture = ScreenCaptures.CreateDefault();
+        _detector = new ChangeDetector(gate, _capture, ui);
+        var reader = new ScreenReader(new ScreenModelBuilder(_scanner, _tracker, _scanner.Limits), _capture, new WindowsOcrEngine());
         var model = VisionModelRegistry.Create(settings.Current);
 
-        _shell = new PetShell(settings, gate, reader, _scanner, _tracker, _detector, model);
+        _shell = new PetShell(settings, gate, reader, _scanner, _tracker, _detector, _capture, model);
         _shell.ViewModel.QuitRequested += (_, _) => Shutdown();
         _shell.Start();
         _instance.ListenForShowRequests(Dispatcher, _shell.ShowPet);
@@ -64,6 +67,7 @@ public partial class App : Application
     {
         _shell?.Dispose();
         _detector?.Dispose();
+        _capture?.Dispose();
         _tracker?.Dispose();
         _scanner?.Dispose();
         _instance?.Dispose();

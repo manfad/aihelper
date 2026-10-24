@@ -36,6 +36,12 @@ public sealed record UiScanResult(IReadOnlyList<WindowInfo> Windows, TimeSpan El
 /// <param name="Offscreen">UI Automation reports it scrolled or clipped out of view.</param>
 public sealed record UiElementLocation(PixelRect Rect, bool Offscreen);
 
+/// <summary>Where to scroll to bring an offscreen element back.</summary>
+/// <param name="Rect">The vertical scroll bar, or the scrollable container when it shows none (physical pixels).</param>
+/// <param name="IsScrollBar">True when <paramref name="Rect"/> is the scroll bar itself.</param>
+/// <param name="Direction">+1 the element lies below the visible part, -1 above, 0 unknown.</param>
+public sealed record UiScrollTarget(PixelRect Rect, bool IsScrollBar, int Direction);
+
 /// <summary>
 /// Reads the UI Automation tree of the visible windows in a scope. Swappable (managed UIA in M1, COM UIA later).
 /// Implementations never run on the caller's (UI) thread and stop when the permit is revoked.
@@ -58,4 +64,14 @@ public interface IUiTreeScanner
     /// <exception cref="OperationCanceledException">The permit was revoked.</exception>
     /// <exception cref="TimeoutException">The lookup exceeded its limit.</exception>
     Task<UiElementLocation?> LocateAsync(ElementRef element, nint window, CapturePermit permit);
+
+    /// <summary>
+    /// Where to scroll to bring a remembered element of the last scan back into view (plan section 5.4): the vertical scroll
+    /// bar of its nearest scrollable ancestor, or that ancestor itself; null when it has none or is not remembered.
+    /// </summary>
+    /// <param name="element">The element's stable id.</param>
+    /// <param name="permit">Capture permission.</param>
+    /// <exception cref="OperationCanceledException">The permit was revoked.</exception>
+    /// <exception cref="TimeoutException">The lookup exceeded its limit.</exception>
+    Task<UiScrollTarget?> FindScrollTargetAsync(ElementRef element, CapturePermit permit);
 }

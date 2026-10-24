@@ -55,7 +55,7 @@ public sealed partial class GuidanceEngine
     {
         _events.ForegroundChanged += (_, e) =>
         {
-            if (!TryRestore(e))
+            if (!TryRestore(e) && !TryResumeScreen(e) && !TryAskAboutWindow(e))
             {
                 OnWindowEvent("foreground changed", e);
             }
@@ -95,6 +95,12 @@ public sealed partial class GuidanceEngine
         else
         {
             _knownWindows.Add(e.Hwnd);
+        }
+
+        if (kind == "dialog opened")
+        {
+            // If this leads to a model verification, the model gets a close-up of the dialog.
+            _dialog = e.Hwnd;
         }
 
         _trace.Record("event", new { kind, hwnd = HwndText(e.Hwnd), title = e.Title, process = e.Process });
@@ -181,15 +187,17 @@ public sealed partial class GuidanceEngine
     {
         var trigger = _triggers.Count == 0 ? "timeout" : string.Join(", ", _triggers);
         var pixels = _pixelsChanged;
+        var dialog = _dialog;
         _triggers.Clear();
         _pixelsChanged = false;
+        _dialog = 0;
         _debounce?.Cancel();
         var work = NewWork();
         TransitionTo(SessionState.Verifying);
-        _ = GuardAsync(() => VerifyAsync(trigger, pixels, force, work), work);
+        _ = GuardAsync(() => VerifyAsync(trigger, pixels, force, dialog, work), work);
     }
 
-    private async Task VerifyAsync(string trigger, bool pixels, bool force, CancellationToken work)
+    private async Task VerifyAsync(string trigger, bool pixels, bool force, nint dialog, CancellationToken work)
     {
         var step = _step!;
         _trace.Record("verify-start", new { trigger, pixels, force });
@@ -256,16 +264,17 @@ public sealed partial class GuidanceEngine
 
         _modelVerifies++;
         _pixelVerifyUsed |= !uiChanged;
-        await AskModelAsync(step, last!, trigger, force, work);
+        await AskModelAsync(step, last!, trigger, force, dialog, work);
     }
 
-    private async Task AskModelAsync(StepResponse step, ScreenObservation observation, string trigger, bool force, CancellationToken work)
+    private async Task AskModelAsync(StepResponse step, ScreenObservation observation, string trigger, bool force, nint dialog, CancellationToken work)
     {
         VerifyResponse response;
         var started = _clock.GetTimestamp();
         _modelPhase = true;
         try
         {
+            var (image, area) = await VerifyImageAsync(observation, dialog, work);
             response = await _services.Model.VerifyAsync(
                 new VerifyRequest
                 {
@@ -273,13 +282,19 @@ public sealed partial class GuidanceEngine
                     History = [.. _history],
                     Step = step,
                     Screen = observation.Screen,
-                    Image = observation.Image,
+                    Image = image,
+                    ImageArea = area,
                     ScopeLabel = observation.Screen.Scope.Label,
                     Locale = Locale,
                     Trigger = trigger,
                 },
                 work);
             work.ThrowIfCancellationRequested();
+            if (area is { } closeup && response.NextStep is { } planned)
+            {
+                // The model saw only the dialog: a point it gave is a fraction of the dialog, not of the scope.
+                response = response with { NextStep = FromCloseup(planned, closeup, observation.Screen.Area) };
+            }
         }
         catch (VisionModelException ex) when (!work.IsCancellationRequested)
         {
@@ -435,6 +450,8 @@ public sealed partial class GuidanceEngine
         _modelPhase = false;
         _modelVerifies = 0;
         _pixelVerifyUsed = false;
+        _clarifyAsked = false;
+        _dialog = 0;
         _interrupted = null;
         _baselinePrint = null;
         _shownOn = null;

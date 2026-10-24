@@ -233,11 +233,13 @@ public sealed partial class GuidanceEngine
                     return;
                 }
 
-                _notes.Add($"Asked \"{_question?.Question}\"; the user answered: {answer}");
+                _notes.Add($"Asked \"{_scopeAsk?.Question ?? _question?.Question}\"; the user answered: {answer}");
+                _scopeAsk = null;
                 StartPlanning();
                 break;
             case SessionState.Confused:
                 _awaitingRestore = 0;
+                _awaitingScreen = null;
                 _lastOutcome = $"The user says: {answer}";
                 StartPlanning();
                 break;
@@ -282,6 +284,10 @@ public sealed partial class GuidanceEngine
                 StepReady?.Invoke(this, ready);
                 OnTrigger("resumed after a pause");
                 break;
+            case SessionState.Clarifying when _scopeAsk is { } scopeAsk:
+                TransitionTo(SessionState.Clarifying);
+                ScopeQuestion?.Invoke(this, new ScopeQuestionEventArgs(scopeAsk.Question));
+                break;
             case SessionState.Clarifying when _question is { } question:
                 TransitionTo(SessionState.Clarifying);
                 ClarificationNeeded?.Invoke(this, question);
@@ -314,6 +320,7 @@ public sealed partial class GuidanceEngine
         {
             _ready = null;
             _question = null;
+            _scopeAsk = null;
             _candidates = null;
             _interrupted = null;
             TransitionTo(SessionState.Planning);
@@ -341,6 +348,7 @@ public sealed partial class GuidanceEngine
         _step = step;
         _modelVerifies = 0;
         _pixelVerifyUsed = false;
+        _clarifyAsked = false;
 
         // Triggers about the previous step are spent; events after the last observation wait in the pending list.
         _triggers.Clear();
@@ -369,10 +377,14 @@ public sealed partial class GuidanceEngine
                 await ArriveAsync(step, null, null, [], located, work);
                 break;
             case TargetResolution.Ambiguous ambiguous:
-                EnterClarifying(ambiguous.Question, [.. ambiguous.Candidates.Select(c => c.Label)], ambiguous.Candidates);
+                await ClarifyAsync(step, ambiguous, located, work);
                 break;
             case TargetResolution.Missing missing:
-                EnterConfused(missing.Reason);
+                if (!TryAskAboutMissing(missing, located.Screen))
+                {
+                    EnterConfused(missing.Reason);
+                }
+
                 break;
             default:
                 EnterConfused("The control I meant is not on screen any more.");
@@ -472,7 +484,7 @@ public sealed partial class GuidanceEngine
         TransitionTo(SessionState.Moving);
         if (target is { } rect)
         {
-            await _services.Mover.MoveBesideAsync(rect, avoid, work);
+            await _services.Mover.MoveBesideAsync(rect, avoid, observation.Density is { } density ? density.Density : null, work);
             work.ThrowIfCancellationRequested();
         }
 
@@ -494,6 +506,7 @@ public sealed partial class GuidanceEngine
         });
         TransitionTo(SessionState.Waiting);
         StepReady?.Invoke(this, _ready);
+        NoticeElevation(observation.Screen, _target?.Window ?? 0);
     }
 
     private void Finish(StepResponse step)
@@ -532,6 +545,10 @@ public sealed partial class GuidanceEngine
         catch (OperationCanceledException) when (work.IsCancellationRequested)
         {
             // Superseded by a newer command, paused or stopped: that command owns the state now.
+        }
+        catch (ScreenUnavailableException ex) when (!work.IsCancellationRequested)
+        {
+            AwaitScreen(ex);
         }
         catch (Exception ex)
         {
@@ -578,6 +595,8 @@ public sealed partial class GuidanceEngine
         _lastObservation = null;
         ResetVerification();
         ResetWatching();
+        ResetResilience();
+        ResetScope();
     }
 
     /// <summary>

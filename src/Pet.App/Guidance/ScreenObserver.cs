@@ -1,7 +1,9 @@
 using Pet.Common.Geometry;
 using Pet.Common.Perception;
+using Pet.Common.Reasoning;
 using Pet.Common.Settings;
 using Pet.Engine;
+using Pet.Perception.Capture;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Uia;
 using Pet.Privacy;
@@ -10,9 +12,9 @@ namespace Pet.App.Guidance;
 
 /// <summary>
 /// Adapts the perception pipeline (<see cref="ScreenReader"/>) to the engine's <see cref="IScreenObserver"/>: reads the
-/// current scope under the engine's permit, encodes the redacted frame for the model and disposes it at once, and finds a
-/// single element again through the scanner. Perception errors become <see cref="ScreenObservationException"/> so the
-/// engine never sees perception types.
+/// current scope under the engine's permit, encodes the redacted frame for the model and disposes it at once, takes
+/// redacted close-ups of part of the scope (no scan), and finds a single element again through the scanner. Perception
+/// errors become <see cref="ScreenObservationException"/> so the engine never sees perception types.
 /// </summary>
 /// <param name="reader">The perception pipeline.</param>
 /// <param name="scanner">The UI Automation scanner the pipeline uses (for single-element lookups).</param>
@@ -37,21 +39,41 @@ internal sealed class ScreenObserver(
         {
             using var observation = await reader.ReadAsync(currentScope, exclusions, permit, ownRects).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            var image = await Task.Run(observation.Frame.EncodeForModel, cancellationToken).ConfigureAwait(false);
+            // The model image and the edge-density map for placement, from the same redacted frame (one thread: GDI+
+            // bitmaps must not be read concurrently).
+            var (image, density) = await Task.Run(() => (observation.Frame.EncodeForModel(), TextDensity.Measure(observation.Frame)), cancellationToken).ConfigureAwait(false);
             permit.ThrowIfRevoked();
-            return new ScreenObservation(observation.Model, image);
+            return new ScreenObservation(observation.Model, image, density);
         }
-        catch (ScopeUnavailableException ex)
+        catch (Exception ex) when (Translate(ex) is { } translated)
         {
-            throw new ScreenObservationException($"{ex.Message} Switch the scope back to Screen and try again.", ex);
+            throw translated;
         }
-        catch (TimeoutException ex)
+    }
+
+    /// <inheritdoc />
+    public async Task<ModelImage?> CaptureAreaAsync(PixelRect area, double scale, CapturePermit permit, CancellationToken cancellationToken)
+    {
+        var currentScope = scope();
+        var ownRects = ownWindowRects();
+        var exclusions = ExclusionList.From(settings.Current.Exclusions);
+        try
         {
-            throw new ScreenObservationException("Reading the screen took too long. An app may be hung.", ex);
+            using var frame = await reader.ReadAreaAsync(currentScope, area, exclusions, permit, ownRects).ConfigureAwait(false);
+            if (frame is null)
+            {
+                return null;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var longEdge = (int)Math.Round(Math.Max(frame.Rect.Width, frame.Rect.Height) * Math.Clamp(scale, 0.05, 1.0));
+            var image = await Task.Run(() => frame.EncodeForModel(longEdge), cancellationToken).ConfigureAwait(false);
+            permit.ThrowIfRevoked();
+            return image;
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (Translate(ex) is { } translated)
         {
-            throw new ScreenObservationException($"I could not read the screen: {ex.Message}", ex);
+            throw translated;
         }
     }
 
@@ -68,4 +90,29 @@ internal sealed class ScreenObserver(
             throw new ScreenObservationException("Finding the control again took too long. An app may be hung.", ex);
         }
     }
+
+    /// <inheritdoc />
+    public async Task<ScrollTarget?> FindScrollTargetAsync(ElementRef element, CapturePermit permit, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var found = await scanner.FindScrollTargetAsync(element, permit).WaitAsync(cancellationToken).ConfigureAwait(false);
+            return found is null ? null : new ScrollTarget(found.Rect, found.IsScrollBar, found.Direction);
+        }
+        catch (TimeoutException ex)
+        {
+            throw new ScreenObservationException("Finding the scroll bar took too long. An app may be hung.", ex);
+        }
+    }
+
+    /// <summary>Perception failures as the engine's exceptions (it never sees perception types); null for anything else.</summary>
+    private static ScreenObservationException? Translate(Exception ex) => ex switch
+    {
+        // The secure desktop or a black capture: the engine waits for the next foreground change.
+        Pet.Perception.Pipeline.ScreenUnavailableException unavailable => new Pet.Engine.ScreenUnavailableException(unavailable.Message, unavailable),
+        ScopeUnavailableException scope => new ScreenObservationException($"{scope.Message} Switch the scope back to Screen and try again.", scope),
+        TimeoutException => new ScreenObservationException("Reading the screen took too long. An app may be hung.", ex),
+        InvalidOperationException => new ScreenObservationException($"I could not read the screen: {ex.Message}", ex),
+        _ => null,
+    };
 }

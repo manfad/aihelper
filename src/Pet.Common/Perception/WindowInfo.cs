@@ -6,6 +6,9 @@ namespace Pet.Common.Perception;
 /// <summary>A visible top-level window and the elements found in it.</summary>
 public sealed record WindowInfo
 {
+    /// <summary>The <see cref="UiaUnavailableReason"/> of an elevated window: pixels only, no element list.</summary>
+    public const string ElevatedReason = "elevated";
+
     /// <summary>Short id within one screen model (<c>w1</c>, <c>w2</c>, ... in z-order).</summary>
     [JsonPropertyName("id")]
     public string Id { get; init; } = string.Empty;
@@ -63,6 +66,14 @@ public sealed record WindowInfo
     [JsonPropertyName("uiaUnavailable")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool UiaUnavailable { get; init; }
+
+    /// <summary>
+    /// Why <see cref="UiaUnavailable"/>, when known: <see cref="ElevatedReason"/> for a window that runs as administrator
+    /// while this app does not (plan section 4.2). Null otherwise.
+    /// </summary>
+    [JsonPropertyName("uiaReason")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? UiaUnavailableReason { get; init; }
 
     /// <summary>Kept elements in tree order.</summary>
     [JsonPropertyName("elements")]

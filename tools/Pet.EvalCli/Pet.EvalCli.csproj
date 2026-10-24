@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- No Windows types: the eval reads recorded files only (no capture, no UI Automation, no windows). -->
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Pet.EvalCli</RootNamespace>
+    <AssemblyName>Pet.EvalCli</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Pet.Common\Pet.Common.csproj" />
+    <ProjectReference Include="..\..\src\Pet.Engine\Pet.Engine.csproj" />
+    <ProjectReference Include="..\..\src\Pet.Reasoning\Pet.Reasoning.csproj" />
+  </ItemGroup>
+
+</Project>

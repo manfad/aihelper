@@ -12,7 +12,9 @@ namespace Pet.Engine.Targeting;
 /// <item><c>uia</c>: look the id up; missing once → <see cref="TargetResolution.NeedsRescan"/>; missing after the rescan →
 /// fall back to the target's text, then its point, with confidence × 0.8.</item>
 /// <item><c>text</c>: case-insensitive match on element names (exact, then starts-with, then contains), preferring the
-/// foreground window, the named window, actionable control types and higher z-order.</item>
+/// foreground window, the named window, actionable control types and higher z-order. When no element matches, the
+/// observation's OCR lines are searched (confidence × 0.8) and a hit snaps to the nearest actionable element within
+/// 24 px.</item>
 /// <item><c>point</c>: normalized → physical pixels inside the scope area, snapped to the nearest actionable element
 /// within 24 px (scaled by DPI), otherwise a small box around the point.</item>
 /// </list>
@@ -71,7 +73,7 @@ public sealed class TargetResolver : ITargetResolver
 
                 if (!string.IsNullOrWhiteSpace(target.Text))
                 {
-                    return Decide(context, MatchText(context, target.Text, target.WindowId), target.Confidence * FallbackFactor, $"uia {id} missing → text \"{target.Text}\"");
+                    return ResolveText(context, target.Text, target.WindowId, target.Confidence * FallbackFactor, $"uia {id} missing → ");
                 }
 
                 if (target.Point is { } fallbackPoint)
@@ -82,11 +84,7 @@ public sealed class TargetResolver : ITargetResolver
                 return new TargetResolution.Missing("The control I meant is not on screen any more.");
 
             case TargetKind.Text:
-                var text = target.Text ?? string.Empty;
-                var matches = MatchText(context, text, target.WindowId);
-                return matches.Count == 0
-                    ? new TargetResolution.Missing($"I couldn't find \"{text}\" on the screen.")
-                    : Decide(context, matches, target.Confidence, $"text \"{text}\"");
+                return ResolveText(context, target.Text ?? string.Empty, target.WindowId, target.Confidence, string.Empty);
 
             case TargetKind.Point when target.Point is { } point:
                 return Decide(context, MatchPoint(context, point), target.Confidence, "point");
@@ -94,6 +92,24 @@ public sealed class TargetResolver : ITargetResolver
             default:
                 return new TargetResolution.Missing("The step did not say where to look.");
         }
+    }
+
+    /// <summary>
+    /// A text target: element names first; when no element matches, the OCR lines of the observation (plan section 4.4 b)
+    /// with confidence × <see cref="FallbackFactor"/>, snapped to the nearest actionable element within 24 px.
+    /// </summary>
+    private static TargetResolution ResolveText(Context context, string text, string? windowId, double confidence, string howPrefix)
+    {
+        var matches = MatchText(context, text, windowId);
+        if (matches.Count > 0)
+        {
+            return Decide(context, matches, confidence, $"{howPrefix}text \"{text}\"");
+        }
+
+        var read = MatchOcr(context, text);
+        return read.Count > 0
+            ? Decide(context, read, confidence * FallbackFactor, $"{howPrefix}ocr \"{text}\"")
+            : new TargetResolution.Missing($"I couldn't find \"{text}\" on the screen.");
     }
 
     /// <summary>Applies the confidence gate and the on-screen rules to ranked candidates.</summary>
@@ -202,6 +218,50 @@ public sealed class TargetResolver : ITargetResolver
         return ranked;
     }
 
+    /// <summary>
+    /// OCR lines that contain <paramref name="text"/> on whole words, best first (whole line, then line start, then
+    /// inside). Each match snaps to the nearest actionable element within 24 px when there is one (the user clicks the
+    /// control, not the label); otherwise the words themselves are the target.
+    /// </summary>
+    private static List<Ranked> MatchOcr(Context context, string text)
+    {
+        if (context.Text is not { Count: > 0 } lines || string.IsNullOrWhiteSpace(text))
+        {
+            return [];
+        }
+
+        var snapRadius = context.Px(SnapRadiusDips);
+        var ranked = new List<Ranked>();
+        foreach (var line in lines)
+        {
+            if (line.Find(text) is not { } hit || !hit.Rect.Intersects(context.Area))
+            {
+                continue;
+            }
+
+            var snap = context.Elements
+                .Where(p => IsActionable(p.Element) && !p.Element.Offscreen && !p.Element.Rect.IsEmpty)
+                .Select(p => (p.Window, p.Element, Distance: Distance(p.Element.Rect, hit.Rect)))
+                .Where(p => p.Distance <= snapRadius)
+                .OrderBy(p => p.Distance)
+                .ThenBy(p => (long)p.Element.Rect.Width * p.Element.Rect.Height)
+                .FirstOrDefault();
+            ranked.Add(snap.Element is not null
+                ? new Ranked(snap.Window, snap.Element, snap.Element.Rect, hit.Score, text.Trim())
+                : new Ranked(null, null, AtLeast(hit.Rect, MinTargetPixels), hit.Score, text.Trim()));
+        }
+
+        return [.. ranked.OrderByDescending(r => r.Score).ThenBy(r => r.Rect.Top).DistinctBy(r => r.Rect)];
+    }
+
+    /// <summary>Grows <paramref name="r"/> around its centre to at least <paramref name="min"/> × <paramref name="min"/>.</summary>
+    private static PixelRect AtLeast(PixelRect r, int min)
+    {
+        var width = Math.Max(min, r.Width);
+        var height = Math.Max(min, r.Height);
+        return new PixelRect(r.Left - ((width - r.Width) / 2), r.Top - ((height - r.Height) / 2), width, height);
+    }
+
     /// <summary>Same window, same control type, centre within 200 px: what the user might click next.</summary>
     private static List<PixelRect> Siblings(Context context, Ranked best)
     {
@@ -221,7 +281,7 @@ public sealed class TargetResolver : ITargetResolver
     }
 
     private static TargetCandidate Candidate(Ranked r) =>
-        new(r.Element?.Name is { Length: > 0 } name ? name : r.Element?.Type ?? "this spot", r.Rect, r.Element?.Id.Value, r.Element?.Type, r.Window?.Id, r.Score);
+        new(r.Element?.Name is { Length: > 0 } name ? name : r.Read ?? r.Element?.Type ?? "this spot", r.Rect, r.Element?.Id.Value, r.Element?.Type, r.Window?.Id, r.Score);
 
     private static Ranked Rank((WindowInfo Window, UiElementInfo Element) pair) =>
         new(pair.Window, pair.Element, pair.Element.Rect, 1);
@@ -260,7 +320,16 @@ public sealed class TargetResolver : ITargetResolver
         return Math.Sqrt((dx * (double)dx) + (dy * (double)dy));
     }
 
-    private sealed record Ranked(WindowInfo? Window, UiElementInfo? Element, PixelRect Rect, double Score);
+    /// <summary>Gap between two rectangles (0 when they touch or overlap).</summary>
+    private static double Distance(PixelRect a, PixelRect b)
+    {
+        var dx = Math.Max(0, Math.Max(a.Left - b.Right, b.Left - a.Right));
+        var dy = Math.Max(0, Math.Max(a.Top - b.Bottom, b.Top - a.Bottom));
+        return Math.Sqrt((dx * (double)dx) + (dy * (double)dy));
+    }
+
+    /// <summary>A candidate before labelling; <paramref name="Read"/> is the OCR line it came from, if any.</summary>
+    private sealed record Ranked(WindowInfo? Window, UiElementInfo? Element, PixelRect Rect, double Score, string? Read = null);
 
     /// <summary>The model flattened once, with the scope area and DPI.</summary>
     private sealed class Context(ScreenModel screen)
@@ -269,6 +338,9 @@ public sealed class TargetResolver : ITargetResolver
 
         public IReadOnlyList<(WindowInfo Window, UiElementInfo Element)> Elements { get; } =
             [.. screen.Windows.OrderBy(w => w.Z).SelectMany(w => w.Elements.Select(e => (w, e)))];
+
+        /// <summary>The OCR lines of the observation (null when OCR did not run).</summary>
+        public IReadOnlyList<TextLine>? Text { get; } = screen.Text;
 
         public (WindowInfo Window, UiElementInfo Element)? ById(string id) =>
             id.Length == 0 ? null : Elements.FirstOrDefault(p => p.Element.Id.Value == id) is { Element: not null } hit ? hit : null;

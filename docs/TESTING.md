@@ -8,12 +8,173 @@ See `PLAN.md` section 9 for the full plan.
   are copied next to every app that references `Pet.Reasoning` as `scenarios\<name>\`, and every file must pass the
   same `ResponseParser` validation as a live reply (`ParseStep` / `ParseVerify`). A step without `verify-<N>.json`
   counts as verified when the model is asked.
+- `tests/scenarios/<name>/scenario.json` (M4): makes the folder an **eval scenario**: the task, then each model call
+  (plan or verify) with the screen model it sees (`screen-*.json`), an optional frame, the screen after the step and
+  what a good answer is. `wallpaper-replay` and `wallpaper-offroute` are hand-made (no captures). See "M4" below.
 - The preferred mechanism for complex features is an end-to-end run that leaves a repeatable artifact, not
   per-class unit tests. For M1 that artifact comes from `tools/Pet.ScanCli`, for M2 from `tools/Pet.PlanCli`, for M3
-  from the **session transcript** plus `Pet.PlanCli --verify` and the replay scenario.
+  from the **session transcript** plus `Pet.PlanCli --verify` and the replay scenario, for M4 from
+  **`tools/Pet.EvalCli`** (`eval-report.json` + `eval-summary.md`) plus the transcript.
 
 Build (the typecheck; zero warnings, warnings are errors): `dotnet build DesktopPet.sln`
 Run tests: `dotnet test DesktopPet.sln`
+
+If your own `Pet.App` is running from `src\Pet.App\bin\…`, it locks the DLLs and the build fails with MSB3021/MSB3026
+copy errors (none from code). Build into a side folder instead:
+`dotnet build DesktopPet.sln -c Debug -p:BaseOutputPath=obj\vbin\` (git-ignored).
+
+## M4: resilience
+
+M4 hardens what M3 deferred and adds the perception fallbacks: local OCR, elevated-window and secure-desktop
+detection, DXGI desktop duplication with a GDI fallback and dirty-rectangle change detection, the two-image trick
+before clarifying, dialog close-ups, text-density placement, the real scroll bar, the scope-widening question and a
+`/task` prefix. Only the offline eval below has been run by the code author; everything live is unverified until the
+checklist is worked through.
+
+### The artifact: `Pet.EvalCli` (offline, no windows)
+
+```
+dotnet run --project tools/Pet.EvalCli -- --out %TEMP%\aihelper-eval
+dotnet run --project tools/Pet.EvalCli -- --only wallpaper-offroute --out %TEMP%\aihelper-eval
+```
+
+It runs every folder under `tests/scenarios` that has a `scenario.json` (found upward from the working directory,
+or `--scenarios <folder>`). Per call, the **replay provider** answers from that folder's `step-N.json` /
+`verify-N.json` (no network, no capture, no window), then the engine's own `TargetResolver` resolves the target on
+the recorded screen (one "rescan" of the same screen when an id is missing), an ambiguous result goes to
+`ResolveAmbiguityAsync` once before it counts as a question (as the engine does), the `PlacementSolver` places a
+nominal pet (128 DIPs, starting bottom-right of the work area) and the step's deterministic checks run on the screen
+after it. It writes `eval-report.json` (every call: status, resolution, how, confidence, pointed and expected rects,
+hit, placement, checks, verify outcome) and `eval-summary.md`, and prints the summary. Exit code 1 when a call
+errored (a broken scenario file).
+
+| Metric | Meaning |
+|---|---|
+| Target accuracy | the pointed rectangle's centre lies in the expected rect (an `expected.element` uses that element's rect); where `expected.clarify` is true, the pet asked |
+| Clarify rate | calls where the pet asked: the model's `clarify`, or chips after the resolver was unsure and the model did not pick a candidate with confidence ≥ 0.6 |
+| Placement validity | the pet covers neither the target nor a likely-next control and stays inside the work area |
+| Checks passed | the step's `expected.checks` all pass on the `after` screen (a planned failure, such as the off-route step, shows here) |
+| Verify outcomes | a verify call's outcome equals `expected.outcome` |
+
+`--provider Anthropic` sends each call's frame to Anthropic instead of replaying: it needs `frame` files in the
+scenarios and spends API credit, so only run it when you mean to score a prompt change.
+
+Scenario format (`scenario.json`):
+
+```json
+{
+  "task": "Help me change my wallpaper",
+  "scope": "Screen",
+  "description": "What it exercises",
+  "steps": [
+    { "call": "plan", "screen": "screen-desktop.json", "answer": "step-1.json", "after": "screen-start.json",
+      "expected": { "element": "e7a00001", "text": "Start" } },
+    { "call": "verify", "screen": "screen-colors.json", "answer": "verify-4.json", "trigger": "screen changed",
+      "expected": { "outcome": "off_route", "element": "e7a00314" } },
+    { "call": "plan", "screen": "screen-personalization.json", "answer": "step-5.json",
+      "expected": { "text": "Background", "clarify": true } }
+  ]
+}
+```
+
+The replay numbering follows the engine: a plan call with N completed steps replays `step-<N+1>.json`, a verify call
+`verify-<N+1>.json`; verified adds the step to the history, off_route makes the model's next step the one in
+progress, not_yet and error_dialog leave the shown step in progress. Screen models are `ScreenModel` JSON (as in
+`model-*.json`), optionally with `"ocr"` lines. Frames are optional and must be synthetic or hand-made: never commit a
+real capture of your screen.
+
+**Turn a real run into a scenario.** With "Save debug frames" on, run a task in the app (any provider). Each model
+call leaves `request-*.json`, `response-*.json`, `model-*.json` and `frame-*.jpg` in `%LOCALAPPDATA%\aihelper\frames`.
+Then:
+
+```
+dotnet run --project tools/Pet.EvalCli -- record --name my-task
+dotnet run --project tools/Pet.EvalCli -- record --name my-task --since 20261024-104200-000 --frames
+```
+
+It takes the last task's run (or everything from `--since`), writes `step-N.json` / `verify-N.json` in the replay
+numbering, `screen-N.json` / `screen-vN.json`, and a `scenario.json` whose `expected` entries are what the resolver
+found at recording time (marked `"source": "resolver at recording time, review me"`). Review those (fix a rect, or
+set `"clarify": true`), then run the eval. A step planned again for the same history (Back, "It's not there") replaces
+the earlier one. `--frames` copies the real captures for a live-provider eval: keep those folders out of git (or
+under the ignored `frames\`), and note that `screen-*.json` may hold OCR text and window titles from your screen.
+
+### New transcript entries
+
+| kind | data | what to look for |
+|---|---|---|
+| `capture` | backend (`DXGI` / `GDI`), reason | which capture served the session; a switch with its reason (RDP, lost duplication) |
+| `screen-unavailable`, `screen-back` | during, message / resume | secure desktop or black capture, then the next foreground change picking up |
+| `notice` | kind `elevated`, window, process | the once-per-session elevated-window note |
+| `clarify-model` | candidates, crop rect, chosen, confidence, modelMs | the two-image call before chips; `chosen` null means chips were shown |
+| `dialog-closeup` | window, area | a verification that sent the dialog's close-up instead of the full frame |
+| `scroll-hint` | label, rect, via (`scroll bar`, `container edge`, `window edge`) | where the scroll ring went |
+| `scope-question`, `scope-answer` | question, kind, include | the scope widening question and the answer |
+| `*-error` (`clarify-model-error`, `dialog-closeup-error`, `scroll-target-error`) | message | a fallback was taken; the session carried on |
+
+### M4 checklist (Pet.App)
+
+Run `dotnet run --project src/Pet.App` with "Save debug frames" on and keep each transcript. Plan section 9.2's
+per-workflow checklist applies to every workflow and variant below: points to the correct control at every step;
+reacts after each click (verified or re-planned within budget); a moved / resized window is followed without a model
+call; an unexpected menu or dialog is handled; clicking something else is recovered; Pause stops capture at once;
+the pet never covers the target or the obvious next control; excluded windows are black in saved frames; 100 %,
+150 % and 200 % DPI.
+
+1. **Change wallpaper** (Start → Settings → Personalization → Background → pick an image).
+   - [ ] Variant: Settings already open (the first step is Personalization, not Start).
+   - [ ] Variant: desktop right-click → Personalize (a context menu; `menu opened` advances it).
+   - [ ] Variant: the Settings window on another part of the screen (and moved mid-step: `target-moved`, no `plan`).
+   - [ ] Off route: open Colors instead of Background: `verify` off_route, the card says you went another way, the
+         next step points back without a `plan` line (compare with the `wallpaper-offroute` eval scenario).
+   - [ ] On the Background page the step to pick a picture is found even though "Recent images" is only text
+         (`step` with a target near the first picture; `text_present "Recent images"` passes in `checks`).
+   - [ ] The pet does not sit on the page's paragraph text when an empty area is equally close (density rule).
+2. **Create a folder** (desktop right-click → New → Folder, and in Explorer via the New button).
+   - [ ] Variant: on the desktop and in Explorer.
+   - [ ] Variant: the Explorer window moved mid-task: pet and ring follow without a model call.
+   - [ ] Variant: you name the folder before being told: the next verification skips ahead.
+   - [ ] An unexpected dialog (for example "replace or skip" or a permission prompt): the verification sends the
+         dialog's close-up (`dialog-closeup`), the card explains it and points at the safe choice; afterwards the
+         interrupted step comes back.
+3. **Find a browser setting** (Edge or Chrome → ⋯ → Settings → search "default browser" or "clear browsing data").
+   - [ ] Variant: browser maximized and small.
+   - [ ] Variant: a notification pops up mid-task: it does not advance the step (`waiting`).
+   - [ ] Scrolled target: scroll the settings page so the target leaves the view: "Scroll down until you see …"
+         with the ring on the page's scroll bar (`scroll-hint` via `scroll bar`, or `container edge`); scrolling back
+         restores the pointer.
+   - [ ] **Chromium page**: on a page whose tree stays empty, targets still resolve from OCR (`how` starts with
+         `ocr`) or the model's point. If the tree never fills, start the browser with
+         `--force-renderer-accessibility` and compare.
+
+Resilience items (any workflow):
+
+- [ ] **Low-confidence clarification**: when two controls share a label (or the model is unsure), the transcript
+      shows `clarify-model` with a `crop` rect before any chips; when the model picks one at ≥ 0.6 the pet points
+      without asking; with the Replay provider chips always appear.
+- [ ] **Elevated window**: open Task Manager (it runs elevated) or an app via "Run as administrator" and ask for help
+      in it. The step card says once "That window runs as administrator, so I can only see its pixels; my pointing
+      may be less exact." (`notice`); `model-*.json` shows `"uiaUnavailable": true, "uiaReason": "elevated"` and no
+      elements for it; targets there are points.
+- [ ] **UAC prompt**: start a step that triggers a UAC prompt (for example "Run as administrator"). While the prompt is
+      up the pet says "I can't see the screen while that prompt is open. Finish it and I'll continue." if it tried to
+      look (`screen-unavailable`); after you answer the prompt it continues by itself (`screen-back`). No frame of the
+      secure desktop is saved.
+- [ ] **RDP / DXGI fallback**: in a Remote Desktop session (or with a GPU without duplication) the transcript's
+      `capture` entry says `GDI` with the reason; on a normal desktop it says `DXGI`. Locking the screen (Win+L)
+      mid-session and unlocking: capture keeps working (a `capture` switch with a reason may appear).
+- [ ] **Change detection with DXGI**: a blinking caret or a spinner on the page does not trigger verifications while
+      waiting; opening a menu does.
+- [ ] **Scope widening**: pick a window (Notepad) and ask for something that opens another app's window (or click
+      another app while a step is shown): "A new window opened — include it?" with Include / Ignore. Include switches
+      the scope toggle to Screen for the rest of the session and the step is checked again; Ignore keeps the step and
+      that window does not ask again. With a drawn region, ask for something outside it: "What you need may be outside
+      the area I'm watching — include the whole screen?".
+- [ ] **New-task prefix**: while a step is shown, type `/task open Notepad`: a new session starts. Type
+      `help me turn on dark mode`: "Start a new task?" with Yes / Add as note; Yes starts it, Add as note sends it to
+      the current step as before. Other text is still a note on the step.
+- [ ] **OCR without a language pack**: with no OCR language installed, sessions still work (`text_present` checks are
+      unknown and go to the model; no OCR fallback targets).
 
 ## M3: the loop
 
@@ -123,8 +284,8 @@ Indicator and calm presence (all workflows):
    - [ ] A notification mid-task does not advance the step (`waiting` with `the screen did not change` or `not yet`).
    - [ ] Moved window, unexpected dialog, clicking something else, Pause, covering, exclusions and DPI as in workflow 1.
 
-Typing while a step is shown now goes to the pet as what you say about the step (it verifies with the model); press
-Stop to ask for something else.
+Typing while a step is shown now goes to the pet as what you say about the step (it verifies with the model); M4 adds
+`/task <text>` (and a confirm chip for "help me …") to ask for something else without Stop.
 
 ## M2: Pet.PlanCli (the E2E artifact)
 
