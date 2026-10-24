@@ -47,9 +47,6 @@ internal sealed class DebugOverlay(OverlayWindow window)
     /// <summary>True while there is a scan result to show.</summary>
     public bool HasResult => _model is not null;
 
-    /// <summary>Windows in the current result (the tracker follows these).</summary>
-    public IEnumerable<nint> Windows => _model?.Windows.Select(w => w.Hwnd) ?? [];
-
     /// <summary>Shows <paramref name="model"/> and the blacked-out areas, replacing any previous result.</summary>
     public void Show(ScreenModel model, IReadOnlyList<PixelRect> redacted)
     {
