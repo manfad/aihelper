@@ -22,6 +22,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Sprite packs are read from <app>\assets\sprites\<pack>\ (art, anchors, weights, licence and attribution). -->
+    <Content Include="..\..\assets\sprites\**\*" Exclude="..\..\assets\sprites\**\.gitkeep" LinkBase="assets\sprites" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Pet.Common\Pet.Common.csproj" />
     <ProjectReference Include="..\Pet.Engine\Pet.Engine.csproj" />
     <ProjectReference Include="..\Pet.Perception\Pet.Perception.csproj" />
