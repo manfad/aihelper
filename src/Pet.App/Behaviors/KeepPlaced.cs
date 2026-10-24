@@ -34,7 +34,9 @@ internal sealed class KeepPlaced
 
         var size = ScreenGeometry.ToPixels(_window.ActualWidth, _window.ActualHeight, NativeWindow.DpiOf(hwnd));
         var target = _place(size);
-        if (NativeWindow.GetRect(hwnd).Location != target)
+        var current = NativeWindow.GetRect(hwnd);
+        Pet.App.Diagnostics.AppLog.Write("place", $"'{_window.Title}' size={size.Width}x{size.Height} hwnd=[{current.Left},{current.Top} {current.Width}x{current.Height}] -> ({target.X},{target.Y})");
+        if (current.Location != target)
         {
             NativeWindow.MoveTo(hwnd, target);
         }
