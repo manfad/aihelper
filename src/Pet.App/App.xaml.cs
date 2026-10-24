@@ -4,6 +4,7 @@ using Pet.App.Shell;
 using Pet.Common.Settings;
 using Pet.Perception.Capture;
 using Pet.Perception.Change;
+using Pet.Perception.Ocr;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Tracking;
 using Pet.Perception.Uia;
@@ -50,7 +51,7 @@ public partial class App : Application
         _tracker = new WindowTracker(ui);
         var capture = new GdiScreenCapture();
         _detector = new ChangeDetector(gate, capture, ui);
-        var reader = new ScreenReader(new ScreenModelBuilder(_scanner, _tracker, _scanner.Limits), capture);
+        var reader = new ScreenReader(new ScreenModelBuilder(_scanner, _tracker, _scanner.Limits), capture, new WindowsOcrEngine());
         var model = VisionModelRegistry.Create(settings.Current);
 
         _shell = new PetShell(settings, gate, reader, _scanner, _tracker, _detector, model);

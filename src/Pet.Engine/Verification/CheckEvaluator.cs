@@ -40,8 +40,9 @@ public sealed record CheckReport(IReadOnlyList<CheckResult> Results)
 /// capture, no model, no clock. Element checks look in the foreground window first, then the other windows by z-order,
 /// and ignore elements UI Automation reports as offscreen. Names match case-insensitively, exactly or (for names of four
 /// or more characters) as a substring; <c>element_gone</c> uses exact names only, so "Save" is not kept alive by
-/// "Save as". <c>text_present</c> needs OCR (M4) and is always unknown. The rule table below is the one place that knows
-/// the check types.
+/// "Save as". <c>text_present</c> passes when the text appears in a line read by local OCR (on whole words) or in a
+/// visible element's name; it fails only when OCR ran and found nothing, and is unknown without OCR. The rule table below
+/// is the one place that knows the check types.
 /// </summary>
 public static class CheckEvaluator
 {
@@ -57,7 +58,7 @@ public static class CheckEvaluator
         ["window_appeared"] = WindowAppeared,
         ["foreground_process"] = ForegroundProcess,
         ["value_equals"] = ValueEquals,
-        ["text_present"] = (check, _) => new CheckResult(check, CheckOutcome.Unknown, "reading text needs OCR (M4)"),
+        ["text_present"] = TextPresent,
     };
 
     /// <summary>Evaluates <paramref name="checks"/> on <paramref name="screen"/>.</summary>
@@ -223,6 +224,30 @@ public static class CheckEvaluator
                 new CheckResult(check, CheckOutcome.Pass, $"{Describe(hit)} holds the expected value"),
             _ => new CheckResult(check, CheckOutcome.Fail, $"{Describe(hit)} holds a different value"),
         };
+    }
+
+    private static CheckResult TextPresent(ExpectedCheck check, Context context)
+    {
+        if (Blank(check.Text))
+        {
+            return Unknown(check, "no text given");
+        }
+
+        var text = check.Text!.Trim();
+        if (context.Screen.Text?.Any(l => l.Find(text) is not null) == true)
+        {
+            // Not the rest of the line: what OCR reads stays out of transcripts.
+            return new CheckResult(check, CheckOutcome.Pass, "read on screen by OCR");
+        }
+
+        if (context.Find(text, controlType: null, exactOnly: false) is { } hit)
+        {
+            return new CheckResult(check, CheckOutcome.Pass, $"found {Describe(hit)}");
+        }
+
+        return context.Screen.Text is null
+            ? Unknown(check, "no OCR on this observation and no element shows it")
+            : new CheckResult(check, CheckOutcome.Fail, $"\"{text}\" is not on screen");
     }
 
     private static CheckResult Unknown(ExpectedCheck check, string detail) => new(check, CheckOutcome.Unknown, detail);

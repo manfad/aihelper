@@ -30,6 +30,14 @@ public sealed record ScreenModel
     [JsonPropertyName("windows")]
     public IReadOnlyList<WindowInfo> Windows { get; init; } = [];
 
+    /// <summary>
+    /// Lines of text local OCR read from the (already redacted) frame of this observation, or null when OCR did not run
+    /// (no OCR language installed, or no frame). Never sent to a model as such: the model reads the screenshot itself.
+    /// </summary>
+    [JsonPropertyName("ocr")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<TextLine>? Text { get; init; }
+
     /// <summary>When the scan started.</summary>
     [JsonPropertyName("capturedAt")]
     public DateTimeOffset CapturedAt { get; init; }

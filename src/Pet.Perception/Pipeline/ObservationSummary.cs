@@ -39,7 +39,7 @@ public static class ObservationSummary
             $"scanMs={model.ScanElapsed.TotalMilliseconds:0} captureMs={observation.CaptureElapsed.TotalMilliseconds:0} " +
             $"jsonBytes={jsonBytes} excluded={observation.ExcludedWindows} redacted={observation.Redacted.Count} " +
             $"timedOut={model.Windows.Count(w => w.TimedOut)} truncated={model.Windows.Count(w => w.Truncated)} " +
-            $"uiaUnavailable={model.Windows.Count(w => w.UiaUnavailable)} frame={observation.Frame.Rect.Width}x{observation.Frame.Rect.Height}");
+            $"uiaUnavailable={model.Windows.Count(w => w.UiaUnavailable)} ocrLines={(model.Text is { } text ? text.Count.ToString(CultureInfo.InvariantCulture) : "off")} frame={observation.Frame.Rect.Width}x{observation.Frame.Rect.Height}");
     }
 
     private static List<string> Notes(Observation observation)

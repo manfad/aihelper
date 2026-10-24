@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Pet.Common.Geometry;
 using Pet.Common.Perception;
 using Pet.Perception.Capture;
+using Pet.Perception.Ocr;
 using Pet.Privacy;
 
 namespace Pet.Perception.Pipeline;
@@ -25,10 +26,13 @@ public sealed record Observation(
 
 /// <summary>
 /// The perception pipeline in one call: build the model, filter it (scope, exclusions, own windows), capture the
-/// scope area and black out what must not be seen, all under one <see cref="CapturePermit"/>. Nothing touches disk.
+/// scope area, black out what must not be seen, then read its text with local OCR (when an engine is given), all under
+/// one <see cref="CapturePermit"/>. Nothing touches disk and nothing here leaves the device.
 /// </summary>
-public sealed class ScreenReader(ScreenModelBuilder builder, IScreenCapture capture)
+public sealed class ScreenReader(ScreenModelBuilder builder, IScreenCapture capture, IOcrEngine? ocr = null)
 {
+    private readonly IOcrEngine _ocr = ocr ?? NoOcrEngine.Instance;
+
     /// <summary>Reads the screen inside <paramref name="scope"/>.</summary>
     /// <param name="scope">What to observe.</param>
     /// <param name="exclusions">The user's exclusion list.</param>
@@ -47,10 +51,16 @@ public sealed class ScreenReader(ScreenModelBuilder builder, IScreenCapture capt
         var clock = Stopwatch.StartNew();
         var frame = await Task.Run(() => capture.Capture(filtered.Model.Area, permit), permit.Token).ConfigureAwait(false);
         var captureElapsed = clock.Elapsed;
+        ScreenModel model;
         try
         {
             Redactor.BlackOut(frame, filtered.Blackout);
             permit.ThrowIfRevoked();
+
+            // OCR reads the redacted frame only, on a worker thread; excluded windows are already black.
+            var lines = await _ocr.ReadAsync(frame, permit).ConfigureAwait(false);
+            permit.ThrowIfRevoked();
+            model = ScreenModelBuilder.WithText(filtered.Model, lines);
         }
         catch
         {
@@ -58,6 +68,6 @@ public sealed class ScreenReader(ScreenModelBuilder builder, IScreenCapture capt
             throw;
         }
 
-        return new Observation(filtered.Model, frame, filtered.Blackout, filtered.ExcludedWindows, captureElapsed);
+        return new Observation(model, frame, filtered.Blackout, filtered.ExcludedWindows, captureElapsed);
     }
 }

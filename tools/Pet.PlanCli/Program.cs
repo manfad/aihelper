@@ -10,6 +10,7 @@ using Pet.Engine.Targeting;
 using Pet.Engine.Verification;
 using Pet.Perception.Capture;
 using Pet.Perception.Desktop;
+using Pet.Perception.Ocr;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Uia;
 using Pet.Privacy;
@@ -97,7 +98,7 @@ internal static class Program
 
             var scope = ResolveScope(options.Scope);
             using var scanner = new UiaScanner();
-            var reader = new ScreenReader(new ScreenModelBuilder(scanner, tracker: null, scanner.Limits), new GdiScreenCapture());
+            var reader = new ScreenReader(new ScreenModelBuilder(scanner, tracker: null, scanner.Limits), new GdiScreenCapture(), new WindowsOcrEngine());
             var exclusions = ExclusionList.From(settings.Exclusions);
             if (options.VerifyStep is { } stepFile)
             {

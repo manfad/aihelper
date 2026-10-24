@@ -6,6 +6,7 @@ using Pet.Common.Perception;
 using Pet.Common.Settings;
 using Pet.Perception.Capture;
 using Pet.Perception.Desktop;
+using Pet.Perception.Ocr;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Uia;
 using Pet.Privacy;
@@ -62,7 +63,7 @@ internal static class Program
             var scope = ResolveScope(options);
             var settings = new SettingsStore(SettingsStore.DefaultPath).Load();
             using var scanner = new UiaScanner();
-            var reader = new ScreenReader(new ScreenModelBuilder(scanner, tracker: null, scanner.Limits), new GdiScreenCapture());
+            var reader = new ScreenReader(new ScreenModelBuilder(scanner, tracker: null, scanner.Limits), new GdiScreenCapture(), new WindowsOcrEngine());
 
             using var permit = gate.BeginOneShot("Local (ScanCli)");
             using var observation = await reader.ReadAsync(scope, ExclusionList.From(settings.Exclusions), permit);
