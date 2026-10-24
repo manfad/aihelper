@@ -166,7 +166,20 @@ public sealed record ExpectedResult
     public IReadOnlyList<ExpectedCheck> Checks { get; init; } = [];
 }
 
-/// <summary>One deterministic check (plan section 5.3). <see cref="Type"/> is one of <see cref="KnownTypes"/>.</summary>
+/// <summary>
+/// One deterministic check (plan section 5.3). <see cref="Type"/> is one of <see cref="KnownTypes"/>:
+/// <list type="bullet">
+/// <item><c>element_exists</c> / <c>element_gone</c>: a control named <see cref="Name"/> (optionally of
+/// <see cref="ControlType"/>) is / is no longer visible.</item>
+/// <item><c>element_toggled</c> / <c>element_selected</c>: that control is toggled on (<see cref="Text"/> "off" asks for
+/// off) / selected.</item>
+/// <item><c>window_title_contains</c>: the foreground window's title contains <see cref="Text"/>.</item>
+/// <item><c>window_appeared</c>: a window whose title contains <see cref="Text"/> is open that was not open before.</item>
+/// <item><c>foreground_process</c>: the foreground window belongs to the process named <see cref="Text"/>.</item>
+/// <item><c>value_equals</c>: the edit box named <see cref="Name"/> holds <see cref="Text"/>.</item>
+/// <item><c>text_present</c>: <see cref="Text"/> is visible on screen (needs OCR, so it is "unknown" until M4).</item>
+/// </list>
+/// </summary>
 public sealed record ExpectedCheck
 {
     /// <summary>The check types the verifier understands.</summary>
@@ -174,11 +187,13 @@ public sealed record ExpectedCheck
     [
         "element_exists",
         "element_gone",
-        "element_selected",
         "element_toggled",
+        "element_selected",
         "window_title_contains",
+        "window_appeared",
         "foreground_process",
-        "text_visible",
+        "value_equals",
+        "text_present",
     ];
 
     /// <summary>Check type.</summary>
@@ -193,7 +208,7 @@ public sealed record ExpectedCheck
     [JsonPropertyName("control_type")]
     public string? ControlType { get; init; }
 
-    /// <summary>Text for title / process / text checks.</summary>
+    /// <summary>Text for title / process / value / text checks.</summary>
     [JsonPropertyName("text")]
     public string? Text { get; init; }
 }

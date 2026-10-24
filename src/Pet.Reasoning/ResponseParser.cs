@@ -33,37 +33,70 @@ public static class ResponseParser
         }
 
         var v = new Validator();
-        var status = v.Enum<StepStatus>(root, "status", "$", required: true) ?? StepStatus.Step;
-        var instruction = v.String(root, "instruction", "$", required: true) ?? string.Empty;
+        return v.Result(ParseStepObject(v, root, "$"));
+    }
+
+    /// <summary>
+    /// Parses a verify reply (<see cref="VerifyResponse"/>, schema <see cref="VerifySchema"/>). <c>next_step</c> must be a
+    /// valid step when the outcome is off_route or error_dialog, and is dropped for verified and not_yet.
+    /// </summary>
+    public static ParseResult<VerifyResponse> ParseVerify(string? text)
+    {
+        if (!TryParseObject(text, out var root, out var error))
+        {
+            return new ParseResult<VerifyResponse>(null, error);
+        }
+
+        var v = new Validator();
+        var outcome = v.Enum<VerifyOutcome>(root, "outcome", "$", required: true) ?? VerifyOutcome.NotYet;
+        var explanation = v.String(root, "explanation", "$", required: true) ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(explanation))
+        {
+            v.Add("$.explanation", "must not be empty");
+        }
+
+        var needsStep = outcome is VerifyOutcome.OffRoute or VerifyOutcome.ErrorDialog;
+        StepResponse? next = null;
+        if (v.Object(root, "next_step", "$", required: needsStep) is { } nextStep && needsStep)
+        {
+            next = ParseStepObject(v, nextStep, "$.next_step");
+        }
+
+        return v.Result(new VerifyResponse { Outcome = outcome, Explanation = explanation.Trim(), NextStep = next });
+    }
+
+    /// <summary>Reads one step object at <paramref name="path"/>, collecting errors in <paramref name="v"/>.</summary>
+    private static StepResponse ParseStepObject(Validator v, JsonElement root, string path)
+    {
+        var status = v.Enum<StepStatus>(root, "status", path, required: true) ?? StepStatus.Step;
+        var instruction = v.String(root, "instruction", path, required: true) ?? string.Empty;
         if (status != StepStatus.Clarify && string.IsNullOrWhiteSpace(instruction))
         {
-            v.Add("$.instruction", "must not be empty");
+            v.Add($"{path}.instruction", "must not be empty");
         }
 
         var isStep = status == StepStatus.Step;
-        var action = v.Enum<StepAction>(root, "action", "$", required: isStep) ?? StepAction.Look;
-        var target = ParseTarget(v, root, required: isStep);
-        var question = v.String(root, "question", "$", required: false);
+        var action = v.Enum<StepAction>(root, "action", path, required: isStep) ?? StepAction.Look;
+        var target = ParseTarget(v, root, path, required: isStep);
+        var question = v.String(root, "question", path, required: false);
         if (status == StepStatus.Clarify && string.IsNullOrWhiteSpace(question))
         {
-            v.Add("$.question", "must be a non-empty question when status is \"clarify\"");
+            v.Add($"{path}.question", "must be a non-empty question when status is \"clarify\"");
         }
 
-        var step = new StepResponse
+        return new StepResponse
         {
             Status = status,
             Instruction = instruction.Trim(),
-            Why = v.String(root, "why", "$", required: false),
+            Why = v.String(root, "why", path, required: false),
             Target = target,
             Action = action,
-            ActionDetail = v.String(root, "action_detail", "$", required: false),
-            Expected = ParseExpected(v, root),
+            ActionDetail = v.String(root, "action_detail", path, required: false),
+            Expected = ParseExpected(v, root, path),
             Question = question,
-            Options = v.Strings(root, "options", "$"),
-            Progress = ParseProgress(v, root),
+            Options = v.Strings(root, "options", path),
+            Progress = ParseProgress(v, root, path),
         };
-
-        return v.Result(step);
     }
 
     /// <summary>Parses a clarify reply (<see cref="ClarifyResponse"/>, schema <see cref="ClarifySchema"/>).</summary>
@@ -92,14 +125,14 @@ public static class ResponseParser
         });
     }
 
-    private static TargetSpec? ParseTarget(Validator v, JsonElement root, bool required)
+    private static TargetSpec? ParseTarget(Validator v, JsonElement root, string parent, bool required)
     {
-        if (v.Object(root, "target", "$", required) is not { } target)
+        if (v.Object(root, "target", parent, required) is not { } target)
         {
             return null;
         }
 
-        const string path = "$.target";
+        var path = $"{parent}.target";
         var kind = v.Enum<TargetKind>(target, "kind", path, required: true) ?? TargetKind.None;
         var pointed = kind != TargetKind.None;
         var spec = new TargetSpec
@@ -139,14 +172,14 @@ public static class ResponseParser
         return x is { } px && y is { } py ? new NormalizedPoint(px, py) : null;
     }
 
-    private static ExpectedResult ParseExpected(Validator v, JsonElement root)
+    private static ExpectedResult ParseExpected(Validator v, JsonElement root, string parent)
     {
-        if (v.Object(root, "expected", "$", required: false) is not { } expected)
+        if (v.Object(root, "expected", parent, required: false) is not { } expected)
         {
             return new ExpectedResult();
         }
 
-        const string path = "$.expected";
+        var path = $"{parent}.expected";
         var checks = new List<ExpectedCheck>();
         if (v.Array(expected, "checks", path) is { } array)
         {
@@ -183,15 +216,15 @@ public static class ResponseParser
         };
     }
 
-    private static StepProgress? ParseProgress(Validator v, JsonElement root)
+    private static StepProgress? ParseProgress(Validator v, JsonElement root, string parent)
     {
-        if (v.Object(root, "progress", "$", required: false) is not { } progress)
+        if (v.Object(root, "progress", parent, required: false) is not { } progress)
         {
             return null;
         }
 
-        var done = v.Number(progress, "done", "$.progress", required: true, 0, 1000);
-        var total = v.Number(progress, "estimated_total", "$.progress", required: true, 0, 1000);
+        var done = v.Number(progress, "done", $"{parent}.progress", required: true, 0, 1000);
+        var total = v.Number(progress, "estimated_total", $"{parent}.progress", required: true, 0, 1000);
         return done is { } d && total is { } t ? new StepProgress((int)d, (int)t) : null;
     }
 

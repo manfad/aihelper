@@ -7,9 +7,12 @@
   "action_detail": null,
   "expected": {
     "description": "The Personalization page opens showing Background.",
-    "checks": [ { "type": "element_exists", "name": "Background", "control_type": null, "text": null } ]
+    "checks": [
+      { "type": "element_selected", "name": "Personalization", "control_type": "ListItem", "text": null },
+      { "type": "element_exists", "name": "Background", "control_type": null, "text": null }
+    ]
   },
   "question": null,
   "options": [],
-  "progress": { "done": 2, "estimated_total": 4 }
+  "progress": { "done": 2, "estimated_total": 5 }
 }

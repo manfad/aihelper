@@ -36,10 +36,10 @@ public sealed record AnthropicOptions
 }
 
 /// <summary>
-/// <see cref="IVisionModel"/> over the official Anthropic .NET SDK (plan section 6.1). One planning call per step with
-/// structured output (the step schema), low effort, the system prompt cached, and the screenshot as an image block
-/// followed by the packed context. A refusal becomes cannot_help; a reply that fails validation or hits the token limit
-/// gets one repair call. Rate limits are retried twice with back-off, server errors once. Nothing is logged: not the key,
+/// <see cref="IVisionModel"/> over the official Anthropic .NET SDK (plan section 6.1). One planning call per step (and at
+/// most one verification call) with structured output (the step or verify schema), low effort, the system prompt cached,
+/// and the screenshot as an image block followed by the packed context. A refusal becomes cannot_help (planning) or
+/// not_yet (verifying); a reply that fails validation or hits the token limit gets one repair call. Rate limits are retried twice with back-off, server errors once. Nothing is logged: not the key,
 /// not the image, not the reply.
 /// </summary>
 public sealed class AnthropicVisionModel : IVisionModel
@@ -81,37 +81,58 @@ public sealed class AnthropicVisionModel : IVisionModel
         : null;
 
     /// <inheritdoc />
-    public async Task<StepResponse> PlanNextStepAsync(PlanRequest request, CancellationToken cancellationToken)
+    public Task<StepResponse> PlanNextStepAsync(PlanRequest request, CancellationToken cancellationToken) =>
+        AskAsync(
+            new Call<StepResponse>(PromptBuilder.PlanSystemPrompt, StepSchema.AsDictionary(), ResponseParser.ParseStep, StepResponse.Declined, "step"),
+            request.Image,
+            _prompts.BuildPlanText(request),
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<VerifyResponse> VerifyAsync(VerifyRequest request, CancellationToken cancellationToken) =>
+        AskAsync(
+            new Call<VerifyResponse>(
+                PromptBuilder.VerifySystemPrompt,
+                VerifySchema.AsDictionary(),
+                ResponseParser.ParseVerify,
+                // A refused verification is not a verdict: keep waiting, and say why.
+                refusal => new VerifyResponse { Outcome = VerifyOutcome.NotYet, Explanation = refusal },
+                "verify"),
+            request.Image,
+            _prompts.BuildVerifyText(request),
+            cancellationToken);
+
+    /// <summary>One structured call with the image and <paramref name="text"/>; a reply that fails validation gets one repair call.</summary>
+    private async Task<T> AskAsync<T>(Call<T> call, ModelImage image, string text, CancellationToken cancellationToken)
+        where T : class
     {
-        var text = _prompts.BuildPlanText(request);
-        var schema = StepSchema.AsDictionary();
-        var first = await SendAsync(PromptBuilder.PlanSystemPrompt, schema, request.Image, [text], cancellationToken);
+        var first = await SendAsync(call.System, call.Schema, image, [text], cancellationToken);
         if (first.Refusal is { } refused)
         {
-            return StepResponse.Declined(refused);
+            return call.Refused(refused);
         }
 
         var parsed = first.Truncated
-            ? new ParseResult<StepResponse>(null, "the reply was cut off at the token limit; answer with a shorter JSON object")
-            : ResponseParser.ParseStep(first.Text);
+            ? new ParseResult<T>(null, "the reply was cut off at the token limit; answer with a shorter JSON object")
+            : call.Parse(first.Text);
         if (parsed.Ok)
         {
             return parsed.Value!;
         }
 
         var repairText = PromptBuilder.BuildRepairText(parsed.Error!, first.Text);
-        var second = await SendAsync(PromptBuilder.PlanSystemPrompt, schema, request.Image, [text, repairText], cancellationToken);
+        var second = await SendAsync(call.System, call.Schema, image, [text, repairText], cancellationToken);
         if (second.Refusal is { } refusedAgain)
         {
-            return StepResponse.Declined(refusedAgain);
+            return call.Refused(refusedAgain);
         }
 
         var repaired = second.Truncated
-            ? new ParseResult<StepResponse>(null, "the reply was cut off at the token limit")
-            : ResponseParser.ParseStep(second.Text);
+            ? new ParseResult<T>(null, "the reply was cut off at the token limit")
+            : call.Parse(second.Text);
         return repaired.Ok
             ? repaired.Value!
-            : throw new VisionModelException(VisionModelError.Malformed, $"The model's answer did not fit the step format ({repaired.Error}).");
+            : throw new VisionModelException(VisionModelError.Malformed, $"The model's answer did not fit the {call.Format} format ({repaired.Error}).");
     }
 
     /// <inheritdoc />
@@ -225,4 +246,13 @@ public sealed class AnthropicVisionModel : IVisionModel
     private static string Shorten(string message) => message.Length <= 200 ? message : message[..199] + "…";
 
     private sealed record Reply(string Text, bool Truncated, string? Refusal);
+
+    /// <summary>What one kind of structured call needs: prompt, schema, parser, refusal mapping and a name for errors.</summary>
+    private sealed record Call<T>(
+        string System,
+        Dictionary<string, JsonElement> Schema,
+        Func<string?, ParseResult<T>> Parse,
+        Func<string, T> Refused,
+        string Format)
+        where T : class;
 }

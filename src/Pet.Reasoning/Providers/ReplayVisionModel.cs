@@ -7,8 +7,9 @@ namespace Pet.Reasoning.Providers;
 /// A local, offline <see cref="IVisionModel"/> that replays hand-written or recorded steps from a scenario folder
 /// (<c>tests/scenarios/&lt;name&gt;/step-&lt;N&gt;.json</c>, copied next to the app as <c>scenarios/&lt;name&gt;</c>). The step
 /// returned is the one after the completed history, so Done and Skip advance while Back and "It's not there" repeat
-/// the current step; past the last file it answers complete. Every file goes through <see cref="ResponseParser"/>, so
-/// a scenario must satisfy the same contract as a live model. Nothing leaves the machine.
+/// the current step; past the last file it answers complete. Verifications replay <c>verify-&lt;N&gt;.json</c> when present.
+/// Every file goes through <see cref="ResponseParser"/>, so a scenario must satisfy the same contract as a live model.
+/// Nothing leaves the machine.
 /// </summary>
 public sealed class ReplayVisionModel : IVisionModel
 {
@@ -76,6 +77,35 @@ public sealed class ReplayVisionModel : IVisionModel
         return parsed.Ok
             ? parsed.Value!
             : throw new VisionModelException(VisionModelError.Malformed, $"{Path.GetFileName(files[index])} does not fit the step contract ({parsed.Error}).");
+    }
+
+    /// <summary>
+    /// Replays <c>verify-&lt;N&gt;.json</c> for the step being verified (N = completed steps + 1, the same numbering as
+    /// <c>step-&lt;N&gt;.json</c>); without that file the step counts as verified. When the file answers off_route or
+    /// error_dialog and the step under verification already is that file's <c>next_step</c>, it answers verified, so a
+    /// replayed detour is taken once rather than forever.
+    /// </summary>
+    public async Task<VerifyResponse> VerifyAsync(VerifyRequest request, CancellationToken cancellationToken)
+    {
+        await Task.Delay(ThinkingDelay, cancellationToken).ConfigureAwait(false);
+        var verified = new VerifyResponse { Outcome = VerifyOutcome.Verified, Explanation = "Nice, that's done." };
+        var path = Path.Combine(_folder, string.Create(CultureInfo.InvariantCulture, $"verify-{request.History.Count + 1}.json"));
+        if (!File.Exists(path))
+        {
+            return verified;
+        }
+
+        var text = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+        var parsed = ResponseParser.ParseVerify(text);
+        if (!parsed.Ok)
+        {
+            throw new VisionModelException(VisionModelError.Malformed, $"{Path.GetFileName(path)} does not fit the verify contract ({parsed.Error}).");
+        }
+
+        var response = parsed.Value!;
+        return response.NextStep is { } next && string.Equals(next.Instruction, request.Step.Instruction, StringComparison.Ordinal)
+            ? verified
+            : response;
     }
 
     /// <inheritdoc />

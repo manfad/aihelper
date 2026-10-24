@@ -7,9 +7,12 @@
   "action_detail": null,
   "expected": {
     "description": "The Settings window opens.",
-    "checks": [ { "type": "window_title_contains", "name": null, "control_type": null, "text": "Settings" } ]
+    "checks": [
+      { "type": "window_title_contains", "name": null, "control_type": null, "text": "Settings" },
+      { "type": "foreground_process", "name": null, "control_type": null, "text": "SystemSettings" }
+    ]
   },
   "question": null,
   "options": [],
-  "progress": { "done": 1, "estimated_total": 4 }
+  "progress": { "done": 1, "estimated_total": 5 }
 }
