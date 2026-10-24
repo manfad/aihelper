@@ -36,7 +36,7 @@ public sealed class ClarificationEventArgs(string question, IReadOnlyList<string
     public IReadOnlyList<string> Options { get; } = options;
 }
 
-/// <summary>A message for the user (task complete, or why the pet is confused).</summary>
+/// <summary>A message for the user (task complete, why the pet is confused, verification feedback, a nudge).</summary>
 public sealed class GuidanceMessageEventArgs(string message) : EventArgs
 {
     /// <summary>The message.</summary>
