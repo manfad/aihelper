@@ -1,7 +1,10 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using Pet.App.Diagnostics;
 using Pet.App.Interop;
+using Pet.App.ViewModels;
 
 namespace Pet.App.Views;
 
@@ -72,6 +75,29 @@ public partial class ChatBubbleWindow : Window
     {
         base.OnSourceInitialized(e);
         NativeWindow.MakeToolWindow(NativeWindow.HandleOf(this));
+    }
+
+    /// <summary>
+    /// Ctrl+C copies the first copy chip while no text is selected in the prompt (a selection keeps its normal copy).
+    /// The view model does the copying; this only decides when the key is meant for it.
+    /// </summary>
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.C || Keyboard.Modifiers != ModifierKeys.Control)
+        {
+            return;
+        }
+
+        if (Keyboard.FocusedElement is TextBox { SelectionLength: > 0 })
+        {
+            return;
+        }
+
+        if (DataContext is ShellViewModel vm && vm.CopyFirstChipCommand.CanExecute(null))
+        {
+            vm.CopyFirstChipCommand.Execute(null);
+            e.Handled = true;
+        }
     }
 
     /// <summary>A left click on the scope toggle opens its menu below it (a right click does too, by default).</summary>

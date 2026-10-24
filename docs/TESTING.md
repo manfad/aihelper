@@ -26,6 +26,57 @@ If your own `Pet.App` is running from `src\Pet.App\bin\…`, it locks the DLLs a
 copy errors (none from code). Build into a side folder instead:
 `dotnet build DesktopPet.sln -c Debug -p:BaseOutputPath=obj\vbin\` (git-ignored).
 
+## Small features
+
+- **Copy chips** (`Pet.Common.Text.CopyableText`, the chips under the step card): any step whose instruction (or typed
+  text, or expected result) holds a URL, a backticked command (or one starting with `winget`, `git`, `dotnet`, ...), a
+  Windows / `%ENV%` / UNC path, or a type action shows one "Copy link / command / path / "text…"" chip per snippet (at
+  most 4). Click one: the caption reads "Copied" for 1.5 s and the value is on the clipboard (paste it somewhere to
+  check). With the bubble focused and nothing selected in the prompt, `Ctrl+C` copies the first chip; with text
+  selected in the prompt it copies the selection as usual. A step with no snippet shows no chips.
+- **Open app log**: the pet menu, the tray menu and Settings → Privacy have "Open app log", which opens
+  `%LOCALAPPDATA%\aihelper\logs\app.log` (created empty if it does not exist yet) in the program Windows associates
+  with `.log` files, or Notepad.
+=======
+## Settings: API key, model picker, capture toggle
+
+Manual checklist (Pet.App, Settings window). No artifact: these are layout and live-apply checks. Use a throwaway key
+for the paste checks and the Replay provider for anything that must not call the network.
+
+- [ ] Key paste keeps the layout: paste a 100+ character string into the Anthropic API key box (and the
+  OpenAI-compatible one). The box keeps its width and height, the page and the window do not resize, no horizontal
+  scrollbar appears, and the box is masked.
+- [ ] Status line, saved key: Save a valid key; the box empties at once and the line under it reads "Saved key ends
+  in ••••abcd (stored encrypted for this Windows user)" with the real last four characters; the placeholder reads
+  "Paste a new key to replace it".
+- [ ] Status line, environment: with no saved key and `ANTHROPIC_API_KEY` set (start the pet from a terminal that has it),
+  the line reads "Using ANTHROPIC_API_KEY from the environment (ends in ••••abcd)". With a saved key too, the saved key
+  line wins.
+- [ ] Status line, none: no saved key and no variable reads "No key"; the placeholder reads "Paste your API key" and
+  "Clear saved key" is disabled.
+- [ ] Validation: Save with an empty box, with a key containing a space, and with fewer than 20 characters each show an
+  inline red message under the box (no dialog) and save nothing; leading and trailing spaces or a trailing line break
+  around a valid key are trimmed.
+- [ ] Clear saved key: asks once; No keeps the key; Yes removes it and the status line changes (to the environment line
+  or "No key") at once.
+- [ ] Model picker: lists Sonnet 5.5, Opus 5.5, Haiku 5.5 and Other…; choosing one shows its one-line description and
+  a "Rough estimate" line (about $0.013, $0.026 and $0.0007 per guided step); Other… reveals a text box for any id.
+  Apply, then start a session: the pill reads "Cloud (Anthropic · Sonnet 5.5)" (or the picked model; a custom id is
+  shown as typed).
+- [ ] Default migration: a `config.json` that has `"AnthropicModel": "claude-opus-5-5"` and no `ModelDefaultMigrated`
+  starts on Sonnet 5.5 with the note "Switched default to Sonnet 5.5" in Settings → Provider; picking Opus 5.5
+  afterwards and restarting keeps Opus (it is moved once only).
+- [ ] Fallback per model (needs a real key; or read the request in the debug proxy of your choice): Opus and Sonnet
+  requests carry the `server-side-fallback-2026-07-01` beta and `fallbacks`; a Haiku request carries neither and
+  still answers (a refusal becomes "I can't help with that one").
+- [ ] Capture toggle off (default): take a screenshot (Win+Shift+S or Snipping Tool) with the pet, bubble and an open
+  Settings window visible: they appear. Turn on Settings → Privacy → "Save session
+  frames", start a task with Replay: in the saved frames the pet, bubble, indicator and the Settings window are black
+  rectangles (the pet is never in the picture a model sees).
+- [ ] Capture toggle on: tick "Hide the pet from screenshots and screen recordings"; at once, without restarting,
+  a new screenshot and a screen recording show none of the pet, bubble, indicator, overlay ring or Settings window.
+  Untick it: they are back in the next screenshot.
+
 ## M6: character
 
 M6 replaces the placeholder with the claude-musume sprite pack (fan art by Ancean, MIT; see
@@ -623,7 +674,8 @@ M0 is verified by `dotnet build DesktopPet.sln` (zero warnings, warnings are err
 | Debug overlay (M1) | `WS_EX_TRANSPARENT` + `WS_EX_NOACTIVATE` + `WS_EX_TOOLWINDOW` | Full monitor, click-through. |
 | Picker overlay (M1) | activates, `WS_EX_TOOLWINDOW` | Full monitor, takes mouse and keyboard until a pick or cancel. |
 
-All of them use `WDA_EXCLUDEFROMCAPTURE`; check with Snipping Tool that none of them appear in a screenshot.
+All of them use `WDA_EXCLUDEFROMCAPTURE` only when Settings → Privacy → "Hide the pet from screenshots and screen
+recordings" is on (off by default); see "Settings" below for the screenshot check.
 
 Checklist:
 

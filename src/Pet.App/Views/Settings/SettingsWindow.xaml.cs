@@ -32,6 +32,9 @@ public partial class SettingsWindow : Window
         SectionList.ItemsSource = _sections;
         SectionList.SelectedIndex = 0;
         context.Settings.Changed += OnSettingsChanged;
+
+        // The settings show the exclusion list and key status: blacked out of every frame like the pet's own windows.
+        OwnWindows.Register(this);
         Closed += (_, _) => context.Settings.Changed -= OnSettingsChanged;
     }
 
@@ -42,15 +45,6 @@ public partial class SettingsWindow : Window
         {
             SectionList.SelectedItem = section;
         }
-    }
-
-    /// <inheritdoc />
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-
-        // The settings show the exclusion list and key status: keep them out of every frame, like the pet's own windows.
-        NativeWindow.ExcludeFromCapture(NativeWindow.HandleOf(this));
     }
 
     private void OnSectionChanged(object sender, SelectionChangedEventArgs e)

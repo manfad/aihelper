@@ -53,6 +53,7 @@ public partial class PrivacySection : UserControl, ISettingsSection
         TitlePatterns.Text = string.Join(Environment.NewLine, s.Exclusions.TitlePatterns);
         RedactEdits.IsChecked = s.RedactEditControls;
         RedactPii.IsChecked = s.RedactPiiText;
+        HidePet.IsChecked = s.HidePetFromCapture;
         SaveFrames.IsChecked = s.SaveDebugFrames;
         FramesFolder.Text = s.SaveDebugFrames
             ? $"Frames, screen models and transcripts are written to {DebugScan.DebugFrameStore.DefaultFolder} and the sessions folder next to it."
@@ -106,6 +107,9 @@ public partial class PrivacySection : UserControl, ISettingsSection
     private void OnRedactionChanged(object sender, RoutedEventArgs e) =>
         _context.Settings.Update(s => s with { RedactEditControls = RedactEdits.IsChecked == true, RedactPiiText = RedactPii.IsChecked == true });
 
+    private void OnHidePetChanged(object sender, RoutedEventArgs e) =>
+        _context.Settings.Update(s => s with { HidePetFromCapture = HidePet.IsChecked == true });
+
     private void OnSaveFramesChanged(object sender, RoutedEventArgs e)
     {
         _context.Settings.Update(s => s with { SaveDebugFrames = SaveFrames.IsChecked == true });
@@ -123,6 +127,8 @@ public partial class PrivacySection : UserControl, ISettingsSection
     private void OnOpenSessions(object sender, RoutedEventArgs e) => _context.Shell.OpenSessionsFolderCommand.Execute(null);
 
     private void OnOpenAudit(object sender, RoutedEventArgs e) => _context.Audit.Open();
+
+    private void OnOpenAppLog(object sender, RoutedEventArgs e) => _context.Shell.OpenAppLogCommand.Execute(null);
 
     private void OnClearAudit(object sender, RoutedEventArgs e)
     {

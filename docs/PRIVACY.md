@@ -169,8 +169,15 @@ titles, never keys.** "Open audit log" is in the pet menu and Settings → Priva
   a case-insensitive glob.
 - Excluded windows are never walked by UI Automation, are dropped from the screen model, are **painted black in the
   frame before anything else sees it**, and (M5) pause the session when they come to the foreground.
-- The pet's own windows (pet, bubble, indicator, overlays, consent and settings windows) are excluded from capture by
-  the OS (`WDA_EXCLUDEFROMCAPTURE`); the pet, bubble and indicator are also blacked out of the frame.
+- **The pet's own windows are always blacked out of frames.** The pet, bubble, indicator, and the consent and settings
+  windows are painted black in every frame before anything else sees it (`Pet.App.Interop.OwnWindows` supplies their
+  rectangles). The full-monitor overlays (guidance ring, debug overlay, pickers) are transparent annotation layers
+  with no content of their own, so they are not blacked out; their rectangle would be the whole screen.
+- **Hide the pet from screenshots and screen recordings** (Settings → Privacy, `HidePetFromCapture`, **off by
+  default**) additionally asks the OS to leave every pet window out of screenshots and recordings
+  (`WDA_EXCLUDEFROMCAPTURE`), live. It is cosmetic: privacy never depends on it, which is why it is off so the pet can
+  be shown in demos. With it off, an overlay ring or debug overlay that is on screen can appear in a frame that goes
+  to the model; turn it on if that matters to you.
 
 ## Storage
 
@@ -184,6 +191,9 @@ titles, never keys.** "Open audit log" is in the pet menu and Settings → Priva
   whether to delete the session transcripts and whether to clear the audit log.
 - `Pet.ScanCli`, `Pet.PlanCli` and `Pet.EvalCli` write only to the folder you pass with `--out` (EvalCli also writes
   `audit.jsonl` there, one line per replayed call).
+- `logs\app.log` (`%LOCALAPPDATA%\aihelper\logs\`, 2 MB, then rolled to `app.log.1`) holds window-level
+  diagnostics and unhandled errors, one line each; never screen content, element lists or keys. Settings → Privacy and
+  the menus have "Open app log".
 - `config.json` holds the pet position and look, hotkeys, the exclusion list, redaction and storage toggles, the
   provider with its endpoints, models and **protected** keys, consent per destination, scan limits and image size.
   The scope is never persisted.

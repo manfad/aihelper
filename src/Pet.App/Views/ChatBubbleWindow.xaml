@@ -9,6 +9,7 @@
         AllowsTransparency="True"
         WindowStyle="None"
         Background="Transparent"
+        PreviewKeyDown="OnPreviewKeyDown"
         Topmost="True"
         ShowInTaskbar="False"
         ResizeMode="NoResize"
@@ -32,6 +33,29 @@
                                Body="{Binding Reply}"
                                Detail="{Binding StepExpected}"
                                Note="{Binding StepWhy}" />
+
+            <!-- Copy chips: one plain button each, beside the card (never inside it, never inside another button). -->
+            <ItemsControl Margin="0,8,0,0"
+                          ItemsSource="{Binding CopyChips}"
+                          Visibility="{Binding HasCopyChips, Converter={StaticResource VisibleWhenTrue}}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource ShellButton}"
+                                Margin="0,0,6,6"
+                                ToolTip="{Binding Value}"
+                                AutomationProperties.Name="{Binding Label}"
+                                Command="{Binding DataContext.CopyCommand, ElementName=Bubble}"
+                                CommandParameter="{Binding}">
+                            <TextBlock MaxWidth="250" TextTrimming="CharacterEllipsis" Text="{Binding Caption}" />
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <!-- Answer chips: each chip is its own button; the list is never inside another control. -->
             <ItemsControl Margin="0,8,0,0"

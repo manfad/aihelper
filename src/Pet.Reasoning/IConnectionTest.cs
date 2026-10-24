@@ -7,7 +7,7 @@ namespace Pet.Reasoning;
 public interface IConnectionTest
 {
     /// <summary>Sends one short text request.</summary>
-    /// <returns>A one-line result for the user ("Connected: claude-opus-5-5 answered").</returns>
+    /// <returns>A one-line result for the user ("Connected: claude-sonnet-5-5 answered").</returns>
     /// <exception cref="Pet.Common.Reasoning.VisionModelException">The request failed; the message says why.</exception>
     Task<string> TestConnectionAsync(CancellationToken cancellationToken);
 }

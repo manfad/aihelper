@@ -30,8 +30,14 @@ public sealed record PetSettings
     /// </summary>
     public string Provider { get; init; } = "Anthropic";
 
-    /// <summary>Anthropic model id (no date suffix).</summary>
-    public string AnthropicModel { get; init; } = "claude-opus-5-5";
+    /// <summary>Anthropic model id (no date suffix). Sonnet 5.5 by default; Opus was too expensive for a helper that looks often.</summary>
+    public string AnthropicModel { get; init; } = "claude-sonnet-5-5";
+
+    /// <summary>True once the one-time move off the former default model (Opus) has been considered.</summary>
+    public bool ModelDefaultMigrated { get; init; }
+
+    /// <summary>True when that move changed the model; the provider page then says so until the user picks a model.</summary>
+    public bool ModelSwitchedByMigration { get; init; }
 
     /// <summary>Anthropic API base URL; null or blank uses the SDK's default endpoint.</summary>
     public string? AnthropicEndpoint { get; init; }
@@ -75,6 +81,12 @@ public sealed record PetSettings
 
     /// <summary>Opt-in: blur text that local OCR reads as an e-mail address, phone number or card number before upload.</summary>
     public bool RedactPiiText { get; init; }
+
+    /// <summary>
+    /// Hide the pet's windows from screenshots and screen recordings (<c>WDA_EXCLUDEFROMCAPTURE</c>). Off by default so the
+    /// pet can be shown in demos; frames sent to a model never rely on it (the pet's windows are blacked out of them).
+    /// </summary>
+    public bool HidePetFromCapture { get; init; }
 
     /// <summary>Global hotkeys.</summary>
     public HotkeySettings Hotkeys { get; init; } = new();

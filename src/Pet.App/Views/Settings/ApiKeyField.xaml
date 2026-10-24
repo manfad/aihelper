@@ -1,0 +1,41 @@
+<UserControl x:Class="Pet.App.Views.Settings.ApiKeyField"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             HorizontalAlignment="Stretch">
+    <!--
+      The box is one star column with a fixed height: it fills the page and never takes its size from what is pasted.
+      (A PasswordBox left-aligned in a StackPanel sizes to its content, which is what used to widen it on paste.)
+    -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,4">
+            <PasswordBox x:Name="Box"
+                         Height="28"
+                         MinWidth="320"
+                         HorizontalAlignment="Stretch"
+                         VerticalContentAlignment="Center"
+                         Padding="4,0"
+                         PasswordChanged="OnBoxChanged" />
+            <TextBlock x:Name="Placeholder"
+                       Margin="8,0,8,0"
+                       VerticalAlignment="Center"
+                       IsHitTestVisible="False"
+                       TextTrimming="CharacterEllipsis"
+                       Foreground="{StaticResource MutedInkBrush}" />
+        </Grid>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal">
+            <Button Style="{StaticResource ShellButton}" Content="Save key" Click="OnSave" />
+            <Button x:Name="ClearButton" Style="{StaticResource ShellButton}" Content="Clear saved key" Click="OnClear" />
+        </StackPanel>
+
+        <TextBlock x:Name="Problem" Grid.Row="2" Style="{StaticResource SettingsNote}" Foreground="#FFB3261E" Visibility="Collapsed" />
+        <TextBlock x:Name="KeyStatus" Grid.Row="3" Style="{StaticResource SettingsNote}" />
+    </Grid>
+</UserControl>
