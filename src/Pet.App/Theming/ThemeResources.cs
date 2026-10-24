@@ -14,6 +14,8 @@ namespace Pet.App.Theming;
 /// </summary>
 public static class ThemeResources
 {
+    private static readonly FontFamily MonoFamily = new("Cascadia Mono, Consolas, Courier New");
+
     /// <summary>The resources for <paramref name="tokens"/>.</summary>
     public static ResourceDictionary Build(ThemeTokens tokens)
     {
@@ -44,6 +46,7 @@ public static class ThemeResources
             [ThemeKeys.BadgeCornerRadius] = new CornerRadius(Math.Round(tokens.Radius / 3)),
             [ThemeKeys.Radius] = tokens.Radius,
             [ThemeKeys.FontFamily] = new FontFamily(tokens.FontFamily),
+            [ThemeKeys.MonoFontFamily] = MonoFamily,
             [ThemeKeys.FontSize] = tokens.FontSize,
             [ThemeKeys.FontSizeSmall] = Math.Round(tokens.FontSize * 0.92),
             [ThemeKeys.FontSizeLarge] = Math.Round(tokens.FontSize * 1.08),

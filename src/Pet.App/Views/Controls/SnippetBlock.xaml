@@ -1,0 +1,64 @@
+<UserControl x:Class="Pet.App.Views.Controls.SnippetBlock"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+    <!-- A code block: the snippet on one line (selectable, read-only, cut with an ellipsis) and, at its right edge, the
+         adopter's buttons (the Actions slot). The text and the buttons are siblings; neither is inside the other. -->
+    <Border Background="{DynamicResource FieldBrush}"
+            BorderBrush="{DynamicResource SurfaceBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource ThemeControlCornerRadius}"
+            Padding="8,2,2,2">
+        <DockPanel LastChildFill="True">
+            <ContentPresenter DockPanel.Dock="Right"
+                              Margin="6,0,0,0"
+                              VerticalAlignment="Center"
+                              Content="{Binding Actions, ElementName=Root}" />
+
+            <!-- A text box cannot trim with an ellipsis, so an ellipsised copy of the text shows until the box takes the
+                 focus (a click, a drag to select, Tab); then the box shows its own text and the copy hides. -->
+            <Grid VerticalAlignment="Center" ToolTip="{Binding Text, ElementName=Root}">
+                <TextBlock Margin="2,0"
+                           IsHitTestVisible="False"
+                           TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis"
+                           FontFamily="{DynamicResource ThemeMonoFontFamily}"
+                           FontSize="{DynamicResource ThemeFontSizeSmall}"
+                           Foreground="{DynamicResource InkBrush}"
+                           Text="{Binding Text, ElementName=Root}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=Field}" Value="True">
+                                    <Setter Property="Visibility" Value="Hidden" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBox x:Name="Field"
+                         IsReadOnly="True"
+                         IsReadOnlyCaretVisible="False"
+                         TextWrapping="NoWrap"
+                         AutomationProperties.Name="Snippet"
+                         Text="{Binding Text, ElementName=Root, Mode=OneWay}">
+                    <TextBox.Style>
+                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="FontFamily" Value="{DynamicResource ThemeMonoFontFamily}" />
+                            <Setter Property="FontSize" Value="{DynamicResource ThemeFontSizeSmall}" />
+                            <Setter Property="Foreground" Value="Transparent" />
+                            <Style.Triggers>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBox.Style>
+                </TextBox>
+            </Grid>
+        </DockPanel>
+    </Border>
+</UserControl>

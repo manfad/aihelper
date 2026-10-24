@@ -81,6 +81,9 @@ public static class ThemeKeys
     /// <summary>Font family of every window (token <c>fontFamily</c>).</summary>
     public const string FontFamily = "ThemeFontFamily";
 
+    /// <summary>Snippets and commands: a monospace family (the same for every theme; the theme's family is for prose).</summary>
+    public const string MonoFontFamily = "ThemeMonoFontFamily";
+
     /// <summary>Body font size (token <c>fontSize</c>).</summary>
     public const string FontSize = "ThemeFontSize";
 
