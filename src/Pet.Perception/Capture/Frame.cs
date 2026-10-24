@@ -103,6 +103,41 @@ public sealed class Frame : IRedactableFrame, IDisposable
         return new PixelSize(Math.Max(1, (int)Math.Round(Bitmap.Width * scale)), Math.Max(1, (int)Math.Round(Bitmap.Height * scale)));
     }
 
+    /// <summary>
+    /// True when every pixel of a 64 × 36 grid across the frame is (almost) pure black: what capture returns for the secure
+    /// desktop, exclusive full-screen apps and protected video. A dark theme still has text and edges, so it is not black.
+    /// </summary>
+    public bool IsBlack()
+    {
+        const int columns = 64;
+        const int rows = 36;
+        const int threshold = 4;
+        var data = Bitmap.LockBits(new Rectangle(0, 0, Bitmap.Width, Bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            var pixel = new byte[4];
+            for (var r = 0; r < rows; r++)
+            {
+                var y = Math.Min(Bitmap.Height - 1, (int)((r + 0.5) * Bitmap.Height / rows));
+                for (var c = 0; c < columns; c++)
+                {
+                    var x = Math.Min(Bitmap.Width - 1, (int)((c + 0.5) * Bitmap.Width / columns));
+                    System.Runtime.InteropServices.Marshal.Copy(data.Scan0 + (y * data.Stride) + (x * 4), pixel, 0, 4);
+                    if (pixel[0] > threshold || pixel[1] > threshold || pixel[2] > threshold)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+        finally
+        {
+            Bitmap.UnlockBits(data);
+        }
+    }
+
     /// <inheritdoc />
     public void Dispose() => Bitmap.Dispose();
 

@@ -111,6 +111,10 @@ public sealed partial class ShellViewModel
             Scope = Scope.WholeScreen;
             Reply = $"{ex.Message} Scope reset to Screen.";
         }
+        catch (ScreenUnavailableException ex)
+        {
+            Reply = ex.Message;
+        }
         catch (InvalidOperationException ex)
         {
             Reply = $"Could not read the screen: {ex.Message}";

@@ -86,9 +86,10 @@ public sealed class UiaScanner : IUiTreeScanner, IDisposable
             var deep = window.Hwnd == request.Foreground || window.Hwnd == scoped || request.RecentWindows.Contains(window.Hwnd);
             var hung = Win32.IsHung(window.Hwnd);
 
-            var walk = !excluded && inScope && !hung
+            // An elevated window is invisible to this (non-elevated) UIA client: do not even try; it has pixels only.
+            var walk = !excluded && inScope && !hung && !window.Elevated
                 ? _walker.Walk(window, deep, request.Area, Limits, token)
-                : new WindowWalk([], TimedOut: hung, Truncated: false, Unavailable: false);
+                : new WindowWalk([], TimedOut: hung, Truncated: false, Unavailable: window.Elevated && !excluded);
 
             result.Add(new WindowInfo
             {
@@ -101,10 +102,11 @@ public sealed class UiaScanner : IUiTreeScanner, IDisposable
                 Rect = window.Rect,
                 Z = z,
                 IsForeground = window.Hwnd == request.Foreground,
-                Deep = deep && !excluded && inScope && !hung,
+                Deep = deep && !excluded && inScope && !hung && !window.Elevated,
                 TimedOut = walk.TimedOut,
                 Truncated = walk.Truncated,
                 UiaUnavailable = walk.Unavailable,
+                UiaUnavailableReason = walk.Unavailable && window.Elevated ? WindowInfo.ElevatedReason : null,
                 Elements = walk.Elements,
             });
         }

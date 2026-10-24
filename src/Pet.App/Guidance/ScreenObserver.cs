@@ -41,6 +41,11 @@ internal sealed class ScreenObserver(
             permit.ThrowIfRevoked();
             return new ScreenObservation(observation.Model, image);
         }
+        catch (Pet.Perception.Pipeline.ScreenUnavailableException ex)
+        {
+            // The secure desktop or a black capture: the engine waits for the next foreground change.
+            throw new Pet.Engine.ScreenUnavailableException(ex.Message, ex);
+        }
         catch (ScopeUnavailableException ex)
         {
             throw new ScreenObservationException($"{ex.Message} Switch the scope back to Screen and try again.", ex);

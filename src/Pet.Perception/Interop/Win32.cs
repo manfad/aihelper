@@ -4,6 +4,8 @@ using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
 using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.Security;
+using Windows.Win32.System.StationsAndDesktops;
 using Windows.Win32.System.Threading;
 using Windows.Win32.UI.HiDpi;
 using Windows.Win32.UI.WindowsAndMessaging;
@@ -147,6 +149,81 @@ internal static class Win32
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             return string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// True when the process runs elevated (as administrator) and this process does not, so UI Automation cannot read
+    /// its windows (plan section 4.2). Reads the process token's <c>TokenElevation</c> with limited-query access; a process
+    /// that refuses even that is treated as elevated. False when this process is elevated itself or the answer is unknown.
+    /// </summary>
+    public static unsafe bool IsElevatedAboveUs(int pid)
+    {
+        if (pid <= 0 || Environment.IsPrivilegedProcess)
+        {
+            return false;
+        }
+
+        var process = PInvoke.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)pid);
+        if (process.IsNull)
+        {
+            return Marshal.GetLastPInvokeError() == (int)WIN32_ERROR.ERROR_ACCESS_DENIED;
+        }
+
+        try
+        {
+            HANDLE token;
+            if (!PInvoke.OpenProcessToken(process, TOKEN_ACCESS_MASK.TOKEN_QUERY, &token))
+            {
+                return Marshal.GetLastPInvokeError() == (int)WIN32_ERROR.ERROR_ACCESS_DENIED;
+            }
+
+            try
+            {
+                TOKEN_ELEVATION elevation;
+                uint size;
+                return PInvoke.GetTokenInformation(token, TOKEN_INFORMATION_CLASS.TokenElevation, &elevation, (uint)sizeof(TOKEN_ELEVATION), &size)
+                    && elevation.TokenIsElevated != 0;
+            }
+            finally
+            {
+                PInvoke.CloseHandle(token);
+            }
+        }
+        finally
+        {
+            PInvoke.CloseHandle(process);
+        }
+    }
+
+    /// <summary>
+    /// True when the desktop receiving input is the normal one ("Default"). While a UAC prompt or the lock screen is up, the
+    /// input desktop is the secure desktop: opening it is refused (access denied) or its name differs (plan section 3.1).
+    /// Other failures answer true, so an odd environment never blinds the pet.
+    /// </summary>
+    public static unsafe bool InputDesktopIsDefault()
+    {
+        var desktop = PInvoke.OpenInputDesktop(0, false, DESKTOP_ACCESS_FLAGS.DESKTOP_READOBJECTS);
+        if (desktop.IsNull)
+        {
+            return Marshal.GetLastPInvokeError() != (int)WIN32_ERROR.ERROR_ACCESS_DENIED;
+        }
+
+        try
+        {
+            const int capacity = 64;
+            var name = stackalloc char[capacity];
+            uint needed;
+            if (!PInvoke.GetUserObjectInformation((HANDLE)desktop.Value, USER_OBJECT_INFORMATION_INDEX.UOI_NAME, name, capacity * sizeof(char), &needed))
+            {
+                return true;
+            }
+
+            return string.Equals(new string(name), "Default", StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            PInvoke.CloseDesktop(desktop);
         }
     }
 

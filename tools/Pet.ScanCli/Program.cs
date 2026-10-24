@@ -84,7 +84,7 @@ internal static class Program
             Console.Error.WriteLine("Cancelled. Nothing was written.");
             return 1;
         }
-        catch (Exception ex) when (ex is TimeoutException or ScopeUnavailableException or InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (ex is TimeoutException or ScopeUnavailableException or ScreenUnavailableException or InvalidOperationException or ArgumentException)
         {
             Console.Error.WriteLine($"Scan failed: {ex.Message}");
             return 1;

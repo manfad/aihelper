@@ -116,7 +116,15 @@ public static class ScreenPacker
 
                 if (info.UiaUnavailable)
                 {
-                    writer.WriteBoolean("uiaUnavailable", true);
+                    // "elevated" when known (pixels only: the prompt asks for point targets there), otherwise true.
+                    if (info.UiaUnavailableReason is { } reason)
+                    {
+                        writer.WriteString("uiaUnavailable", reason);
+                    }
+                    else
+                    {
+                        writer.WriteBoolean("uiaUnavailable", true);
+                    }
                 }
 
                 writer.WriteStartArray("elements");

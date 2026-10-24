@@ -238,6 +238,7 @@ public sealed partial class GuidanceEngine
                 break;
             case SessionState.Confused:
                 _awaitingRestore = 0;
+                _awaitingScreen = null;
                 _lastOutcome = $"The user says: {answer}";
                 StartPlanning();
                 break;
@@ -494,6 +495,7 @@ public sealed partial class GuidanceEngine
         });
         TransitionTo(SessionState.Waiting);
         StepReady?.Invoke(this, _ready);
+        NoticeElevation(observation.Screen, _target?.Window ?? 0);
     }
 
     private void Finish(StepResponse step)
@@ -532,6 +534,10 @@ public sealed partial class GuidanceEngine
         catch (OperationCanceledException) when (work.IsCancellationRequested)
         {
             // Superseded by a newer command, paused or stopped: that command owns the state now.
+        }
+        catch (ScreenUnavailableException ex) when (!work.IsCancellationRequested)
+        {
+            AwaitScreen(ex);
         }
         catch (Exception ex)
         {
@@ -578,6 +584,7 @@ public sealed partial class GuidanceEngine
         _lastObservation = null;
         ResetVerification();
         ResetWatching();
+        ResetResilience();
     }
 
     /// <summary>

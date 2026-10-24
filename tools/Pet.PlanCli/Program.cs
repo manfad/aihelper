@@ -166,7 +166,7 @@ internal static class Program
             Console.Error.WriteLine($"Model error ({ex.Error}): {ex.Message}");
             return 1;
         }
-        catch (Exception ex) when (ex is TimeoutException or ScopeUnavailableException or InvalidOperationException or ArgumentException or IOException)
+        catch (Exception ex) when (ex is TimeoutException or ScopeUnavailableException or ScreenUnavailableException or InvalidOperationException or ArgumentException or IOException)
         {
             Console.Error.WriteLine($"Failed: {ex.Message}");
             return 1;

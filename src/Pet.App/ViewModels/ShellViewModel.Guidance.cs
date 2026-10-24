@@ -105,6 +105,9 @@ public sealed partial class ShellViewModel
 
         // A nudge stays until something happens.
         _engine.Nudge += (_, e) => ShowFeedback(e.Message, null);
+
+        // One-off notes (an elevated window) read like a reroute message: shown for a while, the step stays.
+        _engine.Notice += (_, e) => ShowFeedback(e.Message, RerouteShownFor);
     }
 
     /// <summary>Shows <paramref name="message"/> as the heading for <paramref name="duration"/>, or until the state moves on.</summary>

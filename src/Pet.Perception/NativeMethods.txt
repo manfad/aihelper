@@ -19,6 +19,14 @@ WINDOW_EX_STYLE
 OpenProcess
 QueryFullProcessImageName
 CloseHandle
+OpenProcessToken
+GetTokenInformation
+TOKEN_ELEVATION
+WIN32_ERROR
+// Input desktop (secure desktop detection)
+OpenInputDesktop
+CloseDesktop
+GetUserObjectInformation
 // Monitors
 MonitorFromPoint
 GetMonitorInfo

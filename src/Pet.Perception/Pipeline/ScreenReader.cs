@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Pet.Common.Geometry;
 using Pet.Common.Perception;
 using Pet.Perception.Capture;
+using Pet.Perception.Desktop;
 using Pet.Perception.Ocr;
 using Pet.Privacy;
 
@@ -44,12 +45,13 @@ public sealed class ScreenReader(ScreenModelBuilder builder, IScreenCapture capt
         CapturePermit permit,
         IReadOnlyCollection<PixelRect>? ownWindowRects = null)
     {
+        ThrowIfSecureDesktop();
         var raw = await builder.BuildAsync(scope, exclusions, permit).ConfigureAwait(false);
         var filtered = ScopeFilter.Apply(raw, exclusions, Environment.ProcessId, ownWindowRects);
 
         permit.ThrowIfRevoked();
         var clock = Stopwatch.StartNew();
-        var frame = await Task.Run(() => capture.Capture(filtered.Model.Area, permit), permit.Token).ConfigureAwait(false);
+        var frame = await Task.Run(() => CaptureVisible(filtered.Model.Area, permit), permit.Token).ConfigureAwait(false);
         var captureElapsed = clock.Elapsed;
         ScreenModel model;
         try
@@ -70,4 +72,51 @@ public sealed class ScreenReader(ScreenModelBuilder builder, IScreenCapture capt
 
         return new Observation(model, frame, filtered.Blackout, filtered.ExcludedWindows, captureElapsed);
     }
+
+    private static void ThrowIfSecureDesktop()
+    {
+        if (!InputDesktop.IsDefault())
+        {
+            throw new ScreenUnavailableException(ScreenUnavailableException.SecureDesktop);
+        }
+    }
+
+    /// <summary>
+    /// Captures <paramref name="area"/>, refusing what cannot be the real screen: the secure desktop (a failed copy while it
+    /// is up) and an all-black frame (secure desktop, exclusive full-screen apps, protected video). Runs before redaction,
+    /// so blacked-out exclusions never count as "black".
+    /// </summary>
+    private Frame CaptureVisible(PixelRect area, CapturePermit permit)
+    {
+        Frame frame;
+        try
+        {
+            frame = capture.Capture(area, permit);
+        }
+        catch (InvalidOperationException) when (!InputDesktop.IsDefault())
+        {
+            throw new ScreenUnavailableException(ScreenUnavailableException.SecureDesktop);
+        }
+
+        if (!frame.IsBlack())
+        {
+            return frame;
+        }
+
+        frame.Dispose();
+        throw new ScreenUnavailableException(InputDesktop.IsDefault() ? ScreenUnavailableException.BlackScreen : ScreenUnavailableException.SecureDesktop);
+    }
+}
+
+/// <summary>
+/// The screen cannot be seen right now (plan section 3.1): the secure desktop (UAC prompt, lock screen) is up, or capture
+/// returns only black. The message is phrased for the user; it passes once the user is back on the normal desktop.
+/// </summary>
+public sealed class ScreenUnavailableException(string message) : Exception(message)
+{
+    /// <summary>What the pet says while the secure desktop is up.</summary>
+    public const string SecureDesktop = "I can't see the screen while that prompt is open. Finish it and I'll continue.";
+
+    /// <summary>What the pet says when every captured pixel is black.</summary>
+    public const string BlackScreen = "The screen looks black to me (a full-screen game or protected video?). Switch back and I'll continue.";
 }

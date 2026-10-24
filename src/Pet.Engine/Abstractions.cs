@@ -36,7 +36,13 @@ public interface IScreenObserver
 public sealed record ElementLocation(PixelRect Rect, bool Offscreen);
 
 /// <summary>The screen could not be read; the message is phrased for the user.</summary>
-public sealed class ScreenObservationException(string message, Exception? inner = null) : Exception(message, inner);
+public class ScreenObservationException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>
+/// The screen cannot be seen for now (plan section 3.1): the secure desktop (a UAC prompt, the lock screen) is up, or
+/// capture returns only black. The engine explains and picks up again on the next foreground change.
+/// </summary>
+public sealed class ScreenUnavailableException(string message, Exception? inner = null) : ScreenObservationException(message, inner);
 
 /// <summary>Moves the pet beside a target. Implemented by the shell (it owns the pet window).</summary>
 public interface IPetMover
