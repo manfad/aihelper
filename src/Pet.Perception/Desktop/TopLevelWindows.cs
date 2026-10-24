@@ -120,6 +120,13 @@ public static class TopLevelWindows
     /// <summary>True when the handle still names a window.</summary>
     public static bool Exists(nint hwnd) => Win32.IsWindow(hwnd);
 
+    /// <summary>True when the window exists and is minimized.</summary>
+    public static bool IsMinimized(nint hwnd) => Win32.IsWindow(hwnd) && Win32.IsMinimized(hwnd);
+
+    /// <summary>Title and process name of a window (empty strings when it is gone).</summary>
+    public static (string Title, string Process) Describe(nint hwnd) =>
+        Win32.IsWindow(hwnd) ? (Win32.GetTitle(hwnd), Win32.GetProcessName(Win32.GetProcessId(hwnd))) : (string.Empty, string.Empty);
+
     /// <summary>The primary monitor (bounds, work area, DPI).</summary>
     public static MonitorInfo PrimaryMonitor() => Win32.PrimaryMonitor();
 }
