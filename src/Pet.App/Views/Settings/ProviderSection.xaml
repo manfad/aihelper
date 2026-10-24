@@ -1,6 +1,7 @@
 <UserControl x:Class="Pet.App.Views.Settings.ProviderSection"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Pet.App.Views.Settings">
     <StackPanel>
         <TextBlock Style="{StaticResource SettingsLabel}" Text="Provider" />
         <ComboBox x:Name="ProviderBox" Style="{StaticResource SettingsField}" DisplayMemberPath="Label" SelectedValuePath="Name" />
@@ -13,12 +14,7 @@
         <TextBlock Style="{StaticResource SettingsLabel}" Text="Endpoint (leave empty for the default)" />
         <TextBox x:Name="AnthropicEndpoint" Style="{StaticResource SettingsField}" />
         <TextBlock Style="{StaticResource SettingsLabel}" Text="API key" />
-        <StackPanel Orientation="Horizontal">
-            <PasswordBox x:Name="AnthropicKey" Style="{StaticResource SettingsField}" AutomationProperties.Name="Anthropic API key" />
-            <Button Style="{StaticResource ShellButton}" Margin="6,0,0,4" Content="Save key" Click="OnSaveAnthropicKey" />
-            <Button Style="{StaticResource ShellButton}" Margin="0,0,0,4" Content="Clear" Click="OnClearAnthropicKey" />
-        </StackPanel>
-        <TextBlock x:Name="AnthropicKeyStatus" Style="{StaticResource SettingsNote}" />
+        <local:ApiKeyField x:Name="AnthropicKey" KeyChanged="OnKeyChanged" />
 
         <TextBlock Style="{StaticResource SettingsHeading}" Text="OpenAI-compatible (cloud or local)" />
         <TextBlock Style="{StaticResource SettingsLabel}" Text="Endpoint" />
@@ -29,12 +25,7 @@
         <TextBox x:Name="OpenAiModel" Style="{StaticResource SettingsField}" />
         <CheckBox x:Name="OpenAiJsonSchema" Style="{StaticResource SettingsCheck}" Content="Server supports JSON-schema output (response_format)" />
         <TextBlock Style="{StaticResource SettingsLabel}" Text="API key (optional for local servers)" />
-        <StackPanel Orientation="Horizontal">
-            <PasswordBox x:Name="OpenAiKey" Style="{StaticResource SettingsField}" AutomationProperties.Name="OpenAI-compatible API key" />
-            <Button Style="{StaticResource ShellButton}" Margin="6,0,0,4" Content="Save key" Click="OnSaveOpenAiKey" />
-            <Button Style="{StaticResource ShellButton}" Margin="0,0,0,4" Content="Clear" Click="OnClearOpenAiKey" />
-        </StackPanel>
-        <TextBlock x:Name="OpenAiKeyStatus" Style="{StaticResource SettingsNote}" />
+        <local:ApiKeyField x:Name="OpenAiKey" KeyChanged="OnKeyChanged" />
 
         <TextBlock Style="{StaticResource SettingsHeading}" Text="Replay (offline)" />
         <TextBlock Style="{StaticResource SettingsLabel}" Text="Scenario" />
