@@ -13,7 +13,8 @@ public readonly record struct SpriteVariant(string Key, double Weight);
 /// The file conventions of a PNG sprite pack folder, after claude-musume's <c>art.py</c> (MIT): a pose image is named
 /// after its pose, optionally followed by <c>_description</c> for a variant (<c>happy_smile.png</c>); <c>weights.json</c>
 /// gives each image a weight (missing = 1, 0 = never shown; <c>idle</c> always loads); <c>blink_x.png</c> pairs with
-/// <c>idle_x.png</c>; <c>anchors.json</c> places the effects (<see cref="SpriteAnchors"/>); <c>edge_*.png</c> are docking
+/// <c>idle_x.png</c>; <c>anchors.json</c> places the effects (<see cref="SpriteAnchors"/>); <c>pack.json</c> suggests a
+/// theme and default options (<see cref="PackManifest"/>); <c>edge_*.png</c> are docking
 /// poses the app does not use. Only names, weights and anchors are read here: no image is decoded.
 /// </summary>
 public sealed partial class SpritePackFiles
@@ -50,6 +51,9 @@ public sealed partial class SpritePackFiles
 
     /// <summary>True when <c>anchors.json</c> exists.</summary>
     public bool HasAnchorsFile { get; private set; }
+
+    /// <summary>The optional <c>pack.json</c>: suggested theme and default options (<see cref="PackManifest.None"/> without one).</summary>
+    public PackManifest Manifest { get; private set; } = PackManifest.None;
 
     /// <summary>What could not be read (a broken <c>weights.json</c> or <c>anchors.json</c>); the pack still works.</summary>
     public IReadOnlyList<string> Problems { get; private set; } = [];
@@ -126,6 +130,8 @@ public sealed partial class SpritePackFiles
             }
         }
 
+        pack.Manifest = PackManifest.Read(folder);
+        problems.AddRange(pack.Manifest.Problems);
         pack.Problems = problems;
         return pack;
     }

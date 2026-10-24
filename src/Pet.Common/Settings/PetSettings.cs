@@ -130,6 +130,35 @@ public sealed record PetSettings
 
     /// <summary>Long edge in pixels of the screenshot sent to a model (at most 1568, plan section 5.5).</summary>
     public int ImageLongEdge { get; init; } = 1568;
+
+    /// <summary>
+    /// The colour theme: a name from <c>Pet.Common.Themes.ThemeRegistry</c> (built-in, the user's, or "&lt;pack&gt; (pack)").
+    /// One that cannot be loaded falls back to <c>musume</c> with a notice.
+    /// </summary>
+    public string Theme { get; init; } = "musume";
+
+    /// <summary>When true, the theme follows the Windows app mode: <c>musume</c> when light, <c>musume-dark</c> when dark.</summary>
+    public bool ThemeFollowsSystem { get; init; }
+
+    /// <summary>Per-character options keyed by pack name (blink rate, reactions, idle chatter …); unset ones come from the pack.</summary>
+    public IReadOnlyDictionary<string, PackOptions> PackOptions { get; init; } = new Dictionary<string, PackOptions>();
+
+    /// <summary>The options the user set for <paramref name="pack"/> (any case), or null.</summary>
+    public PackOptions? OptionsFor(string pack) =>
+        PackOptions.TryGetValue(pack, out var exact) ? exact
+        : PackOptions.FirstOrDefault(p => p.Key.Equals(pack, StringComparison.OrdinalIgnoreCase)).Value;
+
+    /// <summary>These settings with <paramref name="options"/> stored for <paramref name="pack"/> (removed when empty).</summary>
+    public PetSettings WithOptionsFor(string pack, PackOptions options)
+    {
+        var all = PackOptions.Where(p => !p.Key.Equals(pack, StringComparison.OrdinalIgnoreCase)).ToDictionary(p => p.Key, p => p.Value);
+        if (!options.IsEmpty)
+        {
+            all[pack] = options;
+        }
+
+        return this with { PackOptions = all };
+    }
 }
 
 /// <summary>Global hotkey chords (<see cref="KeyChord"/> text such as <c>Ctrl+Alt+P</c>; empty means none).</summary>

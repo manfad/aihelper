@@ -491,3 +491,6 @@ appsettings.local.json
 
 # The WPF shell project folder is named Pet.App, which the macOS '*.app' rule above would hide.
 !src/Pet.App/
+
+# Agent worktrees live inside the repository folder; never stage them.
+.claude/worktrees/

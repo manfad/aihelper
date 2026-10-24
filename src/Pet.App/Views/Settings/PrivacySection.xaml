@@ -3,14 +3,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
         <TextBlock Style="{StaticResource SettingsHeading}" Margin="0,0,0,6" Text="Consent" />
-        <TextBlock x:Name="ConsentStatus" Style="{StaticResource SettingsNote}" FontSize="12" />
+        <TextBlock x:Name="ConsentStatus" Style="{StaticResource SettingsNote}" FontSize="{DynamicResource ThemeFontSize}" />
         <StackPanel Orientation="Horizontal">
             <Button Style="{StaticResource ShellButton}" Content="Review…" Click="OnReview" ToolTip="Show what is sent, where and when, and answer again" />
             <Button Style="{StaticResource ShellButton}" Content="Withdraw all consent" Click="OnWithdraw" />
         </StackPanel>
 
         <TextBlock Style="{StaticResource SettingsHeading}" Text="What a new task watches" />
-        <ComboBox x:Name="ScopeBox" Style="{StaticResource SettingsField}" SelectionChanged="OnScopeChanged" />
+        <ComboBox x:Name="ScopeBox" Style="{StaticResource SettingsCombo}" SelectionChanged="OnScopeChanged" />
 
         <TextBlock Style="{StaticResource SettingsHeading}" Text="Exclusion list" />
         <TextBlock Style="{StaticResource SettingsNote}"

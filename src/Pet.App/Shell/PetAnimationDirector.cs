@@ -22,7 +22,8 @@ namespace Pet.App.Shell;
 /// pout after too many clicks; afterwards the state's own animation returns. A nudge restarts the pointing wiggle.</item>
 /// <item>Lines: a greeting at start, a short preface before each new step's instruction (the model's words follow,
 /// never replaced), pause / resume, and a goodbye on quit. Never chatty while the user works: idle lines only at rest
-/// with no session, at most one every 20 minutes, and only when <see cref="PetSettings.IdleChatter"/> is on.</item>
+/// with no session, at most one per the character's chatter interval (20 minutes by default), and only when its idle
+/// chatter option is on (<see cref="PackBehaviour.IdleChatter"/>).</item>
 /// </list>
 /// </summary>
 internal sealed class PetAnimationDirector
@@ -32,12 +33,11 @@ internal sealed class PetAnimationDirector
     private static readonly TimeSpan ConfusedFor = TimeSpan.FromSeconds(1.2);
     private static readonly TimeSpan PoutFor = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan GoodbyeFor = TimeSpan.FromSeconds(1.2);
-    private static readonly TimeSpan IdleLineEvery = TimeSpan.FromMinutes(20);
 
     private readonly SpritePlayer _player;
     private readonly GuidanceEngine _engine;
     private readonly ShellViewModel _vm;
-    private readonly Func<PetSettings> _settings;
+    private readonly Func<PackBehaviour> _behaviour;
     private readonly Voice _voice = new();
     private readonly DispatcherTimer _flash;
     private readonly DispatcherTimer _idleCheck;
@@ -52,13 +52,13 @@ internal sealed class PetAnimationDirector
     /// <param name="player">The sprite player.</param>
     /// <param name="engine">The guidance engine.</param>
     /// <param name="vm">The shell view model (the step card).</param>
-    /// <param name="settings">Current settings (idle chatter).</param>
-    public PetAnimationDirector(SpritePlayer player, GuidanceEngine engine, ShellViewModel vm, Func<PetSettings> settings)
+    /// <param name="behaviour">The current character's options (idle chatter and how often).</param>
+    public PetAnimationDirector(SpritePlayer player, GuidanceEngine engine, ShellViewModel vm, Func<PackBehaviour> behaviour)
     {
         _player = player;
         _engine = engine;
         _vm = vm;
-        _settings = settings;
+        _behaviour = behaviour;
         _flash = new DispatcherTimer(DispatcherPriority.Normal);
         _flash.Tick += (_, _) =>
         {
@@ -226,15 +226,16 @@ internal sealed class PetAnimationDirector
         _vm.ShowStep(step, _lastPreface);
     }
 
-    /// <summary>Idle chatter: opt-in, at rest only (no session, not scanning, bubble closed), at most once per 20 minutes.</summary>
+    /// <summary>Idle chatter: opt-in, at rest only (no session, not scanning, bubble closed), at most once per the character's chatter interval.</summary>
     private void MaybeSayIdleLine()
     {
-        if (!_settings().IdleChatter
+        var options = _behaviour();
+        if (!options.IdleChatter
             || _engine.State != SessionState.Idle
             || _player.State != AnimationState.Idle
             || !_vm.IsPetVisible
             || _vm.IsBubbleOpen
-            || _sinceIdleLine.Elapsed < IdleLineEvery)
+            || _sinceIdleLine.Elapsed < TimeSpan.FromMinutes(options.ChatterMinutes))
         {
             return;
         }

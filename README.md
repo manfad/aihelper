@@ -63,7 +63,8 @@ The same settings live in `%LOCALAPPDATA%\aihelper\config.json` (keys only as en
 - **Hotkeys** (Settings → Hotkeys): `Ctrl+Alt+P` show/hide and focus the input, `Ctrl+Alt+Space` pause/resume,
   `Ctrl+Alt+Esc` stop; all re-assignable, conflicts reported.
 - **Pet** (Settings → Pet): character, size S / M / L (96 / 128 / 176 DIP), movement speed, preferred side,
-  always-on-top, click-through, opt-in idle chatter.
+  always-on-top, click-through, and per-character options (see "Customization" below).
+- **Appearance** (Settings → Appearance): the colour theme, live, and the theme editor (see "Themes" below).
 
 ## Character (M6)
 
@@ -89,6 +90,59 @@ trademark of Anthropic. The original vector figure stays selectable as **Placeho
 - **Artifact:** `dotnet run --project tools/Pet.SpriteCli -- check assets/sprites/musume` validates a pack and prints
   how each state is drawn; `… sheet assets/sprites/musume --out <png>` renders every state as the app draws it (no
   window). Both accept `Placeholder`. See [docs/TESTING.md](docs/TESTING.md).
+
+## Themes
+
+Every colour, corner radius, font and shadow in the app comes from a **theme**, switched live in Settings →
+**Appearance**. The default is **musume**: warm orange from Claude-chan's hair, cream surfaces from her dress, near-black
+ink from her bows. Built in: `musume`, `musume-dark`, `purple` (the colours before themes), `ocean`, `graphite` and
+`high-contrast` (black / white / yellow). "Follow Windows light / dark mode" picks `musume` or `musume-dark` from the
+Windows app mode and switches when you change it.
+
+- **File format:** one flat JSON object of tokens. Colours are `"#RRGGBB"` or `"#AARRGGBB"` strings: `accent` (filled
+  buttons, badge, tray icon, capture dot), `accentStrong` (accent text and focus outlines), `accentSoft` (hover and
+  selection), `onAccent` (text on the accent), `canvas` (settings and consent windows), `surface` (the bubble), `panel`
+  (plain buttons), `field` (text boxes, drop-downs), `ink`, `muted`, `faint`, `border`, `danger`, `warning`, `success`
+  (errors and step risk), `ring`, `arrow` and `highlightFill` (the on-screen ring, the arrow from the pet's hand, the
+  fill inside the ring). Then `radius` (0–24 DIP), `fontFamily`, `fontSize` (10–18 DIP), `shadowOpacity` (0–0.6) and
+  `scheme` (`light` or `dark`). Optional `name` and `description`; keys starting with `_` are notes.
+  ```json
+  { "scheme": "light", "accent": "#F08C4E", "onAccent": "#2A170C", "ink": "#231A16", "radius": 12 }
+  ```
+  A missing token takes the value of `musume` (or `musume-dark` for a dark scheme), so a theme can be just the
+  colours you change. A bad hex value, an out-of-range number or an unknown key is repaired and reported; a file that
+  cannot be used at all (unreadable, over 64 KB, not a JSON object) falls back to `musume` with a notice in the bubble.
+- **Folders:** built-in themes ship in `<app>\assets\themes\` (from `assets/themes/`, read-only); yours live in
+  `%LOCALAPPDATA%\aihelper\themes\` (Appearance → Open themes folder). A theme's name is its file name; a theme of yours
+  with a built-in's name replaces it (listed as "(edited)") until **Reset to built-in**. A sprite pack folder may
+  carry a `theme.json`, listed as "<pack> (pack)".
+- **Make one:** pick the closest theme, edit it in Appearance (one row per token: swatch, hex box and colour picker;
+  sliders for radius, font size and shadow; font and scheme drop-downs), press **Apply** to see it in the app and
+  **Save** (built-in themes **Save as…** a new name). **Duplicate**, **Import…** (checked, then copied into your
+  folder), **Export…** and **Delete** do what they say. Ink on surface below WCAG 4.5:1 shows a readability warning; the
+  theme still applies.
+- **Artifact:** `dotnet run --project tools/Pet.SpriteCli -- theme-sheet assets/themes/musume.json --out <png>`
+  renders the Appearance preview of a theme (bubble, step card, buttons, field, risk colours, ring and arrow) with its
+  readability checks and every token, without a window.
+
+## Customization
+
+- **Characters:** Settings → Pet → **Import pack…** checks a folder (`idle.png` required, every image decodes, at most
+  64 MB / 400 files, `pack.json` and `theme.json` read) and copies its images, JSON and licence files into
+  `%LOCALAPPDATA%\aihelper\sprites\<name>\`; **Open packs folder** shows that folder (a folder dropped there by hand
+  works too) and **Remove** deletes an imported pack. Built-in packs stay in `<app>\assets\sprites\`.
+- **Per-character options** (Settings → Pet → This character), kept for each pack separately: blinking (slow /
+  normal / fast), how often a pose variant changes (5–300 s), a heart on click, the pout after five quick clicks, the
+  happy look on hover, idle chatter and how often (5–240 min), and which side the hand is on in the pointing art
+  (when the pet points the wrong way). **Use the pack's defaults** forgets your choices for that pack.
+- **`pack.json`** (optional, in the pack folder) gives a pack's defaults and the theme it suggests (Settings → Pet
+  then offers **Use its theme**):
+  ```json
+  { "theme": "musume", "defaults": { "blinkRate": "Slow", "variantSeconds": 45, "heartsOnClick": true,
+    "poutOnClicks": true, "hoverReaction": true, "idleChatter": false, "chatterMinutes": 20, "pointingHand": "Auto" } }
+  ```
+  Your choices in Settings win over the pack's, the pack's over the app's. `Pet.SpriteCli check <pack>` validates
+  `pack.json` and `theme.json` too.
 
 What is sent, when, and what is stored: [docs/PRIVACY.md](docs/PRIVACY.md). Prompts: [docs/PROMPTS.md](docs/PROMPTS.md).
 Testing (including the M5 checklist and the `tools/Pet.PlanCli` artifact): [docs/TESTING.md](docs/TESTING.md).

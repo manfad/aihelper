@@ -19,27 +19,27 @@
         <DockPanel LastChildFill="True">
             <TextBlock DockPanel.Dock="Right"
                        Margin="8,0,0,0"
-                       FontSize="11"
-                       Foreground="{StaticResource MutedInkBrush}"
+                       FontSize="{DynamicResource ThemeFontSizeSmall}"
+                       Foreground="{DynamicResource MutedInkBrush}"
                        Style="{StaticResource HideWhenEmpty}"
                        Text="{Binding Progress, ElementName=Root}" />
-            <TextBlock FontSize="11"
+            <TextBlock FontSize="{DynamicResource ThemeFontSizeSmall}"
                        FontWeight="SemiBold"
-                       Foreground="{StaticResource AccentBrush}"
+                       Foreground="{DynamicResource AccentStrongBrush}"
                        Text="{Binding Status, ElementName=Root}" />
         </DockPanel>
         <TextBlock Margin="0,4,0,0"
                    TextWrapping="Wrap"
                    FontStyle="Italic"
-                   Foreground="{StaticResource MutedInkBrush}"
+                   Foreground="{DynamicResource MutedInkBrush}"
                    Style="{StaticResource HideWhenEmpty}"
                    Text="{Binding Heading, ElementName=Root}" />
         <Border
                 Margin="0,6,0,0"
                 Padding="6,1"
                 HorizontalAlignment="Left"
-                CornerRadius="4"
-                Background="{StaticResource AccentBrush}">
+                CornerRadius="{DynamicResource ThemeBadgeCornerRadius}"
+                Background="{DynamicResource AccentBrush}">
             <Border.Style>
                 <Style TargetType="Border">
                     <Style.Triggers>
@@ -49,15 +49,15 @@
                     </Style.Triggers>
                 </Style>
             </Border.Style>
-            <TextBlock FontSize="11"
+            <TextBlock FontSize="{DynamicResource ThemeFontSizeSmall}"
                        FontWeight="SemiBold"
-                       Foreground="{StaticResource AccentInkBrush}"
+                       Foreground="{DynamicResource AccentInkBrush}"
                        Text="{Binding Badge, ElementName=Root}" />
         </Border>
         <TextBlock Margin="0,4,0,0"
                    TextWrapping="Wrap"
-                   FontSize="13"
-                   Foreground="{StaticResource InkBrush}"
+                   FontSize="{DynamicResource ThemeFontSizeLarge}"
+                   Foreground="{DynamicResource InkBrush}"
                    Text="{Binding Body, ElementName=Root}">
             <TextBlock.Style>
                 <Style TargetType="TextBlock">
@@ -72,8 +72,8 @@
         </TextBlock>
         <TextBlock Margin="0,3,0,0"
                    TextWrapping="Wrap"
-                   FontSize="11"
-                   Foreground="{StaticResource MutedInkBrush}"
+                   FontSize="{DynamicResource ThemeFontSizeSmall}"
+                   Foreground="{DynamicResource MutedInkBrush}"
                    Style="{StaticResource HideWhenEmpty}"
                    Text="{Binding Detail, ElementName=Root}" />
     </StackPanel>

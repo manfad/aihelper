@@ -10,12 +10,14 @@ using Pet.App.DebugScan;
 using Pet.App.Guidance;
 using Pet.App.Interop;
 using Pet.App.Pickers;
+using Pet.App.Theming;
 using Pet.App.ViewModels;
 using Pet.App.Views;
 using Pet.App.Views.Settings;
 using Pet.Common.Geometry;
 using Pet.Common.Reasoning;
 using Pet.Common.Settings;
+using Pet.Common.Themes;
 using Pet.Engine;
 using Pet.Engine.Targeting;
 using Pet.Perception.Capture;
@@ -69,11 +71,13 @@ internal sealed class PetShell : IDisposable
     private readonly AuditFile _auditFile;
     private readonly UiaScanner _scanner;
     private readonly GlobalHotkeys _hotkeys;
+    private readonly ThemeController _themes;
     private SettingsWindow? _settingsWindow;
     private TaskbarIcon? _tray;
     private bool _providerStale;
     private PixelRect? _typingTarget;
     private string? _packName;
+    private PackBehaviour _behaviour = PackBehaviour.Default;
 
     /// <summary>Builds the engine, the view model and every surface; nothing is shown until <see cref="Start"/>.</summary>
     /// <param name="settings">Persisted settings.</param>
@@ -96,6 +100,13 @@ internal sealed class PetShell : IDisposable
     {
         _settings = settings;
         _tracker = tracker;
+
+        // The theme first, so every window opens in it; afterwards it follows the settings (and Windows, if asked) live.
+        _themes = new ThemeController(
+            settings,
+            new ThemeRegistry(ThemeRegistry.DefaultBuiltInFolder, ThemeRegistry.DefaultUserFolder, SpritePacks.Folders),
+            new ThemeApplier(Application.Current.Resources));
+        var themeProblem = _themes.ApplyFromSettings();
         _provider = new SwitchableVisionModel(model);
         _debugWindow = new OverlayWindow();
         _debugOverlay = new DebugOverlay(_debugWindow);
@@ -154,9 +165,15 @@ internal sealed class PetShell : IDisposable
             ui);
         var vm = new ShellViewModel(_engine, settings, gate, services);
         _vm = vm;
-        _director = new PetAnimationDirector(_sprite, _engine, vm, () => settings.Current);
+        _director = new PetAnimationDirector(_sprite, _engine, vm, () => _behaviour);
         _director.Chatted += (_, _) => PeekBubble();
-        _reactions = new PetReactions(_pet, _stage, _director);
+        _themes.Notice += (_, message) => vm.ShowNotice(message);
+        if (themeProblem is not null)
+        {
+            vm.ShowNotice(themeProblem);
+        }
+
+        _reactions = new PetReactions(_pet, _stage, _director, () => _behaviour);
 
         _pet.DataContext = vm;
         _pet.ContextMenu = PetMenu.Compose(vm, PetMenu.SessionItems(vm));
@@ -274,6 +291,15 @@ internal sealed class PetShell : IDisposable
         _behaviours.Add(_fullscreen);
 
         _tray = CreateTray();
+
+        // The tray glyph is drawn in code, so it is redrawn when the theme changes.
+        _themes.Applier.Applied += (_, _) =>
+        {
+            if (_tray is { } tray)
+            {
+                tray.IconSource = TrayGlyph();
+            }
+        };
         Sync();
         _ = _vm.RunFirstRunAsync();
     }
@@ -299,6 +325,7 @@ internal sealed class PetShell : IDisposable
     {
         _vm.PropertyChanged -= OnViewModelChanged;
         _settings.Changed -= OnSettingsChanged;
+        _themes.Dispose();
         _hotkeys.Dispose();
         _screenEvents.Stop();
         _focusEvents.Dispose();
@@ -320,6 +347,15 @@ internal sealed class PetShell : IDisposable
         _pet.Close();
     }
 
+    /// <summary>The tray icon's "P" glyph in the theme's accent (text in its on-accent colour).</summary>
+    private static GeneratedIconSource TrayGlyph() => new()
+    {
+        Text = "P",
+        Foreground = ThemeResources.Brush(ThemeKeys.OnAccent),
+        Background = ThemeResources.Brush(ThemeKeys.Accent),
+        FontWeight = FontWeights.Bold,
+    };
+
     private TaskbarIcon CreateTray()
     {
         var items = new List<Control> { PetMenu.Item("Show pet", _vm.ShowPetCommand), new Separator() };
@@ -327,13 +363,7 @@ internal sealed class PetShell : IDisposable
         var tray = new TaskbarIcon
         {
             ToolTipText = "aihelper",
-            IconSource = new GeneratedIconSource
-            {
-                Text = "P",
-                Foreground = Brushes.White,
-                Background = new SolidColorBrush(Color.FromRgb(0x6D, 0x5B, 0xD0)),
-                FontWeight = FontWeights.Bold,
-            },
+            IconSource = TrayGlyph(),
             ContextMenu = PetMenu.Compose(_vm, items),
             LeftClickCommand = _vm.ShowPetCommand,
             NoLeftClickDelay = true,
@@ -343,16 +373,24 @@ internal sealed class PetShell : IDisposable
         return tray;
     }
 
-    /// <summary>Shows the character named in settings, live; one that cannot be loaded shows the placeholder and says why.</summary>
-    private void ApplySpritePack(string name)
+    /// <summary>
+    /// Shows the character named in settings with its options, live; one that cannot be loaded shows the placeholder and
+    /// says why. Reactions and chatter read the options as they happen; the pack is loaded again only when its name or an
+    /// option it draws with (blink rate, variant interval, pointing hand) changes.
+    /// </summary>
+    private void ApplySpritePack(PetSettings settings)
     {
-        if (string.Equals(name, _packName, StringComparison.OrdinalIgnoreCase) && _packName is not null)
+        var name = settings.SpritePack;
+        var previous = _behaviour;
+        _behaviour = SpritePacks.BehaviourFor(name, settings);
+        var drawnTheSame = (previous.BlinkRate, previous.VariantSeconds, previous.PointingHand) == (_behaviour.BlinkRate, _behaviour.VariantSeconds, _behaviour.PointingHand);
+        if (string.Equals(name, _packName, StringComparison.OrdinalIgnoreCase) && _packName is not null && drawnTheSame)
         {
             return;
         }
 
         _packName = name;
-        var load = SpritePacks.Load(name);
+        var load = SpritePacks.Load(name, behaviour: _behaviour);
         _stage.Source = load.Source;
         _sprite.Refresh();
         if (load.Problem is { } problem)
@@ -377,7 +415,7 @@ internal sealed class PetShell : IDisposable
             return;
         }
 
-        _settingsWindow = new SettingsWindow(new SettingsContext(_settings, _vm, _auditFile, _hotkeys));
+        _settingsWindow = new SettingsWindow(new SettingsContext(_settings, _vm, _auditFile, _hotkeys) { Themes = _themes });
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();
@@ -394,10 +432,10 @@ internal sealed class PetShell : IDisposable
         }
     }
 
-    /// <summary>Character, size, always-on-top and hiding from screenshots, live. (Speed and preferred side are read by the mover on every trip.)</summary>
+    /// <summary>Character (with its options), size, always-on-top and hiding from screenshots, live. (Speed and preferred side are read by the mover on every trip.)</summary>
     private void ApplyPetSettings(PetSettings settings)
     {
-        ApplySpritePack(settings.SpritePack);
+        ApplySpritePack(settings);
         _pet.Edge = PetMetrics.EdgeDips(settings.PetSize);
         _pet.Topmost = settings.AlwaysOnTop;
         _bubble.Topmost = settings.AlwaysOnTop;

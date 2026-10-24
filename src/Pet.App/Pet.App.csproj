@@ -24,6 +24,8 @@
   <ItemGroup>
     <!-- Sprite packs are read from <app>\assets\sprites\<pack>\ (art, anchors, weights, licence and attribution). -->
     <Content Include="..\..\assets\sprites\**\*" Exclude="..\..\assets\sprites\**\.gitkeep" LinkBase="assets\sprites" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Built-in themes are read from <app>\assets\themes\*.json (ThemeRegistry). -->
+    <Content Include="..\..\assets\themes\*.json" LinkBase="assets\themes" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

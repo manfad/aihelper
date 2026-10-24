@@ -13,6 +13,9 @@ public sealed record OverlayRoundedRect(PixelRect Rect) : OverlayShape
     /// <summary>Outline brush.</summary>
     public Brush Stroke { get; init; } = Brushes.White;
 
+    /// <summary>Interior fill (null for none), drawn under the outline.</summary>
+    public Brush? Fill { get; init; }
+
     /// <summary>Outline thickness in DIPs.</summary>
     public double StrokeThickness { get; init; } = 2;
 
@@ -44,6 +47,6 @@ public sealed record OverlayRoundedRect(PixelRect Rect) : OverlayShape
 
         var outline = new Pen(Stroke, StrokeThickness) { LineJoin = PenLineJoin.Round };
         outline.Freeze();
-        dc.DrawRoundedRectangle(null, outline, rect, CornerRadius, CornerRadius);
+        dc.DrawRoundedRectangle(Fill, outline, rect, CornerRadius, CornerRadius);
     }
 }

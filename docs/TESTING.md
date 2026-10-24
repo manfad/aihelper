@@ -1,10 +1,10 @@
-# Testing
+﻿# Testing
 
 See `PLAN.md` section 9 for the full plan.
 
 - `tests/Pet.Engine.Tests`, `tests/Pet.Perception.Tests`, `tests/Pet.Reasoning.Tests`: xUnit projects, still empty.
 - `tests/scenarios/<name>/step-<N>.json` and `verify-<N>.json`: replay scenarios for the Replay provider
-  (`wallpaper-replay`: Start → Settings → Personalization → Background → pick a picture, with a verdict per step). They
+  (`wallpaper-replay`: Start â†’ Settings â†’ Personalization â†’ Background â†’ pick a picture, with a verdict per step). They
   are copied next to every app that references `Pet.Reasoning` as `scenarios\<name>\`, and every file must pass the
   same `ResponseParser` validation as a live reply (`ParseStep` / `ParseVerify`). A step without `verify-<N>.json`
   counts as verified when the model is asked.
@@ -17,12 +17,12 @@ See `PLAN.md` section 9 for the full plan.
   **`tools/Pet.EvalCli`** (`eval-report.json` + `eval-summary.md`) plus the transcript, and for M5 from the **audit
   log** (`audit.jsonl`, also written by EvalCli), **`Pet.ScanCli --redact`** (`frame-redacted.png`) and the
   **`/privacy`** text (`Pet.ScanCli --privacy`), and for M6 from **`tools/Pet.SpriteCli`** (`check` report and
-  `sheet` contact sheet).
+  `sheet` contact sheet), and for themes from **`Pet.SpriteCli theme-sheet`** (the Appearance preview of a theme).
 
 Build (the typecheck; zero warnings, warnings are errors): `dotnet build DesktopPet.sln`
 Run tests: `dotnet test DesktopPet.sln`
 
-If your own `Pet.App` is running from `src\Pet.App\bin\…`, it locks the DLLs and the build fails with MSB3021/MSB3026
+If your own `Pet.App` is running from `src\Pet.App\bin\â€¦`, it locks the DLLs and the build fails with MSB3021/MSB3026
 copy errors (none from code). Build into a side folder instead:
 `dotnet build DesktopPet.sln -c Debug -p:BaseOutputPath=obj\vbin\` (git-ignored).
 
@@ -30,14 +30,13 @@ copy errors (none from code). Build into a side folder instead:
 
 - **Copy chips** (`Pet.Common.Text.CopyableText`, the chips under the step card): any step whose instruction (or typed
   text, or expected result) holds a URL, a backticked command (or one starting with `winget`, `git`, `dotnet`, ...), a
-  Windows / `%ENV%` / UNC path, or a type action shows one "Copy link / command / path / "text…"" chip per snippet (at
+  Windows / `%ENV%` / UNC path, or a type action shows one "Copy link / command / path / "textâ€¦"" chip per snippet (at
   most 4). Click one: the caption reads "Copied" for 1.5 s and the value is on the clipboard (paste it somewhere to
   check). With the bubble focused and nothing selected in the prompt, `Ctrl+C` copies the first chip; with text
   selected in the prompt it copies the selection as usual. A step with no snippet shows no chips.
-- **Open app log**: the pet menu, the tray menu and Settings → Privacy have "Open app log", which opens
+- **Open app log**: the pet menu, the tray menu and Settings â†’ Privacy have "Open app log", which opens
   `%LOCALAPPDATA%\aihelper\logs\app.log` (created empty if it does not exist yet) in the program Windows associates
   with `.log` files, or Notepad.
-=======
 ## Settings: API key, model picker, capture toggle
 
 Manual checklist (Pet.App, Settings window). No artifact: these are layout and live-apply checks. Use a throwaway key
@@ -47,10 +46,10 @@ for the paste checks and the Replay provider for anything that must not call the
   OpenAI-compatible one). The box keeps its width and height, the page and the window do not resize, no horizontal
   scrollbar appears, and the box is masked.
 - [ ] Status line, saved key: Save a valid key; the box empties at once and the line under it reads "Saved key ends
-  in ••••abcd (stored encrypted for this Windows user)" with the real last four characters; the placeholder reads
+  in â€¢â€¢â€¢â€¢abcd (stored encrypted for this Windows user)" with the real last four characters; the placeholder reads
   "Paste a new key to replace it".
 - [ ] Status line, environment: with no saved key and `ANTHROPIC_API_KEY` set (start the pet from a terminal that has it),
-  the line reads "Using ANTHROPIC_API_KEY from the environment (ends in ••••abcd)". With a saved key too, the saved key
+  the line reads "Using ANTHROPIC_API_KEY from the environment (ends in â€¢â€¢â€¢â€¢abcd)". With a saved key too, the saved key
   line wins.
 - [ ] Status line, none: no saved key and no variable reads "No key"; the placeholder reads "Paste your API key" and
   "Clear saved key" is disabled.
@@ -59,23 +58,90 @@ for the paste checks and the Replay provider for anything that must not call the
   around a valid key are trimmed.
 - [ ] Clear saved key: asks once; No keeps the key; Yes removes it and the status line changes (to the environment line
   or "No key") at once.
-- [ ] Model picker: lists Sonnet 5.5, Opus 5.5, Haiku 5.5 and Other…; choosing one shows its one-line description and
-  a "Rough estimate" line (about $0.013, $0.026 and $0.0007 per guided step); Other… reveals a text box for any id.
-  Apply, then start a session: the pill reads "Cloud (Anthropic · Sonnet 5.5)" (or the picked model; a custom id is
+- [ ] Model picker: lists Sonnet 5.5, Opus 5.5, Haiku 5.5 and Otherâ€¦; choosing one shows its one-line description and
+  a "Rough estimate" line (about $0.013, $0.026 and $0.0007 per guided step); Otherâ€¦ reveals a text box for any id.
+  Apply, then start a session: the pill reads "Cloud (Anthropic Â· Sonnet 5.5)" (or the picked model; a custom id is
   shown as typed).
 - [ ] Default migration: a `config.json` that has `"AnthropicModel": "claude-opus-5-5"` and no `ModelDefaultMigrated`
-  starts on Sonnet 5.5 with the note "Switched default to Sonnet 5.5" in Settings → Provider; picking Opus 5.5
+  starts on Sonnet 5.5 with the note "Switched default to Sonnet 5.5" in Settings â†’ Provider; picking Opus 5.5
   afterwards and restarting keeps Opus (it is moved once only).
 - [ ] Fallback per model (needs a real key; or read the request in the debug proxy of your choice): Opus and Sonnet
   requests carry the `server-side-fallback-2026-07-01` beta and `fallbacks`; a Haiku request carries neither and
   still answers (a refusal becomes "I can't help with that one").
 - [ ] Capture toggle off (default): take a screenshot (Win+Shift+S or Snipping Tool) with the pet, bubble and an open
-  Settings window visible: they appear. Turn on Settings → Privacy → "Save session
+  Settings window visible: they appear. Turn on Settings â†’ Privacy â†’ "Save session
   frames", start a task with Replay: in the saved frames the pet, bubble, indicator and the Settings window are black
   rectangles (the pet is never in the picture a model sees).
 - [ ] Capture toggle on: tick "Hide the pet from screenshots and screen recordings"; at once, without restarting,
   a new screenshot and a screen recording show none of the pet, bubble, indicator, overlay ring or Settings window.
   Untick it: they are back in the next screenshot.
+
+## Appearance: themes and customization
+
+Themes (token files, `ThemeRegistry`, live apply), the Appearance editor, per-character options and user sprite packs.
+The code author verified the build (0 warnings) and the theme sheets below; **the app was not run**, so every live
+visual and every box in the checklist is unverified until you work through it.
+
+### The artifacts (no window, no capture, no model)
+
+- `dotnet run --project tools/Pet.SpriteCli -- theme-sheet assets/themes/<name>.json --out %TEMP%\aihelper-themes\<name>.png`
+  for `musume`, `musume-dark`, `purple`, `ocean`, `graphite` and `high-contrast`: each renders the Appearance preview
+  (the app's `ThemePreviewStrip` with the app's own button and bubble styles: step card, Done / Skip, a field, the
+  danger / warning / success chips, a sample screen with the ring and arrow), the WCAG checks, what was repaired and a
+  swatch of every token. Each built-in prints `0 repaired, 0 readability warnings`. Look for: readable status line and
+  badge, the ring and arrow in the theme's colours, dark themes with light text everywhere.
+- `â€¦ check assets/sprites/musume` now also lists `pack.json` (theme musume and its defaults) and ends with `PASS`. A
+  folder with a broken `pack.json` fails the check; a `theme.json` with bad values lists each repair and readability
+  warning.
+
+### Appearance checklist (Pet.App)
+
+- [ ] First start on a fresh config: the default theme is musume (orange accent, cream bubble, near-black text), not
+  purple. The tray icon's "P" and the capture pill's dot are orange.
+- [ ] Settings â†’ Appearance lists musume, musume-dark, purple, ocean, graphite, high-contrast. Picking each recolours
+  at once, without reopening anything: the bubble (background, border, corner radius, shadow), step card status and
+  badge, Done / Skip and other buttons, the prompt box, the settings window (background, section list, text boxes,
+  drop-downs and their lists), the consent window (Privacy â†’ Reviewâ€¦), the capture pill, the tray icon.
+- [ ] Start a Replay session on each of two themes: the ring, its fill and the arrow use the theme's ring and arrow
+  colours; Pick windowâ€¦ / Draw regionâ€¦ use the accent for the outline and readout.
+- [ ] musume-dark and high-contrast: no dark text on dark backgrounds anywhere in Settings (drop-downs, their open
+  lists, text boxes, check boxes, notes); context menus and tooltips keep the Windows look and stay readable.
+- [ ] Follow Windows light / dark mode: tick it; the picker greys out and the theme is musume or musume-dark per
+  Windows Settings â†’ Personalization â†’ Colors â†’ "Choose your app mode". Switch the Windows mode with Settings open:
+  the pet follows within a second, without restarting. Untick: the picked theme returns.
+- [ ] Editor rows: one per colour token (swatch, hex box, picker), then Corner radius, Font size, Shadow, Font,
+  Scheme. Typing `#12` marks the hex box ("use #RRGGBB or #AARRGGBB") and changes nothing; `#3366CC` updates the swatch
+  and the preview at once. The swatch opens the picker beside it: dragging in the square, the hue bar and the opacity
+  slider updates the hex box and the preview; Esc in the hex box restores the value.
+- [ ] Edits change only the preview; **Apply** shows them in the app; picking another theme or restarting brings back
+  the saved one. **Discard edits** returns the editor to the saved theme.
+- [ ] Built-in themes are read-only: the button reads **Save asâ€¦**, the name box suggests `musume-custom`; saving
+  creates the user theme, selects it, and it appears in `%LOCALAPPDATA%\aihelper\themes\`. Saving under a built-in's
+  own name asks first, lists it as "(edited)", and **Reset to built-in** removes the copy and restores the original.
+- [ ] Contrast warning: set Ink to the Surface colour; a red "Readability: Ink on surface 1.0:1 (needs 4.5:1)" line
+  appears; Apply still applies it (then Discard edits).
+- [ ] Duplicate makes "<name> copy"; Delete (user themes only; disabled for built-ins) asks first and removes the file;
+  deleting the theme in use falls back to musume.
+- [ ] Exportâ€¦ writes a complete JSON file; Importâ€¦ of that file (renamed) adds it under its `name` with " 2" appended
+  if taken. Import a file with a typo'd hex, an unknown key and a missing token: imported, and the status lists each
+  repair. Import a non-JSON or a 200 KB file: "Not imported: â€¦", nothing copied.
+- [ ] A broken current theme (edit its file in the themes folder to `{`, then restart): musume shows and the bubble
+  says why. Open themes folder opens Explorer there.
+
+### Characters checklist (Pet.App)
+
+- [ ] Settings â†’ Pet: Open packs folder opens `%LOCALAPPDATA%\aihelper\sprites\` (created if missing).
+- [ ] Import packâ€¦: choose a copy of `assets\sprites\musume` renamed `musume2`: it is copied (images, JSON, licence and
+  attribution only), selected and shown at once; Remove is enabled for it and disabled for musume and Placeholder.
+  Import a folder without `idle.png`: "Not imported: idle.png is missing â€¦". Import the same folder twice: the second
+  becomes `musume2-2`.
+- [ ] Remove (asks first) deletes the folder; if it was the current character the pet switches to musume.
+- [ ] Per-character options apply at once and are kept per pack (switch packs and back): Blinking Fast blinks every 1.5â€“3.5
+  s, Slow every 6â€“12 s; hearts off: a click still squashes but no heart; pout off: five quick clicks do nothing; hover
+  off: no happy look on hover; idle chatter on with 5 min: at most one line per 5 minutes at rest; Hand in the pointing
+  art Right makes the pointing pose stop mirroring (the pet points the other way), Auto restores it.
+- [ ] Use the pack's defaults resets them. A pack whose `pack.json` names a theme other than the current one shows
+  "Use its theme (â€¦)", which switches the theme. A pack folder with a `theme.json` adds "<pack> (pack)" to Appearance.
 
 ## M6: character
 
@@ -89,11 +155,11 @@ work through them.
 
 - `dotnet run --project tools/Pet.SpriteCli -- check assets/sprites/musume --out %TEMP%\aihelper-sprites\musume-check.txt`
   ends with `PASS: 0 errors, 0 warnings.` It lists every image (448x448, alpha), the blink pair, the weights as
-  percentages, the anchors (including `hand`), and the state → image map: Idle `idle.png`, Listening `happy.png`
+  percentages, the anchors (including `hand`), and the state â†’ image map: Idle `idle.png`, Listening `happy.png`
   (+3 variants), Thinking `working.png` (+2), Moving `drag.png`, Pointing `wave.png, mirrored`, Celebrate `cheer.png`,
   Confused `worried.png` (+1), Paused `sleep.png`, Annoyed `pout.png`. `check Placeholder` checks the vector figure.
-- `… sheet assets/sprites/musume --out %TEMP%\aihelper-sprites\musume-sheet.png` (and `sheet Placeholder --out
-  …\placeholder-sheet.png`) renders, through the app's own `SpriteStage`, every state facing right, the mirrored
+- `â€¦ sheet assets/sprites/musume --out %TEMP%\aihelper-sprites\musume-sheet.png` (and `sheet Placeholder --out
+  â€¦\placeholder-sheet.png`) renders, through the app's own `SpriteStage`, every state facing right, the mirrored
   states facing left, the reactions (hover, click, pout, drag both ways, drop) and S / M / L. Look for: the pointing
   arrow starting at the raised hand on both sides; the "?" and Z never mirrored; the think bubble's puffs leading to the
   head; the celebrate hop inside the square; the heart above the head.
@@ -105,24 +171,24 @@ Every state visible (the Replay provider drives a session offline):
 - [ ] Start: Claude-chan stands idle and blinks every few seconds; the bubble greets "Hi! Tell me what you want to do
       and I'll point the way." After 20-40 s at rest another variant may appear (idle has none; open the bubble to see
       happy variants change).
-- [ ] Open the bubble: happy (Listening). Ask for a task: reading pose with a think bubble; "thinking…" appears after
+- [ ] Open the bubble: happy (Listening). Ask for a task: reading pose with a think bubble; "thinkingâ€¦" appears after
       1.5 s.
 - [ ] The glide: the carried (drag) pose, facing the direction of travel.
 - [ ] Arrival: the waving pose, the raised hand towards the target; the arrow starts at that hand (target left and
-      right of the pet, so both mirrorings are seen). The instruction reads "Next: / Okay — / Here: <model text>".
+      right of the pet, so both mirrorings are seen). The instruction reads "Next: / Okay â€” / Here: <model text>".
 - [ ] Do the step: a two-hop cheer and "Nice." / "Got it." / "That's the one." above the card (with the model's remark
       after it, if any), then the next step.
-- [ ] Click something else (off-route): the worried flash and "Different route, that's fine — from here…" followed by
+- [ ] Click something else (off-route): the worried flash and "Different route, that's fine â€” from hereâ€¦" followed by
       the model's explanation. "It's not there" until the pet is confused: worried pose, sweat drop and "?".
 - [ ] Wait without acting (nudge): the pointing wiggle repeats and a nudge line appears; it stays until something
       happens.
-- [ ] Pause: dozing pose with floating Z, "I'll wait here…" above the card; Resume: "Back to it." A password field
+- [ ] Pause: dozing pose with floating Z, "I'll wait hereâ€¦" above the card; Resume: "Back to it." A password field
       (auto-pause) shows the privacy reason, not the pause line.
 - [ ] Task complete: cheer and "All done!" (plus the model's closing words).
 
 Mirroring and effects:
 
-- [ ] Facing left, the "?", Z and "thinking…" read normally (never mirrored); the sweat drop and "?" sit on the side
+- [ ] Facing left, the "?", Z and "thinkingâ€¦" read normally (never mirrored); the sweat drop and "?" sit on the side
       of the head the pose faces.
 - [ ] Effects stay inside the pet's square at S, M and L.
 
@@ -136,7 +202,7 @@ Reactions:
 
 Character setting and sizes:
 
-- [ ] Settings → Pet → Character lists Placeholder and musume, with a live strip of all states and the credits note.
+- [ ] Settings â†’ Pet â†’ Character lists Placeholder and musume, with a live strip of all states and the credits note.
       Switching applies to the pet at once, in both directions.
 - [ ] Rename `idle.png` in the app's `assets\sprites\musume` (bin folder) and restart: the placeholder shows and the
       bubble says why. Restore it.
@@ -145,7 +211,7 @@ Character setting and sizes:
 Voice, never chatty:
 
 - [ ] During a whole session no line appears that was not caused by an event above; no idle lines.
-- [ ] Idle chatter is off by default. Turned on (Settings → Pet), at most one line per 20 minutes, only at rest with
+- [ ] Idle chatter is off by default. Turned on (Settings â†’ Pet), at most one line per 20 minutes, only at rest with
       the bubble closed; the bubble shows without taking focus from the app you are typing in.
 - [ ] Quit: "Bye for now!" / "See you soon!" shows for about a second, then the app exits. Quit while hidden exits
       at once.
@@ -164,7 +230,7 @@ you work through it.
 - **Audit log, offline:** `dotnet run --project tools/Pet.EvalCli -- --out %TEMP%\aihelper-eval` also writes
   `audit.jsonl` beside the report, one line per replayed call, exactly as the app writes them (with the replay
   scenarios: 13 lines, `"provider":"Replay"`, `"offDevice":false`, `"scope":"screen"`, `"redacted":false`,
-  `"requests":null`). The console ends with `Audit: N line(s) in …`.
+  `"requests":null`). The console ends with `Audit: N line(s) in â€¦`.
 - **Audit log, live:** `%LOCALAPPDATA%\aihelper\audit.jsonl` gains one line per planning, verification or clarifying
   call of a session (and per `Pet.PlanCli` call). No content, no titles, no keys.
 - **Redaction:** `Pet.ScanCli --screen --out <folder> --redact` writes `frame.png` (blackout only) and
@@ -185,25 +251,25 @@ Consent, per provider:
       destination, says only Planning / Verifying frames leave, that nothing is stored, how to pause and exclude.
 - [ ] "Not now": the bubble says no provider is chosen; a task replies that no provider is chosen and the indicator
       never appears (nothing captured). `config.json` has `"Provider": ""` and `"FirstRunDone": true`.
-- [ ] Settings → Provider → Anthropic → Apply: the consent window opens again; Allow stores `CloudConsent.Anthropic`.
+- [ ] Settings â†’ Provider â†’ Anthropic â†’ Apply: the consent window opens again; Allow stores `CloudConsent.Anthropic`.
 - [ ] Set an Anthropic endpoint and Apply: asked again (new destination).
-- [ ] Replay → Apply: no consent window; a task runs offline.
+- [ ] Replay â†’ Apply: no consent window; a task runs offline.
 - [ ] OpenAI-compatible with `http://localhost:1234` (LM Studio) or `http://localhost:11434` (Ollama) and a vision
       model id: no consent window; the indicator reads "Local (<model>)". With a non-local endpoint: the window opens
       for that host; the indicator reads "Cloud (<host>)".
-- [ ] Settings → Privacy → Withdraw all consent, then start a task with a cloud provider: the window opens before
-      anything is captured. Review… shows it again at any time.
+- [ ] Settings â†’ Privacy â†’ Withdraw all consent, then start a task with a cloud provider: the window opens before
+      anything is captured. Reviewâ€¦ shows it again at any time.
 - [ ] Switching provider during a session: the running session keeps its provider; the new one is used (and consent
       asked) after Stop.
 
 Keys:
 
-- [ ] Paste an Anthropic key, Save: the box empties, the status reads "Using the saved key ••••abcd". `config.json`
+- [ ] Paste an Anthropic key, Save: the box empties, the status reads "Using the saved key â€¢â€¢â€¢â€¢abcd". `config.json`
       holds only `AnthropicApiKeyProtected` (a long base64 blob), never the key. A session works without
       `ANTHROPIC_API_KEY`.
 - [ ] Clear: the status falls back to `ANTHROPIC_API_KEY` (if set) or "No key". Same for the OpenAI-compatible key.
 - [ ] Copy `config.json` to another Windows user or machine: the blob does not decrypt (status "No key").
-- [ ] Test connection (only when you mean to: it sends one short text request): "Connected: … answered", or a clear
+- [ ] Test connection (only when you mean to: it sends one short text request): "Connected: â€¦ answered", or a clear
       error for a wrong key (401), a stopped local server, or a bad model id.
 - [ ] No key appears in the audit log, transcripts or debug files (search them for the key's last characters).
 
@@ -213,7 +279,7 @@ Audit:
       call `"clarify"` (with `"images":2` when a close-up was sent). `imageBytes` matches the size of the debug
       `frame-*.jpg` when frames are saved. Window scope shows `"scope":"window"`, never a title.
 - [ ] Unplug the network during a step: a line with `"outcome":"Unavailable"` and `"requests":2` (one retry).
-- [ ] Pet menu → Open audit log opens it in Notepad. "Delete all frames…" then asks about transcripts and about the
+- [ ] Pet menu â†’ Open audit log opens it in Notepad. "Delete all framesâ€¦" then asks about transcripts and about the
       audit log separately; "Keep it" keeps the log.
 
 Redaction:
@@ -240,7 +306,7 @@ Hotkeys:
 - [ ] Ctrl+Alt+P shows the pet and puts the caret in the bubble from any app; pressed again while the bubble has
       focus, it hides the pet (and pauses a session). Ctrl+Alt+Space pauses / resumes; Ctrl+Alt+Esc stops. Esc closes
       the bubble.
-- [ ] Settings → Hotkeys: record a new chord (pressing the current one while recording does not trigger it); Clear
+- [ ] Settings â†’ Hotkeys: record a new chord (pressing the current one while recording does not trigger it); Clear
       removes it; a chord used by another app reports "already used by another app"; two actions with the same chord
       report the duplicate.
 
@@ -284,7 +350,7 @@ errored (a broken scenario file).
 | Metric | Meaning |
 |---|---|
 | Target accuracy | the pointed rectangle's centre lies in the expected rect (an `expected.element` uses that element's rect); where `expected.clarify` is true, the pet asked |
-| Clarify rate | calls where the pet asked: the model's `clarify`, or chips after the resolver was unsure and the model did not pick a candidate with confidence ≥ 0.6 |
+| Clarify rate | calls where the pet asked: the model's `clarify`, or chips after the resolver was unsure and the model did not pick a candidate with confidence â‰¥ 0.6 |
 | Placement validity | the pet covers neither the target nor a likely-next control and stays inside the work area |
 | Checks passed | the step's `expected.checks` all pass on the `after` screen (a planned failure, such as the off-route step, shows here) |
 | Verify outcomes | a verify call's outcome equals `expected.outcome` |
@@ -354,26 +420,26 @@ call; an unexpected menu or dialog is handled; clicking something else is recove
 the pet never covers the target or the obvious next control; excluded windows are black in saved frames; 100 %,
 150 % and 200 % DPI.
 
-1. **Change wallpaper** (Start → Settings → Personalization → Background → pick an image).
+1. **Change wallpaper** (Start â†’ Settings â†’ Personalization â†’ Background â†’ pick an image).
    - [ ] Variant: Settings already open (the first step is Personalization, not Start).
-   - [ ] Variant: desktop right-click → Personalize (a context menu; `menu opened` advances it).
+   - [ ] Variant: desktop right-click â†’ Personalize (a context menu; `menu opened` advances it).
    - [ ] Variant: the Settings window on another part of the screen (and moved mid-step: `target-moved`, no `plan`).
    - [ ] Off route: open Colors instead of Background: `verify` off_route, the card says you went another way, the
          next step points back without a `plan` line (compare with the `wallpaper-offroute` eval scenario).
    - [ ] On the Background page the step to pick a picture is found even though "Recent images" is only text
          (`step` with a target near the first picture; `text_present "Recent images"` passes in `checks`).
    - [ ] The pet does not sit on the page's paragraph text when an empty area is equally close (density rule).
-2. **Create a folder** (desktop right-click → New → Folder, and in Explorer via the New button).
+2. **Create a folder** (desktop right-click â†’ New â†’ Folder, and in Explorer via the New button).
    - [ ] Variant: on the desktop and in Explorer.
    - [ ] Variant: the Explorer window moved mid-task: pet and ring follow without a model call.
    - [ ] Variant: you name the folder before being told: the next verification skips ahead.
    - [ ] An unexpected dialog (for example "replace or skip" or a permission prompt): the verification sends the
          dialog's close-up (`dialog-closeup`), the card explains it and points at the safe choice; afterwards the
          interrupted step comes back.
-3. **Find a browser setting** (Edge or Chrome → ⋯ → Settings → search "default browser" or "clear browsing data").
+3. **Find a browser setting** (Edge or Chrome â†’ â‹¯ â†’ Settings â†’ search "default browser" or "clear browsing data").
    - [ ] Variant: browser maximized and small.
    - [ ] Variant: a notification pops up mid-task: it does not advance the step (`waiting`).
-   - [ ] Scrolled target: scroll the settings page so the target leaves the view: "Scroll down until you see …"
+   - [ ] Scrolled target: scroll the settings page so the target leaves the view: "Scroll down until you see â€¦"
          with the ring on the page's scroll bar (`scroll-hint` via `scroll bar`, or `container edge`); scrolling back
          restores the pointer.
    - [ ] **Chromium page**: on a page whose tree stays empty, targets still resolve from OCR (`how` starts with
@@ -383,7 +449,7 @@ the pet never covers the target or the obvious next control; excluded windows ar
 Resilience items (any workflow):
 
 - [ ] **Low-confidence clarification**: when two controls share a label (or the model is unsure), the transcript
-      shows `clarify-model` with a `crop` rect before any chips; when the model picks one at ≥ 0.6 the pet points
+      shows `clarify-model` with a `crop` rect before any chips; when the model picks one at â‰¥ 0.6 the pet points
       without asking; with the Replay provider chips always appear.
 - [ ] **Elevated window**: open Task Manager (it runs elevated) or an app via "Run as administrator" and ask for help
       in it. The step card says once "That window runs as administrator, so I can only see its pixels; my pointing
@@ -399,10 +465,10 @@ Resilience items (any workflow):
 - [ ] **Change detection with DXGI**: a blinking caret or a spinner on the page does not trigger verifications while
       waiting; opening a menu does.
 - [ ] **Scope widening**: pick a window (Notepad) and ask for something that opens another app's window (or click
-      another app while a step is shown): "A new window opened — include it?" with Include / Ignore. Include switches
+      another app while a step is shown): "A new window opened â€” include it?" with Include / Ignore. Include switches
       the scope toggle to Screen for the rest of the session and the step is checked again; Ignore keeps the step and
       that window does not ask again. With a drawn region, ask for something outside it: "What you need may be outside
-      the area I'm watching — include the whole screen?".
+      the area I'm watching â€” include the whole screen?".
 - [ ] **New-task prefix**: while a step is shown, type `/task open Notepad`: a new session starts. Type
       `help me turn on dark mode`: "Start a new task?" with Yes / Add as note; Yes starts it, Add as note sends it to
       the current step as before. Other text is still a note on the step.
@@ -425,7 +491,7 @@ no edit-box values; excluded windows appear without titles. How to read it:
 | kind | data | what to look for |
 |---|---|---|
 | `session` | task, provider | one per Ask |
-| `state` | from, to | the loop: Planning → Locating → Moving → Waiting → Verifying → Planning … |
+| `state` | from, to | the loop: Planning â†’ Locating â†’ Moving â†’ Waiting â†’ Verifying â†’ Planning â€¦ |
 | `plan` | status, instruction, checks, modelMs | planning latency; steps with zero checks always need the model to verify |
 | `step` | instruction, action, target rect, element id, window, check types, dialog | the rect the ring was drawn on |
 | `event` | kind, hwnd, title, process (or fraction for `screen changed`) | what the user did; moves appear only for the target's window |
@@ -438,8 +504,8 @@ no edit-box values; excluded windows appear without titles. How to read it:
 | `target-moved`, `scroll-hint`, `target-lost`, `restored`, `resume` | rects, labels | window moved / target scrolled away / vanished / minimized window restored |
 | `nudge`, `clarify`, `confused`, `complete` | text | the rest of the session |
 
-Budgets to check against plan section 5.5: from the `event` that ends a step to `verified` ≤ 2.5 s with
-`how: checks`, ≤ 6 s with `how: model`; at most one `verify` per step in a normal run.
+Budgets to check against plan section 5.5: from the `event` that ends a step to `verified` â‰¤ 2.5 s with
+`how: checks`, â‰¤ 6 s with `how: model`; at most one `verify` per step in a normal run.
 
 **`Pet.PlanCli --verify`.** Evaluates one step's expected checks against the current screen, with the same
 `CheckEvaluator` the engine uses, and optionally asks the model for its verdict:
@@ -452,7 +518,7 @@ dotnet run --project tools/Pet.PlanCli -- --verify frames\plan-wallpaper\respons
 It writes `verify.json` (each check's outcome and detail, `allPassed`, the screen fingerprint and, with `--model`, the
 outcome / explanation / next step and model time), `model.json`, `frame.jpg` and, with `--model`, `verify-request.json`
 (the exact verify text context). Without `--model` nothing leaves the machine; with the Anthropic provider and
-`--model` one frame is sent. A good habit: plan a step (`Pet.PlanCli --task …`), do it by hand, then run `--verify`
+`--model` one frame is sent. A good habit: plan a step (`Pet.PlanCli --task â€¦`), do it by hand, then run `--verify`
 on its `response.json`: the checks should pass; run it again on the unchanged starting screen: they should fail.
 
 **Replay.** `"Provider": "Replay"` walks `wallpaper-replay` against the live screen offline; steps whose checks fail
@@ -462,10 +528,10 @@ or are unknown (step 4's `text_present`, step 5 has none) are verified by `verif
 
 After Pause no capture, no hash sample and no hook callback is processed:
 
-- [ ] With frames on, start a session and wait until "Watching · Local". Pause (bubble, menu, indicator or Hide). The
+- [ ] With frames on, start a session and wait until "Watching Â· Local". Pause (bubble, menu, indicator or Hide). The
       indicator shows "Paused" at once. Move and click windows, open menus, change the wallpaper: the transcript gains
       only the `state` line to Paused and nothing after it until Resume.
-- [ ] Pause during "Checking…" (a verification burst) and during "Thinking…": no further `sample`, `verify` or `plan`
+- [ ] Pause during "Checkingâ€¦" (a verification burst) and during "Thinkingâ€¦": no further `sample`, `verify` or `plan`
       lines; the frames folder gains nothing. Resume shows the same step and checks it once ("resumed after a pause").
 - [ ] Stop and Hide behave the same; after Stop the indicator disappears.
 
@@ -475,19 +541,19 @@ Run `dotnet run --project src/Pet.App` with frames on. For each workflow keep th
 
 Indicator and calm presence (all workflows):
 
-- [ ] "Reading screen · Cloud (Anthropic)" (or "· Local (Replay)") only while Thinking, Finding or Checking;
-      "Watching · Local" while the step waits for you; "Paused" when paused.
+- [ ] "Reading screen Â· Cloud (Anthropic)" (or "Â· Local (Replay)") only while Thinking, Finding or Checking;
+      "Watching Â· Local" while the step waits for you; "Paused" when paused.
 - [ ] The pet does not move while you read or act; it moves only for a new target or when the target's window moves.
 - [ ] A verified step flashes Celebrate and "Nice, that's done" (or the model's line) above the next step.
-- [ ] After 20 s without doing anything: "Still with me? …" and the transcript shows `nudge`; no `sample` lines follow
+- [ ] After 20 s without doing anything: "Still with me? â€¦" and the transcript shows `nudge`; no `sample` lines follow
       until you do something.
 
-1. **Change wallpaper** (Start → Settings → Personalization → Background → pick an image). Variants: Settings already
-   open; desktop right-click → Personalize; Settings window on another part of the screen.
+1. **Change wallpaper** (Start â†’ Settings â†’ Personalization â†’ Background â†’ pick an image). Variants: Settings already
+   open; desktop right-click â†’ Personalize; Settings window on another part of the screen.
    - [ ] Points to the correct control at every step.
    - [ ] Reacts after each click without Done (verified or re-planned within budget): opening Start, Settings,
          Personalization and Background each produce `verified` (mostly `how: checks`); picking an image is verified
-         from the screen change (`screen changed` → `verify`).
+         from the screen change (`screen changed` â†’ `verify`).
    - [ ] Handles a moved / resized window: drag Settings while the ring is on Personalization: the pet and ring follow
          (`target-moved`), no `plan` or `verify` line.
    - [ ] Handles an unexpected menu / dialog: right-click the desktop mid-task; the pet reacts (`verify` not_yet or
@@ -498,9 +564,9 @@ Indicator and calm presence (all workflows):
    - [ ] Never covers the target or the obvious next control.
    - [ ] Excluded windows are black in saved debug frames (`frame-*-verify.jpg` too).
    - [ ] Works at 100 %, 150 % and 200 % DPI.
-   - [ ] Minimize Settings while it is pointed at: Confused "The window was minimized…"; restore it: the step comes back
+   - [ ] Minimize Settings while it is pointed at: Confused "The window was minimizedâ€¦"; restore it: the step comes back
          by itself (`restored`).
-2. **Create a folder** (desktop right-click → New → Folder, and in Explorer via New). Variants: Explorer window moved
+2. **Create a folder** (desktop right-click â†’ New â†’ Folder, and in Explorer via New). Variants: Explorer window moved
    mid-task; you name the folder before being told.
    - [ ] Points to the correct control at every step; the context menu and the New submenu each advance on their own
          (`menu opened` triggers).
@@ -509,30 +575,30 @@ Indicator and calm presence (all workflows):
    - [ ] Moving the Explorer window mid-task: pet and ring follow without a model call.
    - [ ] An unexpected menu / dialog, clicking something else, Pause, covering, exclusions and DPI as in workflow 1.
    - [ ] Naming the folder before being told: the next verification sees it and skips ahead (verified or off_route).
-3. **Find a browser setting** (Edge or Chrome → ⋯ → Settings → search "default browser" or "clear browsing data").
+3. **Find a browser setting** (Edge or Chrome â†’ â‹¯ â†’ Settings â†’ search "default browser" or "clear browsing data").
    Variants: browser maximized vs. small; a notification pops up mid-task.
    - [ ] Points to the correct control at every step (Chromium may need a second scan to expose its tree).
-   - [ ] Reacts after each click without Done; a scrolled-away target shows "Scroll until you see …" with the ring on
+   - [ ] Reacts after each click without Done; a scrolled-away target shows "Scroll until you see â€¦" with the ring on
          the window's right edge (`scroll-hint`), and scrolling it back into view restores the pointer.
    - [ ] A notification mid-task does not advance the step (`waiting` with `the screen did not change` or `not yet`).
    - [ ] Moved window, unexpected dialog, clicking something else, Pause, covering, exclusions and DPI as in workflow 1.
 
 Typing while a step is shown now goes to the pet as what you say about the step (it verifies with the model); M4 adds
-`/task <text>` (and a confirm chip for "help me …") to ask for something else without Stop.
+`/task <text>` (and a confirm chip for "help me â€¦") to ask for something else without Stop.
 
 ## M2: Pet.PlanCli (the E2E artifact)
 
 `Pet.PlanCli` runs one step of the guidance loop without the WPF shell: one observation through a one-shot
 `CaptureGate` permit (destination "Cloud (Anthropic)" or "Local (Replay)"), one `PlanNextStepAsync`, the
 `TargetResolver` (with the engine's single rescan for a missing element id) and the `PlacementSolver` with the app's
-nominal sizes (128-DIP pet starting bottom-right, 300 × 260-DIP bubble, 12–24-DIP gap). It writes to `--out`:
+nominal sizes (128-DIP pet starting bottom-right, 300 Ã— 260-DIP bubble, 12â€“24-DIP gap). It writes to `--out`:
 
-- `request.json` — provider, task, history, scope, locale, image size and the exact packed text context (no image
+- `request.json` â€” provider, task, history, scope, locale, image size and the exact packed text context (no image
   bytes, no key; the system prompt is `docs/PROMPTS.md#prompt:system`),
-- `response.json` — the validated step,
-- `resolved.json` — resolution kind (found / ambiguous / missing / none), target rect, how it was found, confidence,
+- `response.json` â€” the validated step,
+- `resolved.json` â€” resolution kind (found / ambiguous / missing / none), target rect, how it was found, confidence,
   candidates or likely-next siblings, model time, and the chosen placement (pet rect, side, mini, bubble fits),
-- `model.json` — the filtered screen model, `frame.jpg` — the JPEG the model saw.
+- `model.json` â€” the filtered screen model, `frame.jpg` â€” the JPEG the model saw.
 
 It captures your screen and, with the Anthropic provider, **sends one frame to Anthropic and spends API credit**, so
 run it only when you mean to. Write into the git-ignored `frames\` folder (the default) or outside the repo.
@@ -549,7 +615,7 @@ What to check in the artifact:
 - `resolved.json` target rect lines up with the control in `frame.jpg` (the frame starts at `area[0], area[1]` of
   `model.json` and is scaled to `request.json` image size).
 - The placement's pet rect does not intersect the target or any likely-next rect and stays inside the work area.
-- With `--provider Replay` and `--history` repeated 0–4 times on the matching screen (desktop, Start open, Settings
+- With `--provider Replay` and `--history` repeated 0â€“4 times on the matching screen (desktop, Start open, Settings
   open, Personalization open, Background open), the targets are Start, Settings, Personalization, Background and
   Recent images; a fifth history line yields `complete`.
 - A live run's `request.json` text stays around the budget (foreground window first; "omitted" counts cut elements).
@@ -563,7 +629,7 @@ Run `dotnet run --project src/Pet.App`. For the live model set `ANTHROPIC_API_KE
       shows "Reading screen".
 - [ ] First task with Anthropic shows the consent notice; Cancel sends nothing; Continue starts the session and is
       not asked again (`CloudConsent.Anthropic` in config.json).
-- [ ] "Change my wallpaper" from the desktop: the pet thinks, glides (400–700 ms, click-through while moving) and
+- [ ] "Change my wallpaper" from the desktop: the pet thinks, glides (400â€“700 ms, click-through while moving) and
       lands beside **Start** without covering it or the Search/Task View buttons; the ring hugs Start with a 6 px gap
       and soft glow, the arrow runs from the pet's hand to the ring edge; the step card shows the instruction, a
       "Click" badge, the expected result, why (tooltip) and "step 1 of ~4".
@@ -576,8 +642,8 @@ Run `dotnet run --project src/Pet.App`. For the live model set `ANTHROPIC_API_KE
       typing an answer re-plans.
 - [ ] **Pause** (bubble, menu or clicking the indicator) during Thinking cancels the call, clears the ring and shows
       "Paused" in the indicator; Resume in Waiting shows the same step again.
-- [ ] Indicator text: "Reading screen · Cloud (Anthropic)" (or "· Local (Replay)") only while thinking, locating or
-      checking, "Watching · Local" while waiting for you (M3).
+- [ ] Indicator text: "Reading screen Â· Cloud (Anthropic)" (or "Â· Local (Replay)") only while thinking, locating or
+      checking, "Watching Â· Local" while waiting for you (M3).
 - [ ] Drag the pet while it points: the pointing pose stops, the ring stays.
 - [ ] A target in a screen corner makes the pet go mini or sit diagonally, never on the target.
 - [ ] Ring and pet alignment at **100 %, 150 % and 200 %** scaling (Settings window on the primary monitor).
@@ -590,12 +656,12 @@ The M1 checklist below still applies.
 
 ## M1: Pet.ScanCli (the E2E artifact)
 
-`Pet.ScanCli` runs the whole M1 pipeline once — top-level enumeration, tiered UI Automation scan, scope and
-exclusion filtering, GDI capture, blackout — through a one-shot `CaptureGate` permit, and writes:
+`Pet.ScanCli` runs the whole M1 pipeline once â€” top-level enumeration, tiered UI Automation scan, scope and
+exclusion filtering, GDI capture, blackout â€” through a one-shot `CaptureGate` permit, and writes:
 
-- `model.json` — the filtered screen model (indented; the summary reports the compact size),
-- `frame.png` — the captured scope area after blackout,
-- `summary.txt` — one line: scope, window and element counts, scan and capture ms, JSON bytes, excluded and
+- `model.json` â€” the filtered screen model (indented; the summary reports the compact size),
+- `frame.png` â€” the captured scope area after blackout,
+- `summary.txt` â€” one line: scope, window and element counts, scan and capture ms, JSON bytes, excluded and
   redacted counts, timed-out / truncated / UIA-unavailable windows, frame size.
 
 It captures your screen, so run it only when you mean to. Write into the git-ignored `frames\` folder (or
@@ -613,7 +679,7 @@ What to check in the artifact:
 - `frame.png` and the rectangles in `model.json` line up (open the PNG and compare a few element rects; both are
   physical pixels relative to the screen, the frame starts at `area[0], area[1]`).
 - Excluded windows are black in `frame.png` and absent from `model.json`; the pet's windows never appear.
-- `scanMs` stays around the plan budget (≤ 600 ms for a typical screen); windows marked `timedOut`,
+- `scanMs` stays around the plan budget (â‰¤ 600 ms for a typical screen); windows marked `timedOut`,
   `truncated` or `uiaUnavailable` are expected only for hung, very large or elevated apps.
 - Running it twice on an unchanged screen gives the same element `id`s.
 
@@ -623,7 +689,7 @@ Run `dotnet run --project src/Pet.App`. Debug tools live in the pet's right-clic
 "Scan now (debug)", "Debug overlay", "Save debug frames". In the bubble, `/scan` scans now and `/scan 5` waits
 five seconds first (time to open a menu).
 
-Debug overlay accuracy — scan each and check that element rectangles sit on the real controls, the labels are
+Debug overlay accuracy â€” scan each and check that element rectangles sit on the real controls, the labels are
 sensible, the foreground window has the orange outline, and the legend is readable:
 
 - [ ] Settings (Personalization page)
@@ -635,17 +701,17 @@ sensible, the foreground window has the orange outline, and the legend is readab
 
 Scope:
 
-- [ ] The bubble shows "Watching [Screen ▾]"; the menu offers Screen / Pick window… / Draw region….
+- [ ] The bubble shows "Watching [Screen â–¾]"; the menu offers Screen / Pick windowâ€¦ / Draw regionâ€¦.
 - [ ] Pick window: the screen dims, the window under the cursor is highlighted with its title, click selects,
       Esc and right-click cancel; the toggle then reads "Window: <title>". A scan only covers that window, and a
       window overlapping it is black in the saved frame.
 - [ ] Draw region: drag shows a live size readout; release or Enter commits; Esc / right-click cancel;
-      anything under 32 × 32 px is refused. A scan only covers the region.
+      anything under 32 Ã— 32 px is refused. A scan only covers the region.
 - [ ] Closing a picked window and scanning resets the scope to Screen with a message.
 
 Privacy:
 
-- [ ] The indicator shows "Reading screen · Local (debug scan)" only while a scan runs (not during the
+- [ ] The indicator shows "Reading screen Â· Local (debug scan)" only while a scan runs (not during the
       `/scan N` countdown) and disappears afterwards when no session is active.
 - [ ] Pause, Stop, Hide, or clicking the indicator during `/scan 5` or a running scan cancels it ("Scan
       cancelled") and clears the overlay.
@@ -674,7 +740,7 @@ M0 is verified by `dotnet build DesktopPet.sln` (zero warnings, warnings are err
 | Debug overlay (M1) | `WS_EX_TRANSPARENT` + `WS_EX_NOACTIVATE` + `WS_EX_TOOLWINDOW` | Full monitor, click-through. |
 | Picker overlay (M1) | activates, `WS_EX_TOOLWINDOW` | Full monitor, takes mouse and keyboard until a pick or cancel. |
 
-All of them use `WDA_EXCLUDEFROMCAPTURE` only when Settings → Privacy → "Hide the pet from screenshots and screen
+All of them use `WDA_EXCLUDEFROMCAPTURE` only when Settings â†’ Privacy â†’ "Hide the pet from screenshots and screen
 recordings" is on (off by default); see "Settings" below for the screenshot check.
 
 Checklist:

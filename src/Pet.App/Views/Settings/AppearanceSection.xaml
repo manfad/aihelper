@@ -1,0 +1,56 @@
+<UserControl x:Class="Pet.App.Views.Settings.AppearanceSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Pet.App.Views.Controls">
+    <StackPanel>
+        <TextBlock Style="{StaticResource SettingsLabel}" Margin="0,0,0,2" Text="Theme" />
+        <ComboBox x:Name="ThemeBox" Style="{StaticResource SettingsCombo}" DisplayMemberPath="Label"
+                  AutomationProperties.Name="Theme" SelectionChanged="OnThemePicked" />
+        <CheckBox x:Name="FollowSystemBox" Style="{StaticResource SettingsCheck}"
+                  Content="Follow Windows light / dark mode (musume when light, musume-dark when dark)" Click="OnFollowSystemChanged" />
+        <TextBlock x:Name="ThemeNote" Style="{StaticResource SettingsNote}" />
+
+        <!-- The selected theme drawn from its tokens (with your unsaved edits), not from the running app. -->
+        <controls:ThemePreviewStrip x:Name="Preview" Margin="0,6,0,8" />
+
+        <WrapPanel>
+            <Button Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Duplicate" Click="OnDuplicate"
+                    ToolTip="Copy this theme, with your edits, as a new theme of your own" />
+            <Button x:Name="DeleteButton" Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Delete" Click="OnDelete"
+                    ToolTip="Delete this theme (your own themes only)" />
+            <Button Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Import…" Click="OnImport"
+                    ToolTip="Check a theme file and copy it into your themes folder" />
+            <Button Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Export…" Click="OnExport"
+                    ToolTip="Save this theme, with your edits, as a file" />
+            <Button Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Open themes folder" Click="OnOpenFolder" />
+        </WrapPanel>
+
+        <TextBlock Style="{StaticResource SettingsHeading}" Text="Edit" />
+        <TextBlock x:Name="EditNote" Style="{StaticResource SettingsNote}" />
+        <TextBlock x:Name="ContrastWarning" Style="{StaticResource SettingsNote}" Foreground="{DynamicResource DangerBrush}" Visibility="Collapsed" />
+
+        <!-- One row per token, built from the token list. -->
+        <StackPanel x:Name="ColorRows" />
+        <StackPanel x:Name="NumberRows" Margin="0,6,0,0" />
+        <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
+            <TextBlock Width="150" VerticalAlignment="Center" Text="Font" />
+            <ComboBox x:Name="FontBox" Style="{StaticResource SettingsCombo}" Margin="0" MaxDropDownHeight="320"
+                      AutomationProperties.Name="Font" SelectionChanged="OnFontPicked" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
+            <TextBlock Width="150" VerticalAlignment="Center" Text="Scheme" />
+            <ComboBox x:Name="SchemeBox" Style="{StaticResource SettingsCombo}" Margin="0" MinWidth="120"
+                      AutomationProperties.Name="Scheme" SelectionChanged="OnSchemePicked" />
+        </StackPanel>
+
+        <TextBlock Style="{StaticResource SettingsLabel}" Margin="0,10,0,2" Text="Name" />
+        <TextBox x:Name="NameBox" Style="{StaticResource SettingsField}" AutomationProperties.Name="Theme name" />
+        <WrapPanel Margin="0,6,0,0">
+            <Button Style="{StaticResource AccentButton}" Margin="0,0,6,6" Content="Apply" Click="OnApply"
+                    ToolTip="Show these colours in the app now, without saving" />
+            <Button x:Name="SaveButton" Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Save" Click="OnSave" />
+            <Button x:Name="ResetButton" Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Reset to built-in" Click="OnReset" />
+        </WrapPanel>
+        <TextBlock x:Name="Status" Style="{StaticResource SettingsNote}" Margin="0,8,0,0" />
+    </StackPanel>
+</UserControl>

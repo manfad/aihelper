@@ -9,6 +9,9 @@
         AllowsTransparency="True"
         WindowStyle="None"
         Background="Transparent"
+        Foreground="{DynamicResource InkBrush}"
+        FontFamily="{DynamicResource ThemeFontFamily}"
+        FontSize="{DynamicResource ThemeFontSize}"
         PreviewKeyDown="OnPreviewKeyDown"
         Topmost="True"
         ShowInTaskbar="False"
@@ -21,10 +24,7 @@
         <KeyBinding Key="Escape" Command="{Binding CloseBubbleCommand}" />
     </Window.InputBindings>
 
-    <Border Style="{StaticResource FloatingSurface}" Margin="4">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.25" />
-        </Border.Effect>
+    <Border Style="{StaticResource FloatingSurface}" Margin="4" Effect="{DynamicResource ThemeShadow}">
         <StackPanel>
             <controls:StepCard Status="{Binding StateLabel}"
                                Progress="{Binding StepProgress}"
@@ -89,8 +89,8 @@
             <StackPanel Margin="0,10,0,0" Orientation="Horizontal">
                 <TextBlock Margin="0,0,6,0"
                            VerticalAlignment="Center"
-                           FontSize="11"
-                           Foreground="{StaticResource MutedInkBrush}"
+                           FontSize="{DynamicResource ThemeFontSizeSmall}"
+                           Foreground="{DynamicResource MutedInkBrush}"
                            Text="Watching" />
                 <Button x:Name="ScopeButton"
                         Style="{StaticResource ShellButton}"

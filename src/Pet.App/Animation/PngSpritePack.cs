@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Pet.Common.Settings;
 
 namespace Pet.App.Animation;
 
@@ -10,7 +11,7 @@ namespace Pet.App.Animation;
 /// A character drawn from a folder of prepared PNGs (<see cref="SpritePackFiles"/>; prepared once by
 /// <c>tools/Pet.SpriteCli prepare</c>, so nothing is processed here). Each state shows a pose, with a little motion:
 /// <list type="bullet">
-/// <item><c>Idle</c>: idle, blinking every 3–7 s for 120 ms when a blink image pairs with it.</item>
+/// <item><c>Idle</c>: idle, blinking every 3–7 s (the blink-rate option: slow 6–12 s, fast 1.5–3.5 s) for 120 ms when a blink image pairs with it.</item>
 /// <item><c>Listening</c>: happy. <c>Thinking</c>: working. <c>Confused</c>: worried. <c>Paused</c>: sleep.</item>
 /// <item><c>Moving</c>: drag (the stage mirrors it to face the travel direction).</item>
 /// <item><c>Pointing</c>: <c>pointing.png</c> when the pack has one, otherwise wave; mirrored here so the raised hand is on
@@ -21,7 +22,7 @@ namespace Pet.App.Animation;
 /// </list>
 /// A missing pose falls back the way claude-musume does: drag → idle tilted, sleep → blink → idle, wave / cheer → happy,
 /// pout → worried, anything else → idle. When a pose has variants, one is picked by weight on each entry and re-picked
-/// every 20–40 s. Pose changes cross-fade over 150 ms; blinks do not. Images load on first use; <c>idle.png</c> loads at
+/// every 20–40 s (two thirds to four thirds of the variant-interval option, 30 s by default). Pose changes cross-fade over 150 ms; blinks do not. Images load on first use; <c>idle.png</c> loads at
 /// once, so a broken pack fails here rather than mid-animation. The figure is drawn at 90 % of the square so a hop never
 /// leaves the window; <see cref="AnchorsFor"/> accounts for that.
 /// </summary>
@@ -41,6 +42,7 @@ public sealed class PngSpritePack : ISpriteSource
     private readonly SpritePackFiles _files;
     private readonly Random _random;
     private readonly bool _fixedVariants;
+    private readonly PackBehaviour _behaviour;
     private readonly Dictionary<string, BitmapSource> _images = new(StringComparer.Ordinal);
     private readonly Grid _root = new() { Width = Side, Height = Side };
     private readonly Image _current = NewImage();
@@ -64,8 +66,9 @@ public sealed class PngSpritePack : ISpriteSource
     /// <param name="files">The pack folder's names, weights and anchors.</param>
     /// <param name="random">Variant and blink randomness; a fresh generator when null.</param>
     /// <param name="fixedVariants">Always show each pose's plain image (contact sheets and previews stay repeatable).</param>
+    /// <param name="behaviour">Blink rate, variant interval and pointing-hand side; <see cref="PackBehaviour.Default"/> when null.</param>
     /// <exception cref="InvalidOperationException">The pack has no <c>idle.png</c>.</exception>
-    public PngSpritePack(SpritePackFiles files, Random? random = null, bool fixedVariants = false)
+    public PngSpritePack(SpritePackFiles files, Random? random = null, bool fixedVariants = false, PackBehaviour? behaviour = null)
     {
         if (!files.HasIdle)
         {
@@ -75,6 +78,7 @@ public sealed class PngSpritePack : ISpriteSource
         _files = files;
         _random = random ?? new Random();
         _fixedVariants = fixedVariants;
+        _behaviour = behaviour ?? PackBehaviour.Default;
         Load("idle");
 
         var body = new Grid { Width = Side, Height = Side };
@@ -204,12 +208,20 @@ public sealed class PngSpritePack : ISpriteSource
 
     private static bool IsPointingPose(string pose) => pose is "pointing" or "wave";
 
-    /// <summary>A pointing image is mirrored when its hand is on the left: by name suffix, else by the hand anchor.</summary>
+    /// <summary>
+    /// A pointing image is mirrored when its hand is on the left: as the user's (or pack.json's) pointing-hand option says,
+    /// else by name suffix, else by the hand anchor.
+    /// </summary>
     private bool MirrorFor(string pose, string key)
     {
         if (!IsPointingPose(pose))
         {
             return false;
+        }
+
+        if (_behaviour.PointingHand != HandSide.Auto)
+        {
+            return _behaviour.PointingHand == HandSide.Left;
         }
 
         if (key.EndsWith("_left", StringComparison.OrdinalIgnoreCase))
@@ -342,9 +354,11 @@ public sealed class PngSpritePack : ISpriteSource
         return bitmap;
     }
 
-    private TimeSpan BlinkDelay() => TimeSpan.FromSeconds(3 + (_random.NextDouble() * 4));
+    private TimeSpan BlinkDelay() => Between(_behaviour.BlinkSeconds);
 
-    private TimeSpan RerollDelay() => TimeSpan.FromSeconds(20 + (_random.NextDouble() * 20));
+    private TimeSpan RerollDelay() => Between(_behaviour.VariantRange);
+
+    private TimeSpan Between((double Min, double Max) seconds) => TimeSpan.FromSeconds(seconds.Min + (_random.NextDouble() * (seconds.Max - seconds.Min)));
 
     private static Image NewImage()
     {
