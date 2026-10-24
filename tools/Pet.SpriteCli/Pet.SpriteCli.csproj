@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <RootNamespace>Pet.SpriteCli</RootNamespace>
+    <AssemblyName>Pet.SpriteCli</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- System.Drawing.Common (pixel work: prepare, check) ships in the Windows Desktop framework. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The pack folder conventions (SpritePackFiles) live with the sprite code in the app. -->
+    <ProjectReference Include="..\..\src\Pet.App\Pet.App.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -435,7 +435,7 @@ Steps per task, clarify rate, mis-point rate (user pressed "It's not there"), re
 | **M3** | The loop (the brief's first milestone) | "Help me change my wallpaper" guided end to end in whole-screen scope: observe → plan → locate → move → wait → verify → next. Pause stops capture instantly. |
 | **M4** | Resilience | Moved windows, off-route clicks, unexpected dialogs, scrolled targets, low-confidence clarification, elevated-window detection; the three core workflows + variants pass the checklist. |
 | **M5** | Trust & settings | First-run consent, provider switch with re-consent, audit log, redaction, key storage, settings UI, hotkeys. |
-| **M6** | Character | Real sprite set for all states, celebrate/confused animations, personality in copy (short, warm, never chatty while you work), optional sounds. |
+| **M6** | Character | Real sprite set for all states, celebrate/confused animations, personality in copy (short, warm, never chatty while you work), optional sounds. *Done:* art is Claude-chan fan art by Ancean ([claude-musume](https://github.com/Ancean/claude-musume), MIT, unofficial; see `assets/sprites/musume/ATTRIBUTION.md`); the set has **no pointing pose**, so pointing uses the wave pose mirrored towards the target (a `pointing.png` dropped into the pack is used instead); the placeholder stays selectable; sounds skipped. |
 
 Each milestone ships as a runnable build; M3 is the one to demo before investing in M6.
 

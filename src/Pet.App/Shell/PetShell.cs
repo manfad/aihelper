@@ -53,6 +53,7 @@ internal sealed class PetShell : IDisposable
     private readonly PetPlacement _petPlacement;
     private readonly KeepPlaced _bubblePlacement;
     private readonly KeepPlaced _indicatorPlacement;
+    private readonly SpriteStage _stage;
     private readonly SpritePlayer _sprite;
     private readonly ClickThrough _clickThrough;
     private readonly OverlayWindow _guidanceWindow;
@@ -60,6 +61,7 @@ internal sealed class PetShell : IDisposable
     private readonly PetMover _mover;
     private readonly GuidanceEngine _engine;
     private readonly PetAnimationDirector _director;
+    private readonly PetReactions _reactions;
     private readonly List<IDisposable> _behaviours = [];
     private CancellationTokenSource? _homeTrip;
     private FullscreenWatcher? _fullscreen;
@@ -71,6 +73,7 @@ internal sealed class PetShell : IDisposable
     private TaskbarIcon? _tray;
     private bool _providerStale;
     private PixelRect? _typingTarget;
+    private string? _packName;
 
     /// <summary>Builds the engine, the view model and every surface; nothing is shown until <see cref="Start"/>.</summary>
     /// <param name="settings">Persisted settings.</param>
@@ -113,16 +116,19 @@ internal sealed class PetShell : IDisposable
             () => _vm!.Scope,
             (process, title) => ExclusionList.From(settings.Current.Exclusions).Excludes(process, title));
 
-        var sprite = new VectorPlaceholderSprite();
-        _sprite = new SpritePlayer(sprite, TimeSpan.FromMilliseconds(66));
-        _pet = new PetWindow { Sprite = sprite.View };
+        // The character: a sprite pack with the effects over it; the stage mirrors it to face where the pet faces.
+        // The character named in settings replaces the placeholder in ApplyPetSettings below.
+        _stage = new SpriteStage(new VectorPlaceholderSprite());
+        _sprite = new SpritePlayer(_stage, TimeSpan.FromMilliseconds(40));
+        _pet = new PetWindow { Sprite = _stage.View };
+        _pet.FacingChanged += (_, _) => _stage.FacingLeft = _pet.FacingLeft;
         _petPlacement = new PetPlacement(_pet, settings);
         _clickThrough = new ClickThrough(_pet);
         _behaviours.Add(_clickThrough);
         _bubble = new ChatBubbleWindow();
         _guidanceWindow = new OverlayWindow();
         _guidanceOverlay = new GuidanceOverlay(_guidanceWindow);
-        _mover = new PetMover(_pet, _clickThrough, BubbleSize, () => settings.Current);
+        _mover = new PetMover(_pet, _clickThrough, BubbleSize, () => settings.Current, () => _stage.AnchorsFor(AnimationState.Pointing).Hand);
         _scanner = scanner;
 
         // The engine runs on this (UI) thread's context, so its events arrive where the view model lives.
@@ -148,7 +154,9 @@ internal sealed class PetShell : IDisposable
             ui);
         var vm = new ShellViewModel(_engine, settings, gate, services);
         _vm = vm;
-        _director = new PetAnimationDirector(_sprite, _engine, vm);
+        _director = new PetAnimationDirector(_sprite, _engine, vm, () => settings.Current);
+        _director.Chatted += (_, _) => PeekBubble();
+        _reactions = new PetReactions(_pet, _stage, _director);
 
         _pet.DataContext = vm;
         _pet.ContextMenu = PetMenu.Compose(vm, PetMenu.SessionItems(vm));
@@ -269,6 +277,19 @@ internal sealed class PetShell : IDisposable
         _ = _vm.RunFirstRunAsync();
     }
 
+    /// <summary>Quitting: the pet says goodbye in the bubble for a moment when it is on screen, then the caller exits.</summary>
+    public async Task SayGoodbyeAsync()
+    {
+        if (!_pet.IsVisible)
+        {
+            return;
+        }
+
+        var showFor = _director.Goodbye();
+        PeekBubble();
+        await Task.Delay(showFor);
+    }
+
     /// <summary>Brings the pet back (second launch).</summary>
     public void ShowPet() => _vm.ShowPetCommand.Execute(null);
 
@@ -321,6 +342,24 @@ internal sealed class PetShell : IDisposable
         return tray;
     }
 
+    /// <summary>Shows the character named in settings, live; one that cannot be loaded shows the placeholder and says why.</summary>
+    private void ApplySpritePack(string name)
+    {
+        if (string.Equals(name, _packName, StringComparison.OrdinalIgnoreCase) && _packName is not null)
+        {
+            return;
+        }
+
+        _packName = name;
+        var load = SpritePacks.Load(name);
+        _stage.Source = load.Source;
+        _sprite.Refresh();
+        if (load.Problem is { } problem)
+        {
+            _vm.ShowNotice(problem);
+        }
+    }
+
     /// <summary>A fresh interactive overlay for one pick; the picker closes it when done.</summary>
     private static OverlayWindow CreatePickerOverlay() => new(interactive: true);
 
@@ -355,9 +394,10 @@ internal sealed class PetShell : IDisposable
         }
     }
 
-    /// <summary>Pet size and always-on-top, live. (Speed and preferred side are read by the mover on every trip.)</summary>
+    /// <summary>Character, size and always-on-top, live. (Speed and preferred side are read by the mover on every trip.)</summary>
     private void ApplyPetSettings(PetSettings settings)
     {
+        ApplySpritePack(settings.SpritePack);
         _pet.Edge = PetMetrics.EdgeDips(settings.PetSize);
         _pet.Topmost = settings.AlwaysOnTop;
         _bubble.Topmost = settings.AlwaysOnTop;
@@ -371,6 +411,23 @@ internal sealed class PetShell : IDisposable
         ShallowDepth = settings.Scan.ShallowDepth,
         ShallowElementCap = settings.Scan.ShallowElementCap,
     };
+
+    /// <summary>Shows the bubble without taking focus from the user's app (a line the pet says on its own).</summary>
+    private void PeekBubble()
+    {
+        if (!_pet.IsVisible)
+        {
+            return;
+        }
+
+        if (!_bubble.IsVisible)
+        {
+            _bubble.Peek();
+        }
+
+        // Already visible, so Sync leaves it as it is instead of opening it with focus.
+        _vm.IsBubbleOpen = true;
+    }
 
     /// <summary>Shows the pet and puts the caret in the bubble's input; when it is already up and focused, hides it.</summary>
     private void ToggleShowAndFocus()

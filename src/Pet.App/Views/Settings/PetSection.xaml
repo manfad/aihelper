@@ -1,8 +1,14 @@
 <UserControl x:Class="Pet.App.Views.Settings.PetSection"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Pet.App.Views.Controls">
     <StackPanel>
-        <TextBlock Style="{StaticResource SettingsLabel}" Margin="0,0,0,2" Text="Size" />
+        <TextBlock Style="{StaticResource SettingsLabel}" Margin="0,0,0,2" Text="Character" />
+        <ComboBox x:Name="PackBox" Style="{StaticResource SettingsField}" SelectionChanged="OnChanged" />
+        <TextBlock x:Name="PackNote" Style="{StaticResource SettingsNote}" />
+        <!-- Live preview of the selected character in every state; decorative, so it takes no focus. -->
+        <controls:SpritePreviewStrip x:Name="PreviewStrip" Margin="0,6,0,4" />
+        <TextBlock Style="{StaticResource SettingsLabel}" Text="Size" />
         <ComboBox x:Name="SizeBox" Style="{StaticResource SettingsField}" SelectionChanged="OnChanged" />
         <TextBlock Style="{StaticResource SettingsLabel}" Text="Movement speed" />
         <ComboBox x:Name="SpeedBox" Style="{StaticResource SettingsField}" SelectionChanged="OnChanged" />
@@ -11,5 +17,7 @@
         <TextBlock Style="{StaticResource SettingsNote}" Text="A preference only: the pet still never covers the target or the obvious next control." />
         <CheckBox x:Name="TopmostBox" Style="{StaticResource SettingsCheck}" Content="Always on top" Click="OnChanged" />
         <CheckBox x:Name="ClickThroughBox" Style="{StaticResource SettingsCheck}" Content="Click-through (hold Ctrl to grab the pet)" Click="OnChanged" />
+        <CheckBox x:Name="ChatterBox" Style="{StaticResource SettingsCheck}" Content="Say something now and then while resting" Click="OnChanged" />
+        <TextBlock Style="{StaticResource SettingsNote}" Text="At most one short line every 20 minutes, only when no task is running. Off by default." />
     </StackPanel>
 </UserControl>

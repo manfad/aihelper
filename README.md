@@ -55,7 +55,33 @@ The same settings live in `%LOCALAPPDATA%\aihelper\config.json` (keys only as en
   excluded apps pause the pet by themselves.
 - **Hotkeys** (Settings → Hotkeys): `Ctrl+Alt+P` show/hide and focus the input, `Ctrl+Alt+Space` pause/resume,
   `Ctrl+Alt+Esc` stop; all re-assignable, conflicts reported.
-- **Pet** (Settings → Pet): size S / M / L, movement speed, preferred side, always-on-top, click-through.
+- **Pet** (Settings → Pet): character, size S / M / L (96 / 128 / 176 DIP), movement speed, preferred side,
+  always-on-top, click-through, opt-in idle chatter.
+
+## Character (M6)
+
+The pet is **Claude-chan**, fan art by **Ancean** from [claude-musume](https://github.com/Ancean/claude-musume)
+(MIT, see `assets/sprites/musume/LICENSE` and [`ATTRIBUTION.md`](assets/sprites/musume/ATTRIBUTION.md)). It is
+unofficial fan art: neither the art nor this app is affiliated with or endorsed by Anthropic, and "Claude" is a
+trademark of Anthropic. The original vector figure stays selectable as **Placeholder** (Settings → Pet → Character).
+
+- Every animation state has a pose: idle (blinking), listening (happy), thinking (reading, with a think bubble),
+  moving (being carried), pointing (waving, mirrored so the raised hand faces the target; the set has no pointing pose
+  yet), celebrate (cheer with two hops), confused (worried, sweat drop and "?"), paused (dozing, floating Z) and a pout
+  when clicked five times in three seconds. Hover gives a happy look, a click a squash and a heart, a drag leans with
+  the speed, a drop settles.
+- The pet's own lines are short and only answer something that happened (a step verified, the route changed, a
+  pause); the model's words follow the pet's preface and are never replaced. Idle chatter is off by default.
+- **Add a character:** put a folder under `assets/sprites/<name>/` with at least `idle.png` (square PNGs with
+  transparency; poses `idle blink happy worried working drag sleep wave cheer pout pointing`, variants as
+  `pose_description.png`, optional `weights.json` and `anchors.json` with `cheekL cheekR sweat mark think heart hand`
+  in percent). Run `dotnet run --project tools/Pet.SpriteCli -- prepare assets/sprites/<name> --max 448` once if the
+  images are large, have a white background or differ in size, then `check` and `sheet` (below). It appears in
+  Settings → Pet → Character; missing poses fall back (drag → idle tilted, sleep → blink, wave / cheer → happy, pout →
+  worried, pointing → wave).
+- **Artifact:** `dotnet run --project tools/Pet.SpriteCli -- check assets/sprites/musume` validates a pack and prints
+  how each state is drawn; `… sheet assets/sprites/musume --out <png>` renders every state as the app draws it (no
+  window). Both accept `Placeholder`. See [docs/TESTING.md](docs/TESTING.md).
 
 What is sent, when, and what is stored: [docs/PRIVACY.md](docs/PRIVACY.md). Prompts: [docs/PROMPTS.md](docs/PROMPTS.md).
 Testing (including the M5 checklist and the `tools/Pet.PlanCli` artifact): [docs/TESTING.md](docs/TESTING.md).

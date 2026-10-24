@@ -324,13 +324,13 @@ public sealed partial class GuidanceEngine
                 break;
             case VerifyOutcome.OffRoute when response.NextStep is { } next:
                 _notes.Add($"The user went a different way: {response.Explanation}");
-                Rerouted?.Invoke(this, new GuidanceMessageEventArgs(response.Explanation));
+                Rerouted?.Invoke(this, new ReroutedEventArgs(response.Explanation, RerouteReason.OffRoute));
                 await HandleStepAsync(next, observation, work);
                 break;
             case VerifyOutcome.ErrorDialog when response.NextStep is { } dialogStep:
                 // Remember the step the dialog interrupted (the first one, if dialogs stack up).
                 _interrupted ??= step;
-                Rerouted?.Invoke(this, new GuidanceMessageEventArgs(response.Explanation));
+                Rerouted?.Invoke(this, new ReroutedEventArgs(response.Explanation, RerouteReason.Dialog));
                 await HandleStepAsync(dialogStep, observation, work);
                 break;
             default:
@@ -351,7 +351,7 @@ public sealed partial class GuidanceEngine
         var observation = await ObserveAsync(work);
         var report = CheckEvaluator.Evaluate(_step!.Expected.Checks, observation.Screen, _shownOn);
         TraceChecks(report, "user pressed Done");
-        await AdvanceAsync(observation, report.AllPassed ? "Nice, that's done." : null, "done", work);
+        await AdvanceAsync(observation, report.AllPassed ? DoneText : null, "done", work);
     }
 
     /// <summary>
@@ -364,7 +364,7 @@ public sealed partial class GuidanceEngine
         _trace.Record("verified", new { how, instruction = step.Instruction });
         if (celebration is not null)
         {
-            Celebrate?.Invoke(this, new GuidanceMessageEventArgs(string.IsNullOrWhiteSpace(celebration) ? "Nice, that's done." : celebration));
+            Celebrate?.Invoke(this, new GuidanceMessageEventArgs(string.IsNullOrWhiteSpace(celebration) ? DoneText : celebration));
         }
 
         if (_interrupted is { } resume)

@@ -79,6 +79,18 @@ public sealed record PetSettings
     /// <summary>Global hotkeys.</summary>
     public HotkeySettings Hotkeys { get; init; } = new();
 
+    /// <summary>
+    /// The character: <c>Placeholder</c> (the built-in vector figure) or the name of a folder under
+    /// <c>&lt;app&gt;\assets\sprites\</c>. A pack that cannot be loaded falls back to the placeholder with a notice.
+    /// </summary>
+    public string SpritePack { get; init; } = "musume";
+
+    /// <summary>
+    /// Opt-in idle chatter: now and then a short line while the pet rests with no session (at most one every 20 minutes,
+    /// never while a task runs). Off by default.
+    /// </summary>
+    public bool IdleChatter { get; init; }
+
     /// <summary>Pet size.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<PetSize>))]
     public PetSize PetSize { get; init; } = PetSize.Medium;
@@ -149,7 +161,7 @@ public enum PetSize
     /// <summary>128 DIPs.</summary>
     Medium,
 
-    /// <summary>160 DIPs.</summary>
+    /// <summary>176 DIPs.</summary>
     Large,
 }
 
@@ -196,7 +208,7 @@ public static class PetMetrics
     public static double EdgeDips(PetSize size) => size switch
     {
         PetSize.Small => 96,
-        PetSize.Large => 160,
+        PetSize.Large => 176,
         _ => 128,
     };
 

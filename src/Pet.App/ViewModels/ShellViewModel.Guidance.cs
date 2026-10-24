@@ -8,11 +8,25 @@ using Pet.Engine;
 
 namespace Pet.App.ViewModels;
 
+/// <summary>How long a line above the step card stays.</summary>
+public enum FeedbackLength
+{
+    /// <summary>A few seconds (a verified step, resuming).</summary>
+    Brief,
+
+    /// <summary>Several seconds (the route changed).</summary>
+    Long,
+
+    /// <summary>Until the session state moves on (a nudge, a pause).</summary>
+    UntilNextState,
+}
+
 /// <summary>
 /// Guidance session in the bubble: the input starts a task, answers a question, or (while the user works on a step) tells
-/// the pet how it is going; the engine's events fill the step card (instruction, action badge, expected result, why,
-/// progress), the answer chips and a short feedback line (verified, went another way, a dialog, a nudge), and the step
-/// buttons drive the engine. Before a session that would send frames off the device without consent, the consent window
+/// the pet how it is going; the step card (instruction, action badge, expected result, why, progress) and the short line
+/// above it (verified, went another way, a dialog, a nudge) are filled by the animation director in the pet's voice
+/// (<see cref="ShowStep"/>, <see cref="ShowLine"/>, <see cref="ShowFeedbackLine"/>), questions and notices by the engine's
+/// events here, and the step buttons drive the engine. Before a session that would send frames off the device without consent, the consent window
 /// opens (and on first run, and after a switch to a cloud provider or endpoint).
 /// </summary>
 public sealed partial class ShellViewModel
@@ -89,28 +103,14 @@ public sealed partial class ShellViewModel
     /// <summary>Subscribes to the engine's guidance events (raised on the UI thread).</summary>
     private void AttachGuidance()
     {
-        _engine.StepReady += (_, e) => ShowStep(e.Step);
+        // Steps, verified / rerouted / nudge / confused / done lines come from the animation director, which says them in
+        // the pet's voice together with the animation (see PetAnimationDirector); the rest is plain information.
         _engine.ClarificationNeeded += (_, e) =>
         {
             ClearStep();
             Reply = e.Question;
             SetOptions(e.Options);
         };
-        _engine.TaskComplete += (_, e) =>
-        {
-            ClearStep();
-            Reply = e.Message;
-        };
-        _engine.Confused += (_, e) =>
-        {
-            ClearStep();
-            Reply = e.Message;
-        };
-        _engine.Celebrate += (_, e) => ShowFeedback(e.Message, CelebrationShownFor);
-        _engine.Rerouted += (_, e) => ShowFeedback(e.Message, RerouteShownFor);
-
-        // A nudge stays until something happens.
-        _engine.Nudge += (_, e) => ShowFeedback(e.Message, null);
 
         // One-off notes (an elevated window) read like a reroute message: shown for a while, the step stays.
         _engine.Notice += (_, e) => ShowFeedback(e.Message, RerouteShownFor);
@@ -123,6 +123,32 @@ public sealed partial class ShellViewModel
             WatchingStopped?.Invoke(this, EventArgs.Empty);
         };
         AttachChoices();
+    }
+
+    /// <summary>A one-off note from the shell (for example a character that could not be loaded), shown above the card for a while.</summary>
+    public void ShowNotice(string message) => ShowFeedback(message, RerouteShownFor);
+
+    /// <summary>A line in the pet's voice as the card's body (greeting, confused, done, goodbye); the step parts clear.</summary>
+    public void ShowLine(string line)
+    {
+        ClearStep();
+        Reply = line;
+    }
+
+    /// <summary>A short line above the card: briefly (verified), for a while (rerouted) or until something happens (null).</summary>
+    public void ShowFeedbackLine(string line, FeedbackLength length) => ShowFeedback(line, length switch
+    {
+        FeedbackLength.Brief => CelebrationShownFor,
+        FeedbackLength.Long => RerouteShownFor,
+        _ => null,
+    });
+
+    /// <summary>Clears the line above the card.</summary>
+    public void ClearFeedbackLine()
+    {
+        _feedbackTimer?.Cancel();
+        _feedbackSticky = false;
+        Feedback = string.Empty;
     }
 
     /// <summary>Shows <paramref name="message"/> as the heading for <paramref name="duration"/>, or until the state moves on.</summary>
@@ -358,10 +384,11 @@ public sealed partial class ShellViewModel
         _engine.Answer(option);
     }
 
-    private void ShowStep(StepResponse step)
+    /// <summary>Fills the card with <paramref name="step"/>: the instruction (after the pet's short <paramref name="preface"/>), badge, expected result, why, progress.</summary>
+    public void ShowStep(StepResponse step, string? preface)
     {
         SetOptions([]);
-        Reply = step.Instruction;
+        Reply = string.IsNullOrWhiteSpace(preface) ? step.Instruction : $"{preface} {step.Instruction}";
         StepBadge = Badge(step);
         StepExpected = step.Expected.Description;
         StepWhy = step.Why ?? string.Empty;

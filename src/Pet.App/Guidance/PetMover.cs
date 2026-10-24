@@ -20,7 +20,8 @@ namespace Pet.App.Guidance;
 /// <param name="clickThrough">Forced on while moving.</param>
 /// <param name="bubbleSize">The bubble's size for the solver.</param>
 /// <param name="settings">Speed and preferred side, read on every trip (so changes apply to the next one).</param>
-internal sealed class PetMover(PetWindow pet, ClickThrough clickThrough, Func<PixelSize> bubbleSize, Func<PetSettings> settings) : IPetMover
+/// <param name="hand">The pointing hand as drawn now (facing included), in percent of the sprite square.</param>
+internal sealed class PetMover(PetWindow pet, ClickThrough clickThrough, Func<PixelSize> bubbleSize, Func<PetSettings> settings, Func<System.Windows.Point> hand) : IPetMover
 {
     private const double GapMinDips = 12;
     private const double GapMaxDips = 24;
@@ -78,13 +79,12 @@ internal sealed class PetMover(PetWindow pet, ClickThrough clickThrough, Func<Pi
         pet.FacingLeft = false;
     }
 
-    /// <summary>The pet's hand in screen pixels: the arm side of the sprite, about two thirds down.</summary>
+    /// <summary>The pet's pointing hand in screen pixels: the sprite's hand anchor (mirrored with the pose) on the window.</summary>
     public PixelPoint HandAnchor()
     {
         var rect = NativeWindow.GetRect(NativeWindow.HandleOf(pet));
-        var inset = rect.Width / 10;
-        var y = rect.Top + (int)(rect.Height * 0.62);
-        return pet.FacingLeft ? new PixelPoint(rect.Left + inset, y) : new PixelPoint(rect.Right - inset, y);
+        var at = hand();
+        return new PixelPoint(rect.Left + (int)Math.Round(rect.Width * at.X / 100), rect.Top + (int)Math.Round(rect.Height * at.Y / 100));
     }
 
     private async Task GlideAsync(nint hwnd, PixelPoint from, PixelPoint to, CancellationToken cancellationToken)

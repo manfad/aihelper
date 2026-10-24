@@ -1,0 +1,6 @@
+{
+  "_note": "How often each image appears; the key is the file name without extension. Unlisted images weigh 1; 0 hides one. When a pose has several images, one is picked by weight on every entry to the pose and re-picked every 20-40 s while it lasts. (Translated from the original; keys renamed from the Chinese file names, see ATTRIBUTION.md.)",
+  "happy_smile": 3,
+  "worried_sheepish": 3,
+  "working_chin": 3
+}

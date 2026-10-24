@@ -28,6 +28,12 @@ public sealed partial class GuidanceEngine
     /// <summary>The gate destination while Waiting: samples and lookups that never leave the device.</summary>
     public const string WatchDestination = "Local (watching)";
 
+    /// <summary>The engine's own words for a verified step when the model gave none (the shell may say it in its own words).</summary>
+    public const string DoneText = "Nice, that's done.";
+
+    /// <summary>The engine's own words for a finished task when the model gave none.</summary>
+    public const string AllDoneText = "All done!";
+
     private readonly GuidanceServices _services;
     private readonly SynchronizationContext _context;
     private readonly IScreenEvents _events;
@@ -107,7 +113,7 @@ public sealed partial class GuidanceEngine
     /// Raised when the plan changes course without the user asking: they went a different way, a dialog needs handling,
     /// or the target vanished. The message explains; a new step follows.
     /// </summary>
-    public event EventHandler<GuidanceMessageEventArgs>? Rerouted;
+    public event EventHandler<ReroutedEventArgs>? Rerouted;
 
     /// <summary>Raised in Waiting when nothing happened for a while, or when a check could not be made; the step stays.</summary>
     public event EventHandler<GuidanceMessageEventArgs>? Nudge;
@@ -516,7 +522,7 @@ public sealed partial class GuidanceEngine
 
     private void Finish(StepResponse step)
     {
-        var message = string.IsNullOrWhiteSpace(step.Instruction) ? "All done!" : step.Instruction;
+        var message = string.IsNullOrWhiteSpace(step.Instruction) ? AllDoneText : step.Instruction;
         _trace.Record("complete", new { message });
         Reset();
         TransitionTo(SessionState.Idle);

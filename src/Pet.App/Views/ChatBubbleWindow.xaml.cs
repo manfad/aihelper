@@ -21,6 +21,15 @@ public partial class ChatBubbleWindow : Window
         Prompt.FocusInput();
     }
 
+    /// <summary>Shows the bubble without activating it, so the user's app keeps the focus (a line the pet says on its own).</summary>
+    public void Peek()
+    {
+        var activated = ShowActivated;
+        ShowActivated = false;
+        Show();
+        ShowActivated = activated;
+    }
+
     /// <inheritdoc />
     protected override void OnSourceInitialized(EventArgs e)
     {

@@ -16,7 +16,8 @@ See `PLAN.md` section 9 for the full plan.
   from the **session transcript** plus `Pet.PlanCli --verify` and the replay scenario, for M4 from
   **`tools/Pet.EvalCli`** (`eval-report.json` + `eval-summary.md`) plus the transcript, and for M5 from the **audit
   log** (`audit.jsonl`, also written by EvalCli), **`Pet.ScanCli --redact`** (`frame-redacted.png`) and the
-  **`/privacy`** text (`Pet.ScanCli --privacy`).
+  **`/privacy`** text (`Pet.ScanCli --privacy`), and for M6 from **`tools/Pet.SpriteCli`** (`check` report and
+  `sheet` contact sheet).
 
 Build (the typecheck; zero warnings, warnings are errors): `dotnet build DesktopPet.sln`
 Run tests: `dotnet test DesktopPet.sln`
@@ -24,6 +25,79 @@ Run tests: `dotnet test DesktopPet.sln`
 If your own `Pet.App` is running from `src\Pet.App\bin\…`, it locks the DLLs and the build fails with MSB3021/MSB3026
 copy errors (none from code). Build into a side folder instead:
 `dotnet build DesktopPet.sln -c Debug -p:BaseOutputPath=obj\vbin\` (git-ignored).
+
+## M6: character
+
+M6 replaces the placeholder with the claude-musume sprite pack (fan art by Ancean, MIT; see
+`assets/sprites/musume/ATTRIBUTION.md`), adds the effects layer, the click / drag reactions, the character setting
+with its preview, and the pet's voice. The code author verified the build (0 warnings) and the two artifacts below;
+**the app was not run**, so the live animation, timing, the bubble lines and every box below are unverified until you
+work through them.
+
+### The artifacts (no window, no capture, no model)
+
+- `dotnet run --project tools/Pet.SpriteCli -- check assets/sprites/musume --out %TEMP%\aihelper-sprites\musume-check.txt`
+  ends with `PASS: 0 errors, 0 warnings.` It lists every image (448x448, alpha), the blink pair, the weights as
+  percentages, the anchors (including `hand`), and the state → image map: Idle `idle.png`, Listening `happy.png`
+  (+3 variants), Thinking `working.png` (+2), Moving `drag.png`, Pointing `wave.png, mirrored`, Celebrate `cheer.png`,
+  Confused `worried.png` (+1), Paused `sleep.png`, Annoyed `pout.png`. `check Placeholder` checks the vector figure.
+- `… sheet assets/sprites/musume --out %TEMP%\aihelper-sprites\musume-sheet.png` (and `sheet Placeholder --out
+  …\placeholder-sheet.png`) renders, through the app's own `SpriteStage`, every state facing right, the mirrored
+  states facing left, the reactions (hover, click, pout, drag both ways, drop) and S / M / L. Look for: the pointing
+  arrow starting at the raised hand on both sides; the "?" and Z never mirrored; the think bubble's puffs leading to the
+  head; the celebrate hop inside the square; the heart above the head.
+
+### M6 checklist (Pet.App)
+
+Every state visible (the Replay provider drives a session offline):
+
+- [ ] Start: Claude-chan stands idle and blinks every few seconds; the bubble greets "Hi! Tell me what you want to do
+      and I'll point the way." After 20-40 s at rest another variant may appear (idle has none; open the bubble to see
+      happy variants change).
+- [ ] Open the bubble: happy (Listening). Ask for a task: reading pose with a think bubble; "thinking…" appears after
+      1.5 s.
+- [ ] The glide: the carried (drag) pose, facing the direction of travel.
+- [ ] Arrival: the waving pose, the raised hand towards the target; the arrow starts at that hand (target left and
+      right of the pet, so both mirrorings are seen). The instruction reads "Next: / Okay — / Here: <model text>".
+- [ ] Do the step: a two-hop cheer and "Nice." / "Got it." / "That's the one." above the card (with the model's remark
+      after it, if any), then the next step.
+- [ ] Click something else (off-route): the worried flash and "Different route, that's fine — from here…" followed by
+      the model's explanation. "It's not there" until the pet is confused: worried pose, sweat drop and "?".
+- [ ] Wait without acting (nudge): the pointing wiggle repeats and a nudge line appears; it stays until something
+      happens.
+- [ ] Pause: dozing pose with floating Z, "I'll wait here…" above the card; Resume: "Back to it." A password field
+      (auto-pause) shows the privacy reason, not the pause line.
+- [ ] Task complete: cheer and "All done!" (plus the model's closing words).
+
+Mirroring and effects:
+
+- [ ] Facing left, the "?", Z and "thinking…" read normally (never mirrored); the sweat drop and "?" sit on the side
+      of the head the pose faces.
+- [ ] Effects stay inside the pet's square at S, M and L.
+
+Reactions:
+
+- [ ] Hover at rest: happy look; leaving: back to idle. During a session hover changes nothing.
+- [ ] Click: squash and bounce, a heart rises, the bubble toggles as before.
+- [ ] Five clicks within three seconds: a two-second pout, then back.
+- [ ] Drag: the carried pose, leaning against the drag direction, straightening when you stop; drop: a settle bounce.
+      Dragging away while it points still drops the pointing pose (the ring stays).
+
+Character setting and sizes:
+
+- [ ] Settings → Pet → Character lists Placeholder and musume, with a live strip of all states and the credits note.
+      Switching applies to the pet at once, in both directions.
+- [ ] Rename `idle.png` in the app's `assets\sprites\musume` (bin folder) and restart: the placeholder shows and the
+      bubble says why. Restore it.
+- [ ] Size S / M / L: 96 / 128 / 176 DIP; the bubble, the ring, the arrow from the hand and the placement follow.
+
+Voice, never chatty:
+
+- [ ] During a whole session no line appears that was not caused by an event above; no idle lines.
+- [ ] Idle chatter is off by default. Turned on (Settings → Pet), at most one line per 20 minutes, only at rest with
+      the bubble closed; the bubble shows without taking focus from the app you are typing in.
+- [ ] Quit: "Bye for now!" / "See you soon!" shows for about a second, then the app exits. Quit while hidden exits
+      at once.
 
 ## M5: trust and settings
 
