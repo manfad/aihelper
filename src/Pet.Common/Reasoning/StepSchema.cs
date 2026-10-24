@@ -3,10 +3,11 @@ using System.Text.Json;
 namespace Pet.Common.Reasoning;
 
 /// <summary>
-/// JSON schema of <see cref="StepResponse"/> for structured output. Every property is required and optional values
-/// are nullable, so a constrained decoder always emits the full contract. Enum lists come from <see cref="WireEnum{T}"/>,
-/// so the schema, the parser and the records share one spelling. Range rules (confidence 0–1, point inside 0–1) are
-/// not expressible in the structured-output subset; <c>ResponseParser</c> enforces them.
+/// JSON schema of <see cref="StepResponse"/> (with its optional <see cref="ActionProposal"/>) for structured output.
+/// Every property is required and optional values are nullable, so a constrained decoder always emits the full
+/// contract. Enum lists come from <see cref="WireEnum{T}"/>, so the schema, the parser and the records share one
+/// spelling. Range rules (confidence 0–1, point inside 0–1) and the per-kind rules of a proposal are not expressible in
+/// the structured-output subset; <c>ResponseParser</c> enforces them.
 /// </summary>
 public static class StepSchema
 {
@@ -25,12 +26,15 @@ public static class StepSchema
         var status = List(WireEnum<StepStatus>.All);
         var kind = List(WireEnum<TargetKind>.All);
         var action = List(WireEnum<StepAction>.All);
-        var checks = List(ExpectedCheck.KnownTypes);
+        var expected = Expected();
+        var actionKind = List(WireEnum<ActionKind>.All);
+        var risk = List(WireEnum<ActionRisk>.All);
+        var invokeKind = List(WireEnum<InvokeKind>.All);
         return $$"""
             {
               "type": "object",
               "additionalProperties": false,
-              "required": ["status", "instruction", "why", "target", "action", "action_detail", "expected", "question", "options", "progress"],
+              "required": ["status", "instruction", "why", "target", "action", "action_detail", "expected", "question", "options", "progress", "proposal"],
               "properties": {
                 "status": { "type": "string", "enum": {{status}} },
                 "instruction": { "type": "string" },
@@ -60,28 +64,7 @@ public static class StepSchema
                 },
                 "action": { "type": "string", "enum": {{action}} },
                 "action_detail": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
-                "expected": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["description", "checks"],
-                  "properties": {
-                    "description": { "type": "string" },
-                    "checks": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": ["type", "name", "control_type", "text"],
-                        "properties": {
-                          "type": { "type": "string", "enum": {{checks}} },
-                          "name": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
-                          "control_type": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
-                          "text": { "anyOf": [ { "type": "string" }, { "type": "null" } ] }
-                        }
-                      }
-                    }
-                  }
-                },
+                "expected": {{expected}},
                 "question": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
                 "options": { "type": "array", "items": { "type": "string" } },
                 "progress": {
@@ -94,6 +77,57 @@ public static class StepSchema
                     },
                     { "type": "null" }
                   ]
+                },
+                "proposal": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["kind", "command", "working_directory", "needs_elevation", "why", "expected", "risk", "invoke_kind", "value"],
+                      "properties": {
+                        "kind": { "type": "string", "enum": {{actionKind}} },
+                        "command": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
+                        "working_directory": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
+                        "needs_elevation": { "type": "boolean" },
+                        "why": { "type": "string" },
+                        "expected": {{expected}},
+                        "risk": { "type": "string", "enum": {{risk}} },
+                        "invoke_kind": { "anyOf": [ { "type": "string", "enum": {{invokeKind}} }, { "type": "null" } ] },
+                        "value": { "anyOf": [ { "type": "string" }, { "type": "null" } ] }
+                      }
+                    },
+                    { "type": "null" }
+                  ]
+                }
+              }
+            }
+            """;
+    }
+
+    /// <summary>The expected-result object, shared by a step and its proposal.</summary>
+    private static string Expected()
+    {
+        var checks = List(ExpectedCheck.KnownTypes);
+        return $$"""
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["description", "checks"],
+              "properties": {
+                "description": { "type": "string" },
+                "checks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["type", "name", "control_type", "text"],
+                    "properties": {
+                      "type": { "type": "string", "enum": {{checks}} },
+                      "name": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
+                      "control_type": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
+                      "text": { "anyOf": [ { "type": "string" }, { "type": "null" } ] }
+                    }
+                  }
                 }
               }
             }

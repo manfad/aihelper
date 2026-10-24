@@ -111,6 +111,13 @@ public sealed record StepResponse
     [JsonPropertyName("progress")]
     public StepProgress? Progress { get; init; }
 
+    /// <summary>
+    /// An action the pet offers to do for this step (M7), or null. The instruction stays the manual way to do it; the
+    /// proposal runs only after the user approves it in a card, and only while actions are enabled.
+    /// </summary>
+    [JsonPropertyName("proposal")]
+    public ActionProposal? Proposal { get; init; }
+
     /// <summary>A cannot_help answer carrying <paramref name="explanation"/> (used for refusals).</summary>
     public static StepResponse Declined(string explanation) => new()
     {

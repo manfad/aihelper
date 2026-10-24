@@ -96,6 +96,65 @@ public static class ResponseParser
             Question = question,
             Options = v.Strings(root, "options", path),
             Progress = ParseProgress(v, root, path),
+
+            // Only a step can be done for the user; a proposal on clarify / complete / cannot_help is dropped.
+            Proposal = isStep ? ParseProposal(v, root, path, target) : null,
+        };
+    }
+
+    /// <summary>
+    /// Reads the optional proposal (M7). Run and service need one complete, single-line command (no line breaks: one
+    /// command per step, and no backtick continuation that would hide a second line from the card); invoke needs an
+    /// invoke_kind, a value for set_value, and a uia target to act on. The safety policy runs later, in the engine.
+    /// </summary>
+    private static ActionProposal? ParseProposal(Validator v, JsonElement root, string parent, TargetSpec? target)
+    {
+        if (v.Object(root, "proposal", parent, required: false) is not { } proposal)
+        {
+            return null;
+        }
+
+        var path = $"{parent}.proposal";
+        var kind = v.Enum<ActionKind>(proposal, "kind", path, required: true) ?? ActionKind.Run;
+        var command = v.String(proposal, "command", path, required: kind != ActionKind.Invoke)?.Trim();
+        var invokeKind = v.Enum<InvokeKind>(proposal, "invoke_kind", path, required: kind == ActionKind.Invoke);
+        var value = v.String(proposal, "value", path, required: false);
+        var why = v.String(proposal, "why", path, required: true) ?? string.Empty;
+        if (kind != ActionKind.Invoke)
+        {
+            if (string.IsNullOrWhiteSpace(command))
+            {
+                v.Add($"{path}.command", $"must be the complete command line when kind is \"{WireEnum<ActionKind>.ToWire(kind)}\"");
+            }
+            else if (command.IndexOfAny(['\r', '\n']) >= 0)
+            {
+                v.Add($"{path}.command", "must be a single line (one command per step)");
+            }
+        }
+        else
+        {
+            if (invokeKind == InvokeKind.SetValue && value is null)
+            {
+                v.Add($"{path}.value", "is required when invoke_kind is \"set_value\"");
+            }
+
+            if (target is not { Kind: TargetKind.Uia })
+            {
+                v.Add($"{path}.kind", "\"invoke\" needs the step's target to be kind \"uia\" (an element id to act on)");
+            }
+        }
+
+        return new ActionProposal
+        {
+            Kind = kind,
+            Command = kind == ActionKind.Invoke ? null : command,
+            WorkingDirectory = kind == ActionKind.Invoke ? null : v.String(proposal, "working_directory", path, required: false),
+            NeedsElevation = kind != ActionKind.Invoke && (v.Bool(proposal, "needs_elevation", path, required: true) ?? false),
+            Why = why.Trim(),
+            Expected = ParseExpected(v, proposal, path),
+            Risk = v.Enum<ActionRisk>(proposal, "risk", path, required: true) ?? ActionRisk.High,
+            InvokeKind = kind == ActionKind.Invoke ? invokeKind : null,
+            Value = kind == ActionKind.Invoke && invokeKind == InvokeKind.SetValue ? value : null,
         };
     }
 
@@ -306,6 +365,27 @@ public static class ResponseParser
 
             Add($"{path}.{name}", $"\"{text}\" is not one of {string.Join(", ", WireEnum<T>.All)}");
             return null;
+        }
+
+        public bool? Bool(JsonElement obj, string name, string path, bool required)
+        {
+            if (!obj.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+            {
+                if (required)
+                {
+                    Add($"{path}.{name}", "is required");
+                }
+
+                return null;
+            }
+
+            if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                Add($"{path}.{name}", $"must be a boolean, got {Describe(value)}");
+                return null;
+            }
+
+            return value.GetBoolean();
         }
 
         public double? Number(JsonElement obj, string name, string path, bool required, double min, double max)
