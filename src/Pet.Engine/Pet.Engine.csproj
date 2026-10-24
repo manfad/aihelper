@@ -5,7 +5,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Pet.Privacy for CaptureGate / CapturePermit only; no WPF, Win32, SDK or perception implementation types. -->
     <ProjectReference Include="..\Pet.Common\Pet.Common.csproj" />
+    <ProjectReference Include="..\Pet.Privacy\Pet.Privacy.csproj" />
   </ItemGroup>
 
 </Project>

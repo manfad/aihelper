@@ -17,6 +17,7 @@ public sealed class CaptureGate
     private readonly List<CapturePermit> _oneShots = [];
     private CancellationTokenSource _epoch = new();
     private string? _sessionDestination;
+    private CancellationTokenSource? _session;
 
     /// <summary>Raised after <see cref="IsOpen"/> or <see cref="Destination"/> may have changed.</summary>
     public event EventHandler? Changed;
@@ -83,8 +84,28 @@ public sealed class CaptureGate
         lock (_lock)
         {
             _sessionDestination = destination;
+            _session ??= CancellationTokenSource.CreateLinkedTokenSource(_epoch.Token);
         }
 
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Ends the session's hold on the gate and revokes session permits, leaving one-shot scans the user started alone.
+    /// The engine calls it whenever a session leaves a state that may capture (plan section 5.1). Safe when closed.
+    /// </summary>
+    public void CloseSession()
+    {
+        CancellationTokenSource? revoked;
+        lock (_lock)
+        {
+            revoked = _session;
+            _session = null;
+            _sessionDestination = null;
+        }
+
+        revoked?.Cancel();
+        revoked?.Dispose();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -95,11 +116,14 @@ public sealed class CaptureGate
     public void CloseAll()
     {
         CancellationTokenSource revoked;
+        CancellationTokenSource? session;
         CapturePermit[] permits;
         lock (_lock)
         {
             revoked = _epoch;
             _epoch = new CancellationTokenSource();
+            session = _session;
+            _session = null;
             permits = [.. _oneShots];
             _oneShots.Clear();
             _sessionDestination = null;
@@ -108,6 +132,7 @@ public sealed class CaptureGate
         // Cancel outside the lock: cancellation callbacks run inline and may call back into the gate.
         revoked.Cancel();
         revoked.Dispose();
+        session?.Dispose();
         foreach (var permit in permits)
         {
             permit.Revoke();
@@ -121,8 +146,8 @@ public sealed class CaptureGate
     {
         lock (_lock)
         {
-            return _sessionDestination is { } destination
-                ? new CapturePermit(this, destination, _epoch.Token, oneShot: false)
+            return _sessionDestination is { } destination && _session is { } session
+                ? new CapturePermit(this, destination, session.Token, oneShot: false)
                 : null;
         }
     }

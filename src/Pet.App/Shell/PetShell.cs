@@ -7,13 +7,16 @@ using H.NotifyIcon;
 using Pet.App.Animation;
 using Pet.App.Behaviors;
 using Pet.App.DebugScan;
+using Pet.App.Guidance;
 using Pet.App.Interop;
 using Pet.App.Pickers;
 using Pet.App.ViewModels;
 using Pet.App.Views;
 using Pet.Common.Geometry;
+using Pet.Common.Reasoning;
 using Pet.Common.Settings;
 using Pet.Engine;
+using Pet.Engine.Targeting;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Tracking;
 using Pet.Privacy;
@@ -47,13 +50,13 @@ internal sealed class PetShell : IDisposable
     private FullscreenWatcher? _fullscreen;
     private TaskbarIcon? _tray;
 
-    /// <summary>Builds the view model and every surface; nothing is shown until <see cref="Start"/>.</summary>
-    /// <param name="engine">The guidance engine.</param>
+    /// <summary>Builds the engine, the view model and every surface; nothing is shown until <see cref="Start"/>.</summary>
     /// <param name="settings">Persisted settings.</param>
     /// <param name="gate">The capture gate every read goes through.</param>
     /// <param name="reader">The perception pipeline.</param>
     /// <param name="tracker">WinEvent tracker; started only while something needs it (see <see cref="SyncTracking"/>).</param>
-    public PetShell(GuidanceEngine engine, SettingsStore settings, CaptureGate gate, ScreenReader reader, WindowTracker tracker)
+    /// <param name="model">The model provider named in settings.</param>
+    public PetShell(SettingsStore settings, CaptureGate gate, ScreenReader reader, WindowTracker tracker, IVisionModel model)
     {
         _tracker = tracker;
         _debugWindow = new OverlayWindow();
@@ -63,6 +66,12 @@ internal sealed class PetShell : IDisposable
             new ScopePickers(CreatePickerOverlay, Dispatcher.CurrentDispatcher),
             new DebugScanService(gate, reader, settings, _debugOverlay, frames, OwnWindowRects),
             frames);
+
+        // The engine runs on this (UI) thread's context, so its events arrive where the view model lives.
+        var observer = new ScreenObserver(reader, settings, () => _vm!.Scope, OwnWindowRects);
+        var engine = new GuidanceEngine(
+            new GuidanceServices(model, observer, new TargetResolver(), new StayPutMover(), gate),
+            new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
         var vm = new ShellViewModel(engine, settings, gate, services);
         _vm = vm;
 
@@ -205,7 +214,7 @@ internal sealed class PetShell : IDisposable
     /// </summary>
     private void SyncTracking()
     {
-        var wanted = _vm.SessionState == SessionState.Active || _vm.IsScanning || _debugWindow.IsVisible;
+        var wanted = _vm.SessionState.IsRunning() || _vm.IsScanning || _debugWindow.IsVisible;
         if (wanted && !_tracker.IsRunning)
         {
             _tracker.Start();
