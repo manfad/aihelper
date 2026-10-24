@@ -98,11 +98,8 @@ public sealed class ThemePreviewStrip : Border
         Use(field, BorderBrushProperty, ThemeKeys.Border);
         Use(field, CornerRadiusProperty, ThemeKeys.CornerRadius);
 
-        var watching = new TextBlock { Text = "Watching · Screen", VerticalAlignment = VerticalAlignment.Center };
-        Muted(watching);
-        var footer = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        DockTo(footer, Button("QuietButton", "Scope", new Thickness(0)), Dock.Right);
-        footer.Children.Add(watching);
+        var footer = Button("QuietButton", "Watching · Screen ⌄", new Thickness(0, 8, 0, 0));
+        footer.HorizontalAlignment = HorizontalAlignment.Left;
 
         var content = new StackPanel();
         content.Children.Add(header);

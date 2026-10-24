@@ -72,8 +72,8 @@ copy errors (none from code). Build into a side folder instead:
     Idle: only Send is in the field. During a session (or a debug scan): Pause (two bars) and Stop (square) sit left of
     Send; paused, Pause becomes a triangle with the tooltip "Resume". Narrator reads "Pause" / "Resume", "Stop", "Send".
     There is no row of Pause / Stop / Hide buttons any more.
-  - [ ] Footer: "Watching · Screen" (or the window or region) muted at the left, cut with an ellipsis when long;
-    "Scope ⌄" at the right opens Screen / Pick window… / Draw region… below it.
+  - [ ] Footer: one quiet button at the left, "Watching · Screen ⌄" (or the window or region, cut with an ellipsis when
+    long); clicking it opens Screen / Pick window… / Draw region… below it.
   - [ ] Esc still closes the bubble; Ctrl+Alt+P still puts the caret in the prompt.
 - **Open app log**: the pet menu, the tray menu and Settings â†’ Privacy have "Open app log", which opens
   `%LOCALAPPDATA%\aihelper\logs\app.log` (created empty if it does not exist yet) in the program Windows associates
