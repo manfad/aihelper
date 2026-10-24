@@ -169,8 +169,15 @@ titles, never keys.** "Open audit log" is in the pet menu and Settings → Priva
   a case-insensitive glob.
 - Excluded windows are never walked by UI Automation, are dropped from the screen model, are **painted black in the
   frame before anything else sees it**, and (M5) pause the session when they come to the foreground.
-- The pet's own windows (pet, bubble, indicator, overlays, consent and settings windows) are excluded from capture by
-  the OS (`WDA_EXCLUDEFROMCAPTURE`); the pet, bubble and indicator are also blacked out of the frame.
+- **The pet's own windows are always blacked out of frames.** The pet, bubble, indicator, and the consent and settings
+  windows are painted black in every frame before anything else sees it (`Pet.App.Interop.OwnWindows` supplies their
+  rectangles). The full-monitor overlays (guidance ring, debug overlay, pickers) are transparent annotation layers
+  with no content of their own, so they are not blacked out; their rectangle would be the whole screen.
+- **Hide the pet from screenshots and screen recordings** (Settings → Privacy, `HidePetFromCapture`, **off by
+  default**) additionally asks the OS to leave every pet window out of screenshots and recordings
+  (`WDA_EXCLUDEFROMCAPTURE`), live. It is cosmetic: privacy never depends on it, which is why it is off so the pet can
+  be shown in demos. With it off, an overlay ring or debug overlay that is on screen can appear in a frame that goes
+  to the model; turn it on if that matters to you.
 
 ## Storage
 

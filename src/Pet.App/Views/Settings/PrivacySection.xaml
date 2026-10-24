@@ -29,6 +29,11 @@
         <CheckBox x:Name="RedactPii" Style="{StaticResource SettingsCheck}" Content="Blur e-mail addresses, phone numbers and card numbers read on screen" Click="OnRedactionChanged" />
         <TextBlock Style="{StaticResource SettingsNote}" Text="Applies from the next look at the screen. Pet.ScanCli --redact shows what the blur does." />
 
+        <TextBlock Style="{StaticResource SettingsHeading}" Text="Screenshots and recordings of your screen" />
+        <CheckBox x:Name="HidePet" Style="{StaticResource SettingsCheck}" Content="Hide the pet from screenshots and screen recordings" Click="OnHidePetChanged" />
+        <TextBlock Style="{StaticResource SettingsNote}"
+                   Text="Off by default, so you can show the pet in demos. This is cosmetic: the pet's own windows are always blacked out of the frames sent to a model, whatever this says. Applies at once." />
+
         <TextBlock Style="{StaticResource SettingsHeading}" Text="Storage" />
         <CheckBox x:Name="SaveFrames" Style="{StaticResource SettingsCheck}" Content="Save session frames and transcripts for debugging" Click="OnSaveFramesChanged" />
         <TextBlock x:Name="FramesFolder" Style="{StaticResource SettingsNote}" />

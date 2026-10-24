@@ -28,6 +28,9 @@ public sealed class SwitchableVisionModel(IVisionModel initial) : IVisionModel
     public string? Endpoint => _current.Endpoint;
 
     /// <inheritdoc />
+    public string? ModelLabel => _current.ModelLabel;
+
+    /// <inheritdoc />
     public ModelUsage? LastUsage => _current.LastUsage;
 
     /// <summary>Uses <paramref name="next"/> from the next call on (the caller makes sure no session is running).</summary>

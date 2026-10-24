@@ -25,17 +25,11 @@ public partial class ConsentWindow : Window
         AcceptButton.Content = accept;
         DeclineButton.Content = decline;
         Closed += (_, _) => _answer.TrySetResult(false);
+        OwnWindows.Register(this);
     }
 
     /// <summary>Completes with true when the user accepts, false when they decline or close the window.</summary>
     public Task<bool> Answer => _answer.Task;
-
-    /// <inheritdoc />
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-        NativeWindow.ExcludeFromCapture(NativeWindow.HandleOf(this));
-    }
 
     private void OnAccept(object sender, RoutedEventArgs e)
     {

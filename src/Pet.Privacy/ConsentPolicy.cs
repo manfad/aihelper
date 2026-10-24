@@ -59,6 +59,9 @@ public sealed class ConsentGatedVisionModel(IVisionModel inner, Func<PetSettings
     public string? Endpoint => inner.Endpoint;
 
     /// <inheritdoc />
+    public string? ModelLabel => inner.ModelLabel;
+
+    /// <inheritdoc />
     public ModelUsage? LastUsage => inner.LastUsage;
 
     /// <inheritdoc />

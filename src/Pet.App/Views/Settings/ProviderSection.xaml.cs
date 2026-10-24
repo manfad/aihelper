@@ -8,8 +8,8 @@ using Pet.Reasoning.Providers;
 namespace Pet.App.Views.Settings;
 
 /// <summary>
-/// Provider settings: the provider picker, each provider's endpoint and model, masked key fields (saved DPAPI-protected,
-/// never shown again), Apply, and Test connection (one tiny text-only request, only when the user presses it).
+/// Provider settings: the provider picker, each provider's endpoint and model, key fields (<see cref="ApiKeyField"/>: saved
+/// DPAPI-protected, never shown again), Apply, and Test connection (one tiny text-only request, only when the user presses it).
 /// </summary>
 public partial class ProviderSection : UserControl, ISettingsSection
 {
@@ -21,6 +21,21 @@ public partial class ProviderSection : UserControl, ISettingsSection
         _context = context;
         InitializeComponent();
         ProviderBox.ItemsSource = VisionModelRegistry.Providers.Select(p => new { Name = p, Label = VisionModelRegistry.DisplayName(p) }).ToList();
+        ModelBox.ItemsSource = new List<ModelChoice>(
+            [.. AnthropicModels.All.Select(m => new ModelChoice(m, $"{m.ShortName}  ·  about {Dollars(m.EstimatedStepCost)} per step")),
+                new ModelChoice(null, "Other…")]);
+        AnthropicKey.Configure(
+            context.Settings,
+            s => s.AnthropicApiKeyProtected,
+            (s, blob) => s with { AnthropicApiKeyProtected = blob },
+            AnthropicOptions.ApiKeyVariable,
+            "Anthropic API key");
+        OpenAiKey.Configure(
+            context.Settings,
+            s => s.OpenAiApiKeyProtected,
+            (s, blob) => s with { OpenAiApiKeyProtected = blob },
+            OpenAiCompatibleOptions.ApiKeyVariable,
+            "OpenAI-compatible API key");
     }
 
     /// <inheritdoc />
@@ -34,22 +49,18 @@ public partial class ProviderSection : UserControl, ISettingsSection
     {
         var s = _context.Settings.Current;
         ProviderBox.SelectedValue = VisionModelRegistry.Providers.FirstOrDefault(p => p.Equals(s.Provider, StringComparison.OrdinalIgnoreCase));
-        AnthropicModel.Text = s.AnthropicModel;
+        var known = AnthropicModels.Find(s.AnthropicModel);
+        AnthropicModel.Text = known is null ? s.AnthropicModel : string.Empty;
+        ModelBox.SelectedItem = ((IEnumerable<ModelChoice>)ModelBox.ItemsSource).First(c => c.Info == known);
+        ModelNote.Text = s.ModelSwitchedByMigration && known?.Id == AnthropicModels.Default ? "Switched default to Sonnet 5.5" : string.Empty;
         AnthropicEndpoint.Text = s.AnthropicEndpoint ?? string.Empty;
         OpenAiEndpoint.Text = s.OpenAiEndpoint;
         OpenAiModel.Text = s.OpenAiModel;
         OpenAiJsonSchema.IsChecked = s.OpenAiSupportsJsonSchema;
         ReplayScenario.Text = s.ReplayScenario;
-        AnthropicKeyStatus.Text = KeyStatus(SecretStore.Resolve(s.AnthropicApiKeyProtected, AnthropicOptions.ApiKeyVariable), AnthropicOptions.ApiKeyVariable);
-        OpenAiKeyStatus.Text = KeyStatus(SecretStore.Resolve(s.OpenAiApiKeyProtected, OpenAiCompatibleOptions.ApiKeyVariable), OpenAiCompatibleOptions.ApiKeyVariable);
+        AnthropicKey.Refresh();
+        OpenAiKey.Refresh();
     }
-
-    private static string KeyStatus(ResolvedKey key, string variable) => key.Source switch
-    {
-        KeySource.Stored => $"Using the saved key {key.Masked} (encrypted for your Windows user).",
-        KeySource.Environment => $"Using {variable} {key.Masked}. A saved key would take precedence.",
-        _ => $"No key saved and {variable} is not set.",
-    };
 
     private void OnApply(object sender, RoutedEventArgs e)
     {
@@ -57,7 +68,8 @@ public partial class ProviderSection : UserControl, ISettingsSection
         _context.Settings.Update(s => s with
         {
             Provider = provider,
-            AnthropicModel = AnthropicModel.Text.Trim(),
+            AnthropicModel = ChosenModelId(s.AnthropicModel),
+            ModelSwitchedByMigration = false,
             AnthropicEndpoint = string.IsNullOrWhiteSpace(AnthropicEndpoint.Text) ? null : AnthropicEndpoint.Text.Trim(),
             OpenAiEndpoint = OpenAiEndpoint.Text.Trim(),
             OpenAiModel = OpenAiModel.Text.Trim(),
@@ -69,50 +81,35 @@ public partial class ProviderSection : UserControl, ISettingsSection
         Refresh();
     }
 
-    private void OnSaveAnthropicKey(object sender, RoutedEventArgs e) =>
-        SaveKey(AnthropicKey, blob => _context.Settings.Update(s => s with { AnthropicApiKeyProtected = blob }));
+    /// <summary>One entry of the model picker: a model from the table, or null for "Other…" (a typed id).</summary>
+    private sealed record ModelChoice(AnthropicModelInfo? Info, string Label);
 
-    private void OnClearAnthropicKey(object sender, RoutedEventArgs e) =>
-        ClearKey(() => _context.Settings.Update(s => s with { AnthropicApiKeyProtected = null }));
+    private static string Dollars(decimal amount) => "$" + amount.ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture);
 
-    private void OnSaveOpenAiKey(object sender, RoutedEventArgs e) =>
-        SaveKey(OpenAiKey, blob => _context.Settings.Update(s => s with { OpenAiApiKeyProtected = blob }));
-
-    private void OnClearOpenAiKey(object sender, RoutedEventArgs e) =>
-        ClearKey(() => _context.Settings.Update(s => s with { OpenAiApiKeyProtected = null }));
-
-    /// <summary>Protects the typed key and stores only the blob; the box is emptied at once.</summary>
-    private void SaveKey(PasswordBox box, Action<string> store)
+    /// <summary>The picked model's id, or the typed one for "Other…" (the current id when the box is empty).</summary>
+    private string ChosenModelId(string current)
     {
-        if (string.IsNullOrWhiteSpace(box.Password))
+        if (ModelBox.SelectedItem is ModelChoice { Info: { } info })
         {
-            Status.Text = "Type or paste the key first.";
-            return;
+            return info.Id;
         }
 
-        try
-        {
-            store(SecretStore.Protect(box.Password));
-            Status.Text = "Key saved, encrypted for your Windows user. It applies to the next session.";
-        }
-        catch (Exception ex) when (ex is PlatformNotSupportedException or System.Security.Cryptography.CryptographicException)
-        {
-            Status.Text = "The key could not be encrypted, so it was not saved.";
-        }
-        finally
-        {
-            box.Clear();
-        }
-
-        Refresh();
+        return string.IsNullOrWhiteSpace(AnthropicModel.Text) ? current : AnthropicModel.Text.Trim();
     }
 
-    private void ClearKey(Action clear)
+    private void OnModelPicked(object sender, SelectionChangedEventArgs e)
     {
-        clear();
-        Status.Text = "Saved key removed. The environment variable is used if it is set.";
-        Refresh();
+        var info = (ModelBox.SelectedItem as ModelChoice)?.Info;
+        AnthropicModel.Visibility = info is null ? Visibility.Visible : Visibility.Collapsed;
+        ModelDescription.Text = info?.Description ?? "Type the id of any Anthropic model, for example one with a date suffix.";
+        ModelCost.Text = info is null
+            ? string.Empty
+            : $"Rough estimate: about {Dollars(info.EstimatedStepCost)} per guided step "
+                + $"(~{AnthropicModels.EstimateInputTokens:N0} input and {AnthropicModels.EstimateOutputTokens} output tokens "
+                + $"at ${info.InputPerMillion:0.##} / ${info.OutputPerMillion:0.##} per million).";
     }
+
+    private void OnKeyChanged(object sender, EventArgs e) => Status.Text = "Key updated. It applies to the next session.";
 
     /// <summary>One tiny text-only request with the applied settings, only because the user pressed the button.</summary>
     private async void OnTest(object sender, RoutedEventArgs e)

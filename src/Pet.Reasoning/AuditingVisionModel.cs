@@ -33,6 +33,9 @@ public sealed class AuditingVisionModel(IVisionModel inner, AuditLog log, TimePr
     public string? Endpoint => inner.Endpoint;
 
     /// <inheritdoc />
+    public string? ModelLabel => inner.ModelLabel;
+
+    /// <inheritdoc />
     public ModelUsage? LastUsage => inner.LastUsage;
 
     /// <inheritdoc />

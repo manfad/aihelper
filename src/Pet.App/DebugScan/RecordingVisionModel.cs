@@ -31,6 +31,9 @@ internal sealed class RecordingVisionModel(IVisionModel inner, Func<bool> enable
     public string? Endpoint => inner.Endpoint;
 
     /// <inheritdoc />
+    public string? ModelLabel => inner.ModelLabel;
+
+    /// <inheritdoc />
     public ModelUsage? LastUsage => inner.LastUsage;
 
     /// <inheritdoc />
