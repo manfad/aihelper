@@ -41,11 +41,28 @@ public sealed class SpritePlayer : IDisposable
     /// <summary>Stops the frame timer; the last frame stays on screen.</summary>
     public void Stop() => _timer.Stop();
 
-    /// <summary>Switches to <paramref name="state"/> and stays there.</summary>
-    public void Play(AnimationState state) => Enter(state, null, state);
+    /// <summary>
+    /// Switches to <paramref name="state"/> and stays there. Asking for the state already shown (with no timed fall-back
+    /// pending) changes nothing, so its animation (and a sprite pack's chosen variant) carries on.
+    /// </summary>
+    public void Play(AnimationState state)
+    {
+        if (state == State && _duration is null)
+        {
+            return;
+        }
+
+        Enter(state, null, state);
+    }
+
+    /// <summary>Enters <paramref name="state"/> afresh even when it is already shown (its animation starts over).</summary>
+    public void Restart(AnimationState state) => Enter(state, null, state);
 
     /// <summary>Shows <paramref name="state"/> for <paramref name="duration"/>, then switches to <paramref name="then"/>.</summary>
     public void PlayFor(AnimationState state, TimeSpan duration, AnimationState then) => Enter(state, duration, then);
+
+    /// <summary>Draws the current frame again now (after the source changed, for example).</summary>
+    public void Refresh() => _source.Render(State, _clock.Elapsed - _enteredAt);
 
     /// <inheritdoc />
     public void Dispose() => _timer.Stop();
@@ -69,7 +86,7 @@ public sealed class SpritePlayer : IDisposable
         var elapsed = _clock.Elapsed - _enteredAt;
         if (_duration is { } duration && elapsed >= duration)
         {
-            Play(_then);
+            Enter(_then, null, _then);
             return;
         }
 

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using Pet.App.Animation;
 using Pet.App.Behaviors;
 using Pet.App.Interop;
 
@@ -12,7 +13,7 @@ namespace Pet.App.Views;
 public partial class PetWindow : Window
 {
     /// <summary>The size the sprite views are drawn at; other sizes scale them.</summary>
-    private const double DesignSize = 128;
+    private const double DesignSize = SpriteStage.DesignSize;
 
     private readonly DragToMove _drag;
     private bool _facingLeft;
@@ -41,17 +42,27 @@ public partial class PetWindow : Window
         set => SpriteHost.Content = value;
     }
 
-    /// <summary>Mirrors the sprite horizontally (the character faces left). The sprite itself never knows.</summary>
+    /// <summary>
+    /// Which way the character faces (left: towards a target on the left, or travelling left). The window only reports
+    /// it (<see cref="FacingChanged"/>); the sprite's host mirrors the pose, so effects and text stay readable.
+    /// </summary>
     public bool FacingLeft
     {
         get => _facingLeft;
         set
         {
+            if (value == _facingLeft)
+            {
+                return;
+            }
+
             _facingLeft = value;
-            SpriteHost.RenderTransformOrigin = new Point(0.5, 0.5);
-            SpriteHost.RenderTransform = value ? new ScaleTransform(-1, 1) : Transform.Identity;
+            FacingChanged?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    /// <summary>Raised when <see cref="FacingLeft"/> changes.</summary>
+    public event EventHandler? FacingChanged;
 
     /// <summary>Mini size (half the width and height) for spots where the full pet does not fit.</summary>
     public bool IsMini

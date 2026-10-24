@@ -53,6 +53,7 @@ internal sealed class PetShell : IDisposable
     private readonly PetPlacement _petPlacement;
     private readonly KeepPlaced _bubblePlacement;
     private readonly KeepPlaced _indicatorPlacement;
+    private readonly SpriteStage _stage;
     private readonly SpritePlayer _sprite;
     private readonly ClickThrough _clickThrough;
     private readonly OverlayWindow _guidanceWindow;
@@ -113,16 +114,18 @@ internal sealed class PetShell : IDisposable
             () => _vm!.Scope,
             (process, title) => ExclusionList.From(settings.Current.Exclusions).Excludes(process, title));
 
-        var sprite = new VectorPlaceholderSprite();
-        _sprite = new SpritePlayer(sprite, TimeSpan.FromMilliseconds(66));
-        _pet = new PetWindow { Sprite = sprite.View };
+        // The character: a sprite pack with the effects over it; the stage mirrors it to face where the pet faces.
+        _stage = new SpriteStage(LoadPack());
+        _sprite = new SpritePlayer(_stage, TimeSpan.FromMilliseconds(40));
+        _pet = new PetWindow { Sprite = _stage.View };
+        _pet.FacingChanged += (_, _) => _stage.FacingLeft = _pet.FacingLeft;
         _petPlacement = new PetPlacement(_pet, settings);
         _clickThrough = new ClickThrough(_pet);
         _behaviours.Add(_clickThrough);
         _bubble = new ChatBubbleWindow();
         _guidanceWindow = new OverlayWindow();
         _guidanceOverlay = new GuidanceOverlay(_guidanceWindow);
-        _mover = new PetMover(_pet, _clickThrough, BubbleSize, () => settings.Current);
+        _mover = new PetMover(_pet, _clickThrough, BubbleSize, () => settings.Current, () => _stage.AnchorsFor(AnimationState.Pointing).Hand);
         _scanner = scanner;
 
         // The engine runs on this (UI) thread's context, so its events arrive where the view model lives.
@@ -319,6 +322,20 @@ internal sealed class PetShell : IDisposable
         // Efficiency Mode would throttle the sprite and behaviour timers, so keep it off.
         tray.ForceCreate(enablesEfficiencyMode: false);
         return tray;
+    }
+
+    /// <summary>The bundled character (<c>assets\sprites\musume</c>), or the vector placeholder when it cannot be loaded.</summary>
+    private static ISpriteSource LoadPack()
+    {
+        var folder = System.IO.Path.Combine(AppContext.BaseDirectory, "assets", "sprites", "musume");
+        try
+        {
+            return new PngSpritePack(SpritePackFiles.Read(folder));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or NotSupportedException or UnauthorizedAccessException)
+        {
+            return new VectorPlaceholderSprite();
+        }
     }
 
     /// <summary>A fresh interactive overlay for one pick; the picker closes it when done.</summary>

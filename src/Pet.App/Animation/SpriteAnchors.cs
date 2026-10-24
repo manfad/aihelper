@@ -39,6 +39,10 @@ public sealed record SpriteAnchors(Point CheekL, Point CheekR, Point Sweat, Poin
     /// <summary>The same anchors on a horizontally mirrored sprite (x becomes 100 − x).</summary>
     public SpriteAnchors Mirrored() => new(Flip(CheekR), Flip(CheekL), Flip(Sweat), Flip(Mark), Flip(Think), Flip(Heart), Flip(Hand));
 
+    /// <summary>Every anchor moved by <paramref name="map"/> (for a pose drawn smaller or shifted within the square).</summary>
+    public SpriteAnchors Map(Func<Point, Point> map) =>
+        new(map(CheekL), map(CheekR), map(Sweat), map(Mark), map(Think), map(Heart), map(Hand));
+
     /// <summary>
     /// Reads <c>{"name": [x, y], …}</c> over <paramref name="fallback"/>; unknown names and malformed entries are
     /// skipped and reported in <paramref name="problems"/>.

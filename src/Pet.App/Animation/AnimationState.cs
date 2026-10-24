@@ -26,4 +26,7 @@ public enum AnimationState
 
     /// <summary>User paused: sleeping pose.</summary>
     Paused,
+
+    /// <summary>Clicked too often (five times in three seconds): a short pout, then back.</summary>
+    Annoyed,
 }

@@ -7,28 +7,41 @@ using System.Windows.Shapes;
 namespace Pet.App.Animation;
 
 /// <summary>
-/// Placeholder character drawn with WPF shapes on a 128 x 128 canvas: a rounded blob with ears, eyes, a mouth
-/// and one arm. Each state has a static pose (colour, eyes, mouth, arm, overlay) plus a little motion.
-/// This is the one place that decides how each state looks; it is replaced by a sprite-sheet source in M6.
+/// Placeholder character drawn with WPF shapes on a 128 x 128 canvas: a rounded blob with ears, eyes, a mouth and one
+/// arm on the right. Each state has a static pose (colour, eyes, mouth, arm) plus a little motion; the effects ("?", Z,
+/// think bubble, sparkles, hearts) come from the <see cref="EffectsLayer"/> at <see cref="Anchors"/>. It needs no files,
+/// so it is the fallback pack and stays selectable as "Placeholder".
 /// </summary>
 public sealed class VectorPlaceholderSprite : ISpriteSource
 {
+    /// <summary>Where the effects attach on this figure (percent of the square).</summary>
+    public static readonly SpriteAnchors Anchors = new(
+        CheekL: new Point(30, 60),
+        CheekR: new Point(70, 60),
+        Sweat: new Point(20, 34),
+        Mark: new Point(80, 8),
+        Think: new Point(80, 10),
+        Heart: new Point(50, 12),
+        Hand: new Point(95, 57));
+
     private static readonly Geometry Smile = Freeze("M 57,79 Q 64,86 71,79");
     private static readonly Geometry Flat = Freeze("M 58,81 L 70,81");
     private static readonly Geometry Wavy = Freeze("M 56,81 Q 60,77 64,81 Q 68,85 72,81");
     private static readonly Geometry Open = Freeze("M 58,78 Q 64,90 70,78 Z");
     private static readonly Geometry SmallO = Freeze("M 61,80 A 3,3 0 1 1 67,80 A 3,3 0 1 1 61,80");
+    private static readonly Geometry Pout = Freeze("M 59,82 Q 64,78 69,82");
 
     private static readonly IReadOnlyDictionary<AnimationState, Pose> Poses = new Dictionary<AnimationState, Pose>
     {
-        [AnimationState.Idle] = new(Color.FromRgb(0x8E, 0x7C, 0xFF), 1.0, new Vector(0, 1), 0, null, Smile, "", EarsUp: false),
-        [AnimationState.Listening] = new(Color.FromRgb(0xA0, 0x90, 0xFF), 1.15, new Vector(0, 0), 0, null, SmallO, "", EarsUp: true),
-        [AnimationState.Thinking] = new(Color.FromRgb(0x84, 0x74, 0xF0), 0.9, new Vector(2, -3), -4, null, Flat, "• • •", EarsUp: false),
-        [AnimationState.Moving] = new(Color.FromRgb(0x8E, 0x7C, 0xFF), 1.0, new Vector(3, 0), 0, null, Smile, "", EarsUp: true),
-        [AnimationState.Pointing] = new(Color.FromRgb(0x8E, 0x7C, 0xFF), 1.0, new Vector(3, 0), 0, -18, Smile, "", EarsUp: true),
-        [AnimationState.Celebrate] = new(Color.FromRgb(0xFF, 0xC2, 0x4B), 0.6, new Vector(0, 0), 0, -70, Open, "✦", EarsUp: true),
-        [AnimationState.Confused] = new(Color.FromRgb(0xA9, 0x9B, 0xD6), 1.0, new Vector(-2, -1), 12, null, Wavy, "?", EarsUp: false),
-        [AnimationState.Paused] = new(Color.FromRgb(0xA3, 0xA1, 0xB5), 0.12, new Vector(0, 0), 0, null, Flat, "Zzz", EarsUp: false),
+        [AnimationState.Idle] = new(Color.FromRgb(0x8E, 0x7C, 0xFF), 1.0, new Vector(0, 1), 0, null, Smile, EarsUp: false),
+        [AnimationState.Listening] = new(Color.FromRgb(0xA0, 0x90, 0xFF), 1.15, new Vector(0, 0), 0, null, SmallO, EarsUp: true),
+        [AnimationState.Thinking] = new(Color.FromRgb(0x84, 0x74, 0xF0), 0.9, new Vector(2, -3), -4, null, Flat, EarsUp: false),
+        [AnimationState.Moving] = new(Color.FromRgb(0x8E, 0x7C, 0xFF), 1.0, new Vector(3, 0), 0, null, Smile, EarsUp: true),
+        [AnimationState.Pointing] = new(Color.FromRgb(0x8E, 0x7C, 0xFF), 1.0, new Vector(3, 0), 0, -18, Smile, EarsUp: true),
+        [AnimationState.Celebrate] = new(Color.FromRgb(0xFF, 0xC2, 0x4B), 0.6, new Vector(0, 0), 0, -70, Open, EarsUp: true),
+        [AnimationState.Confused] = new(Color.FromRgb(0xA9, 0x9B, 0xD6), 1.0, new Vector(-2, -1), 12, null, Wavy, EarsUp: false),
+        [AnimationState.Paused] = new(Color.FromRgb(0xA3, 0xA1, 0xB5), 0.12, new Vector(0, 0), 0, null, Flat, EarsUp: false),
+        [AnimationState.Annoyed] = new(Color.FromRgb(0xE0, 0x7C, 0xB0), 0.7, new Vector(0, 1), 0, null, Pout, EarsUp: false),
     };
 
     private readonly Canvas _root = new() { Width = 128, Height = 128, Background = Brushes.Transparent };
@@ -41,11 +54,8 @@ public sealed class VectorPlaceholderSprite : ISpriteSource
     private readonly ScaleTransform _eyelids = new() { CenterX = 24, CenterY = 10 };
     private readonly TranslateTransform _pupils = new();
     private readonly RotateTransform _arm = new() { CenterX = 0, CenterY = 4.5 };
-    private readonly TranslateTransform _overlayDrift = new();
     private readonly Path _mouth = new() { Stroke = new SolidColorBrush(Color.FromRgb(0x2B, 0x22, 0x55)), StrokeThickness = 2.2, StrokeEndLineCap = PenLineCap.Round, StrokeStartLineCap = PenLineCap.Round };
     private readonly Border _armShape;
-    private readonly TextBlock _overlay = new() { FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0x2B, 0x22, 0x55)) };
-    private readonly TextBlock _label = new() { FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(0x2B, 0x22, 0x55)), Text = "thinking…" };
     private readonly Stopwatch _blinkClock = Stopwatch.StartNew();
     private readonly Random _random = new();
     private TimeSpan _nextBlink;
@@ -88,15 +98,13 @@ public sealed class VectorPlaceholderSprite : ISpriteSource
         eyes.Children.Add(pupils);
         Add(figure, eyes, 40, 52);
         figure.Children.Add(_mouth);
-
-        var overlayHost = new Canvas { RenderTransform = _overlayDrift };
-        Add(overlayHost, _overlay, 96, 4);
-        _root.Children.Add(overlayHost);
-        Add(_root, _label, 30, 0);
     }
 
     /// <inheritdoc />
     public UIElement View => _root;
+
+    /// <inheritdoc />
+    public SpriteAnchors AnchorsFor(AnimationState state) => Anchors;
 
     /// <inheritdoc />
     public void Render(AnimationState state, TimeSpan elapsed)
@@ -111,22 +119,16 @@ public sealed class VectorPlaceholderSprite : ISpriteSource
         var breathe = 1 + (0.02 * Math.Sin(t * 2.4));
         _squash.ScaleX = 1;
         _squash.ScaleY = breathe;
+        _bob.X = 0;
         _bob.Y = 0;
         _tilt.Angle = pose.Tilt;
-        _overlayDrift.Y = 0;
         _eyelids.ScaleY = pose.EyeOpen;
-        _label.Visibility = Visibility.Collapsed;
 
         switch (state)
         {
             case AnimationState.Idle:
             case AnimationState.Listening:
                 _eyelids.ScaleY = IsBlinking() ? 0.1 : pose.EyeOpen;
-                break;
-            case AnimationState.Thinking:
-                _overlay.Opacity = 0.4 + (0.6 * Math.Abs(Math.Sin(t * 3)));
-                // Plan 3.3: a visible "thinking…" label once the wait passes 1.5 s.
-                _label.Visibility = elapsed >= TimeSpan.FromSeconds(1.5) ? Visibility.Visible : Visibility.Collapsed;
                 break;
             case AnimationState.Moving:
                 _bob.Y = -Math.Abs(Math.Sin(t * 10)) * 5;
@@ -140,16 +142,16 @@ public sealed class VectorPlaceholderSprite : ISpriteSource
                 _bob.Y = -hop * 10;
                 _squash.ScaleX = 1 + (0.04 * (1 - hop));
                 _squash.ScaleY = 1 - (0.04 * (1 - hop));
-                _overlay.Opacity = 0.5 + (0.5 * Math.Sin(t * 12));
                 break;
             case AnimationState.Confused:
                 _tilt.Angle = pose.Tilt + (3 * Math.Sin(t * 2));
-                _overlayDrift.Y = -2 * Math.Abs(Math.Sin(t * 3));
                 break;
             case AnimationState.Paused:
                 _squash.ScaleY = 0.97 + (0.03 * Math.Sin(t * 1.2));
-                _overlayDrift.Y = -((t * 6) % 10);
-                _overlay.Opacity = 1 - (((t * 6) % 10) / 14);
+                break;
+            case AnimationState.Annoyed:
+                _squash.ScaleX = 1.05;
+                _bob.X = t < 0.4 ? 1.5 * Math.Sin(t * 60) : 0;
                 break;
         }
     }
@@ -166,9 +168,6 @@ public sealed class VectorPlaceholderSprite : ISpriteSource
         _mouth.Fill = pose.Mouth == Open ? _mouth.Stroke : null;
         _armShape.Visibility = pose.ArmAngle is null ? Visibility.Collapsed : Visibility.Visible;
         _arm.Angle = pose.ArmAngle ?? 0;
-        _overlay.Text = pose.Overlay;
-        _overlay.FontSize = state == AnimationState.Confused ? 30 : 16;
-        _overlay.Opacity = 1;
     }
 
     private bool IsBlinking()
@@ -219,5 +218,5 @@ public sealed class VectorPlaceholderSprite : ISpriteSource
         return geometry;
     }
 
-    private sealed record Pose(Color Body, double EyeOpen, Vector Pupil, double Tilt, double? ArmAngle, Geometry Mouth, string Overlay, bool EarsUp);
+    private sealed record Pose(Color Body, double EyeOpen, Vector Pupil, double Tilt, double? ArmAngle, Geometry Mouth, bool EarsUp);
 }
