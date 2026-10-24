@@ -125,6 +125,9 @@ public sealed partial class ShellViewModel
         AttachChoices();
     }
 
+    /// <summary>A one-off note from the shell (for example a character that could not be loaded), shown above the card for a while.</summary>
+    public void ShowNotice(string message) => ShowFeedback(message, RerouteShownFor);
+
     /// <summary>Shows <paramref name="message"/> as the heading for <paramref name="duration"/>, or until the state moves on.</summary>
     private void ShowFeedback(string message, TimeSpan? duration)
     {

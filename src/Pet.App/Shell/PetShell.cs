@@ -73,6 +73,7 @@ internal sealed class PetShell : IDisposable
     private TaskbarIcon? _tray;
     private bool _providerStale;
     private PixelRect? _typingTarget;
+    private string? _packName;
 
     /// <summary>Builds the engine, the view model and every surface; nothing is shown until <see cref="Start"/>.</summary>
     /// <param name="settings">Persisted settings.</param>
@@ -116,7 +117,8 @@ internal sealed class PetShell : IDisposable
             (process, title) => ExclusionList.From(settings.Current.Exclusions).Excludes(process, title));
 
         // The character: a sprite pack with the effects over it; the stage mirrors it to face where the pet faces.
-        _stage = new SpriteStage(LoadPack());
+        // The character named in settings replaces the placeholder in ApplyPetSettings below.
+        _stage = new SpriteStage(new VectorPlaceholderSprite());
         _sprite = new SpritePlayer(_stage, TimeSpan.FromMilliseconds(40));
         _pet = new PetWindow { Sprite = _stage.View };
         _pet.FacingChanged += (_, _) => _stage.FacingLeft = _pet.FacingLeft;
@@ -326,17 +328,21 @@ internal sealed class PetShell : IDisposable
         return tray;
     }
 
-    /// <summary>The bundled character (<c>assets\sprites\musume</c>), or the vector placeholder when it cannot be loaded.</summary>
-    private static ISpriteSource LoadPack()
+    /// <summary>Shows the character named in settings, live; one that cannot be loaded shows the placeholder and says why.</summary>
+    private void ApplySpritePack(string name)
     {
-        var folder = System.IO.Path.Combine(AppContext.BaseDirectory, "assets", "sprites", "musume");
-        try
+        if (string.Equals(name, _packName, StringComparison.OrdinalIgnoreCase) && _packName is not null)
         {
-            return new PngSpritePack(SpritePackFiles.Read(folder));
+            return;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or NotSupportedException or UnauthorizedAccessException)
+
+        _packName = name;
+        var load = SpritePacks.Load(name);
+        _stage.Source = load.Source;
+        _sprite.Refresh();
+        if (load.Problem is { } problem)
         {
-            return new VectorPlaceholderSprite();
+            _vm.ShowNotice(problem);
         }
     }
 
@@ -374,9 +380,10 @@ internal sealed class PetShell : IDisposable
         }
     }
 
-    /// <summary>Pet size and always-on-top, live. (Speed and preferred side are read by the mover on every trip.)</summary>
+    /// <summary>Character, size and always-on-top, live. (Speed and preferred side are read by the mover on every trip.)</summary>
     private void ApplyPetSettings(PetSettings settings)
     {
+        ApplySpritePack(settings.SpritePack);
         _pet.Edge = PetMetrics.EdgeDips(settings.PetSize);
         _pet.Topmost = settings.AlwaysOnTop;
         _bubble.Topmost = settings.AlwaysOnTop;
