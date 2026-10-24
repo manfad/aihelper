@@ -5,6 +5,8 @@ using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.UI.HiDpi;
+using Windows.Win32.UI.Input.KeyboardAndMouse;
+using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Pet.App.Interop;
@@ -64,9 +66,118 @@ internal static class NativeWindow
     /// <summary>Clicking the window does not take focus away from the user's app.</summary>
     public static void MakeNoActivate(nint hwnd) => SetExStyle(hwnd, WINDOW_EX_STYLE.WS_EX_NOACTIVATE, true);
 
+    /// <summary>
+    /// Sets or clears <c>WS_EX_TRANSPARENT</c> so mouse input passes through the window.
+    /// Only that bit changes; <c>WS_EX_LAYERED</c> (WPF transparency) is left intact.
+    /// </summary>
+    public static void SetClickThrough(nint hwnd, bool on) => SetExStyle(hwnd, WINDOW_EX_STYLE.WS_EX_TRANSPARENT, on);
+
+    /// <summary>
+    /// Keeps the window out of screenshots and screen recordings (<c>WDA_EXCLUDEFROMCAPTURE</c>, Windows 10 2004+).
+    /// Falls back to <c>WDA_MONITOR</c> (window shows as black) on older builds.
+    /// </summary>
+    /// <returns>True when either affinity was applied.</returns>
+    public static bool ExcludeFromCapture(nint hwnd) =>
+        PInvoke.SetWindowDisplayAffinity((HWND)hwnd, WINDOW_DISPLAY_AFFINITY.WDA_EXCLUDEFROMCAPTURE)
+        || PInvoke.SetWindowDisplayAffinity((HWND)hwnd, WINDOW_DISPLAY_AFFINITY.WDA_MONITOR);
+
+    /// <summary>
+    /// True when a visible window without <c>WS_EX_TOPMOST</c> sits above <paramref name="hwnd"/> in the z-order,
+    /// meaning the window has lost its topmost position (walks <c>GetWindow(GW_HWNDPREV)</c>).
+    /// </summary>
+    public static bool IsBelowNonTopmostWindow(nint hwnd)
+    {
+        for (var above = PInvoke.GetWindow((HWND)hwnd, GET_WINDOW_CMD.GW_HWNDPREV);
+             !above.IsNull;
+             above = PInvoke.GetWindow(above, GET_WINDOW_CMD.GW_HWNDPREV))
+        {
+            if (PInvoke.IsWindowVisible(above) && !GetExStyle(above).HasFlag(WINDOW_EX_STYLE.WS_EX_TOPMOST))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Puts the window back in the topmost band without moving, sizing or activating it.</summary>
+    public static void ReassertTopmost(nint hwnd) =>
+        PInvoke.SetWindowPos(
+            (HWND)hwnd,
+            HWND.HWND_TOPMOST,
+            0,
+            0,
+            0,
+            0,
+            SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE
+                | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOOWNERZORDER);
+
+    /// <summary>True while either Ctrl key is physically held down.</summary>
+    public static bool IsControlKeyDown() => (PInvoke.GetAsyncKeyState((int)VIRTUAL_KEY.VK_CONTROL) & 0x8000) != 0;
+
+    /// <summary>
+    /// True when another app is running full screen on the same monitor as <paramref name="hwnd"/>.
+    /// Uses <c>SHQueryUserNotificationState</c> (busy / D3D full screen / presentation mode). For the generic
+    /// "busy" state the foreground window must also cover the whole monitor and be neither maximized nor the
+    /// desktop (<c>Progman</c> / <c>WorkerW</c>), because the shell reports busy for some non-fullscreen cases.
+    /// </summary>
+    public static bool IsFullscreenAppOnMonitorOf(nint hwnd)
+    {
+        if (PInvoke.SHQueryUserNotificationState(out var state).Failed)
+        {
+            return false;
+        }
+
+        if (state is not (QUERY_USER_NOTIFICATION_STATE.QUNS_BUSY
+            or QUERY_USER_NOTIFICATION_STATE.QUNS_RUNNING_D3D_FULL_SCREEN
+            or QUERY_USER_NOTIFICATION_STATE.QUNS_PRESENTATION_MODE))
+        {
+            return false;
+        }
+
+        var foreground = PInvoke.GetForegroundWindow();
+        if (foreground.IsNull || IsOwnProcess(foreground))
+        {
+            return false;
+        }
+
+        var monitor = PInvoke.MonitorFromWindow((HWND)hwnd, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST);
+        if (PInvoke.MonitorFromWindow(foreground, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST) != monitor)
+        {
+            return false;
+        }
+
+        if (state != QUERY_USER_NOTIFICATION_STATE.QUNS_BUSY)
+        {
+            return true;
+        }
+
+        return !PInvoke.IsZoomed(foreground)
+            && !IsDesktopClass(foreground)
+            && GetRect(foreground).Contains(Describe(monitor).Bounds);
+    }
+
+    private static bool IsDesktopClass(HWND hwnd)
+    {
+        Span<char> buffer = stackalloc char[64];
+        var length = PInvoke.GetClassName(hwnd, buffer);
+        var name = buffer[..Math.Max(0, length)];
+        return name.SequenceEqual("Progman") || name.SequenceEqual("WorkerW");
+    }
+
+    private static unsafe bool IsOwnProcess(HWND hwnd)
+    {
+        uint pid;
+        PInvoke.GetWindowThreadProcessId(hwnd, &pid);
+        return pid == (uint)Environment.ProcessId;
+    }
+
+    private static WINDOW_EX_STYLE GetExStyle(HWND hwnd) =>
+        (WINDOW_EX_STYLE)(uint)PInvoke.GetWindowLongPtr(hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+
     private static void SetExStyle(nint hwnd, WINDOW_EX_STYLE flag, bool on)
     {
-        var current = (WINDOW_EX_STYLE)(uint)PInvoke.GetWindowLongPtr((HWND)hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        var current = GetExStyle((HWND)hwnd);
         var next = on ? current | flag : current & ~flag;
         if (next != current)
         {

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using H.NotifyIcon;
@@ -14,14 +15,15 @@ using Pet.Engine;
 namespace Pet.App.Shell;
 
 /// <summary>
-/// Composes the shell surfaces (pet, chat bubble, capture indicator, tray icon) around one
-/// <see cref="ShellViewModel"/> and keeps their visibility in sync with it. This is the only type that
+/// Composes the shell surfaces (pet, chat bubble, capture indicator, tray icon) and their Win32 behaviours
+/// around one <see cref="ShellViewModel"/>, and keeps visibility in sync with it. This is the only type that
 /// knows the full list of windows.
 /// </summary>
 internal sealed class PetShell : IDisposable
 {
     private const double BubbleGapDips = 8;
     private const double IndicatorMarginDips = 8;
+    private static readonly TimeSpan WatchInterval = TimeSpan.FromSeconds(1.5);
 
     private readonly ShellViewModel _vm;
     private readonly PetWindow _pet;
@@ -31,6 +33,9 @@ internal sealed class PetShell : IDisposable
     private readonly KeepPlaced _bubblePlacement;
     private readonly KeepPlaced _indicatorPlacement;
     private readonly SpritePlayer _sprite;
+    private readonly ClickThrough _clickThrough;
+    private readonly List<IDisposable> _behaviours = [];
+    private FullscreenWatcher? _fullscreen;
     private TaskbarIcon? _tray;
 
     /// <summary>Builds every surface; nothing is shown until <see cref="Start"/>.</summary>
@@ -48,6 +53,8 @@ internal sealed class PetShell : IDisposable
         _pet.SourceInitialized += (_, _) => _petPlacement.Restore();
         _pet.Clicked += (_, _) => vm.ToggleBubbleCommand.Execute(null);
         _pet.Dropped += (_, _) => _petPlacement.Commit();
+        _clickThrough = new ClickThrough(_pet);
+        _behaviours.Add(_clickThrough);
 
         _bubble = new ChatBubbleWindow { DataContext = vm };
         _bubblePlacement = new KeepPlaced(_bubble, PlaceBubble);
@@ -56,23 +63,34 @@ internal sealed class PetShell : IDisposable
         _indicator = new CaptureIndicatorWindow { DataContext = vm, ClickCommand = vm.PauseCommand };
         _indicatorPlacement = new KeepPlaced(_indicator, PlaceIndicator);
 
+        // Future screenshots (M1) must never contain the pet's own windows.
+        foreach (var window in Windows)
+        {
+            window.SourceInitialized += (_, _) => NativeWindow.ExcludeFromCapture(NativeWindow.HandleOf(window));
+        }
+
         vm.PropertyChanged += OnViewModelChanged;
     }
 
-    /// <summary>The pet window, for behaviours composed onto it.</summary>
-    public PetWindow Pet => _pet;
+    private IEnumerable<Window> Windows => [_pet, _bubble, _indicator];
 
-    /// <summary>Shows the pet and creates the tray icon.</summary>
+    /// <summary>Shows the pet, starts animation and behaviours, and creates the tray icon.</summary>
     public void Start()
     {
         _pet.Show();
         _bubble.Owner = _pet;
         _sprite.Start();
+
+        _behaviours.Add(new TopmostGuard(WatchInterval, _pet, _bubble, _indicator));
+        _fullscreen = new FullscreenWatcher(_pet, WatchInterval);
+        _fullscreen.Changed += (_, _) => Sync();
+        _behaviours.Add(_fullscreen);
+
         _tray = CreateTray();
         Sync();
     }
 
-    /// <summary>Brings the pet back (tray "Show pet", second launch).</summary>
+    /// <summary>Brings the pet back (second launch).</summary>
     public void ShowPet() => _vm.ShowPetCommand.Execute(null);
 
     /// <inheritdoc />
@@ -80,6 +98,11 @@ internal sealed class PetShell : IDisposable
     {
         _vm.PropertyChanged -= OnViewModelChanged;
         _sprite.Dispose();
+        foreach (var behaviour in _behaviours)
+        {
+            behaviour.Dispose();
+        }
+
         _tray?.Dispose();
         _bubble.Close();
         _indicator.Close();
@@ -98,7 +121,7 @@ internal sealed class PetShell : IDisposable
                 Text = "P",
                 Foreground = Brushes.White,
                 Background = new SolidColorBrush(Color.FromRgb(0x6D, 0x5B, 0xD0)),
-                FontWeight = System.Windows.FontWeights.Bold,
+                FontWeight = FontWeights.Bold,
             },
             ContextMenu = PetMenu.Compose(_vm, items),
             LeftClickCommand = _vm.ShowPetCommand,
@@ -111,12 +134,14 @@ internal sealed class PetShell : IDisposable
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => Sync();
 
-    /// <summary>Applies the view model's visibility state to every window.</summary>
+    /// <summary>Applies view-model and full-screen state to every window.</summary>
     private void Sync()
     {
-        SetVisible(_pet, _vm.IsPetVisible);
+        // A full-screen app hides the pet and bubble but never the capture indicator (privacy promise).
+        var petWanted = _vm.IsPetVisible && _fullscreen?.IsFullscreen != true;
+        SetVisible(_pet, petWanted);
 
-        var bubbleWanted = _vm.IsBubbleOpen && _pet.IsVisible;
+        var bubbleWanted = _vm.IsBubbleOpen && petWanted;
         if (bubbleWanted && !_bubble.IsVisible)
         {
             _bubble.Open();
@@ -127,9 +152,10 @@ internal sealed class PetShell : IDisposable
         }
 
         SetVisible(_indicator, _vm.IsIndicatorVisible);
+        _clickThrough.Enabled = _vm.IsClickThrough;
     }
 
-    private static void SetVisible(System.Windows.Window window, bool visible)
+    private static void SetVisible(Window window, bool visible)
     {
         if (visible && !window.IsVisible)
         {

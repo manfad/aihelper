@@ -8,6 +8,7 @@ GetForegroundWindow
 IsWindowVisible
 IsZoomed
 GetClassName
+GetWindowThreadProcessId
 MonitorFromWindow
 MonitorFromPoint
 GetMonitorInfo
