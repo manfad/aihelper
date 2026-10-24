@@ -1,0 +1,30 @@
+{
+  "monitor": {"w":1920,"h":1080,"dpi":96},
+  "scope": {"kind":"screen"},
+  "area": [0,0,1920,1080],
+  "foreground": {"hwnd":"0x10070","title":"","process":"explorer"},
+  "windows": [
+    {"id":"w1","hwnd":"0x10070","title":"","process":"explorer","pid":4120,"class":"Xaml_WindowedPopupClass","rect":[840,620,1120,1030],"z":0,"foreground":true,"deep":true, "elements": [
+      {"id":"e7a00701","type":"MenuItem","name":"Installed apps","rect":[846,626,1114,658],"patterns":["Invoke"]},
+      {"id":"e7a00702","type":"MenuItem","name":"Device Manager","rect":[846,662,1114,694],"patterns":["Invoke"]},
+      {"id":"e7a00703","type":"MenuItem","name":"Terminal","rect":[846,710,1114,742],"patterns":["Invoke"]},
+      {"id":"e7a00704","type":"MenuItem","name":"Terminal (Admin)","rect":[846,746,1114,778],"patterns":["Invoke"]},
+      {"id":"e7a00705","type":"MenuItem","name":"Task Manager","rect":[846,794,1114,826],"patterns":["Invoke"]},
+      {"id":"e7a00706","type":"MenuItem","name":"Settings","rect":[846,830,1114,862],"patterns":["Invoke"]},
+      {"id":"e7a00707","type":"MenuItem","name":"File Explorer","rect":[846,866,1114,898],"patterns":["Invoke"]},
+      {"id":"e7a00708","type":"MenuItem","name":"Run","rect":[846,914,1114,946],"patterns":["Invoke"]},
+      {"id":"e7a00709","type":"MenuItem","name":"Shut down or sign out","rect":[846,950,1114,982],"patterns":["ExpandCollapse"]},
+      {"id":"e7a0070a","type":"MenuItem","name":"Desktop","rect":[846,990,1114,1022],"patterns":["Invoke"]}
+    ]},
+    {"id":"w2","hwnd":"0x10010","title":"","process":"explorer","pid":4120,"class":"Shell_TrayWnd","rect":[0,1032,1920,1080],"z":1, "elements": [
+      {"id":"e7a00001","type":"Button","name":"Start","rect":[840,1036,880,1076],"patterns":["Invoke"]},
+      {"id":"e7a00002","type":"Button","name":"Search","rect":[884,1036,924,1076],"patterns":["Invoke"]},
+      {"id":"e7a00006","type":"Button","name":"Clock 10:42 AM","rect":[1800,1036,1900,1076],"patterns":["Invoke"]}
+    ]},
+    {"id":"w3","hwnd":"0x10020","title":"Program Manager","process":"explorer","pid":4120,"class":"Progman","rect":[0,0,1920,1080],"z":2, "elements": [
+      {"id":"e7a00101","type":"ListItem","name":"Recycle Bin","rect":[10,10,86,96],"patterns":["Select","Invoke"]}
+    ]}
+  ],
+  "capturedAt": "2026-10-24T10:42:05+00:00",
+  "scanMs": 190
+}

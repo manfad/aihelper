@@ -1,0 +1,11 @@
+{
+  "kind": "service",
+  "command": "Get-Service -Name Spooler",
+  "working_directory": null,
+  "needs_elevation": false,
+  "why": "This shows whether the Print Spooler service is running.",
+  "expected": { "description": "The Print Spooler's status is shown.", "checks": [] },
+  "risk": "low",
+  "invoke_kind": null,
+  "value": null
+}

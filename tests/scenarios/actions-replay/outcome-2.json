@@ -1,0 +1,10 @@
+{
+  "kind": "service",
+  "command": "Get-Service -Name Spooler",
+  "decision": "allowed",
+  "exit_code": 0,
+  "stdout": "Status   Name               DisplayName\n------   ----               -----------\nRunning  Spooler            Print Spooler",
+  "stderr": "",
+  "duration_ms": 812,
+  "timed_out": false
+}

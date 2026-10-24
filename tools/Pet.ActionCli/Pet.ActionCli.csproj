@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- No Windows UI types: the policy, the PowerShell and service runners, and the audit log. An invoke proposal needs
+         a live element from a scan, so this tool has no invoke runner (its plan says so). -->
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Pet.ActionCli</RootNamespace>
+    <AssemblyName>Pet.ActionCli</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Pet.Actions\Pet.Actions.csproj" />
+    <ProjectReference Include="..\..\src\Pet.Common\Pet.Common.csproj" />
+    <ProjectReference Include="..\..\src\Pet.Privacy\Pet.Privacy.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="samples\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

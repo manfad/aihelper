@@ -1,0 +1,16 @@
+{
+  "status": "step",
+  "instruction": "Right-click the Start button on the taskbar.",
+  "why": "Its menu opens Terminal, where the service can be checked.",
+  "target": { "kind": "uia", "element_id": "e7a00001", "text": "Start", "point": null, "window_id": "w1", "confidence": 0.92 },
+  "action": "right_click",
+  "action_detail": null,
+  "expected": {
+    "description": "A menu opens above the Start button.",
+    "checks": [ { "type": "element_exists", "name": "Terminal", "control_type": "MenuItem", "text": null } ]
+  },
+  "question": null,
+  "options": [],
+  "progress": { "done": 0, "estimated_total": 3 },
+  "proposal": null
+}

@@ -51,6 +51,10 @@ internal static class Report
         checksPassed = m.ChecksPassed,
         verifications = m.Verifications,
         outcomeMatches = m.OutcomeMatches,
+        proposals = m.Proposals,
+        proposalsBlocked = m.ProposalsBlocked,
+        proposalChecks = m.ProposalChecks,
+        proposalMatches = m.ProposalMatches,
         errors = m.Errors,
     };
 
@@ -59,8 +63,8 @@ internal static class Report
         var md = new StringBuilder();
         md.AppendLine(CultureInfo.InvariantCulture, $"# Offline eval ({provider})");
         md.AppendLine();
-        md.AppendLine("| Scenario | Calls | Target accuracy | Clarify rate | Placement validity | Checks passed | Verify outcomes | Errors |");
-        md.AppendLine("|---|---|---|---|---|---|---|---|");
+        md.AppendLine("| Scenario | Calls | Target accuracy | Clarify rate | Placement validity | Checks passed | Verify outcomes | Proposals | Errors |");
+        md.AppendLine("|---|---|---|---|---|---|---|---|---|");
         foreach (var r in results)
         {
             md.AppendLine(Row(r.Name, r.Metrics));
@@ -71,7 +75,8 @@ internal static class Report
         md.AppendLine("Target accuracy: the pointed rectangle's centre lies in the expected area (or the pet asked where asking is expected). "
             + "Clarify rate: calls where the pet asked (the model's clarify, or chips after the resolver and the model's pick were unsure). "
             + "Placement validity: the nominal pet covers neither the target nor a likely-next control and stays in the work area. "
-            + "Checks passed: the step's deterministic checks all pass on the screen after it.");
+            + "Checks passed: the step's deterministic checks all pass on the screen after it."
+            + " Proposals: steps that carried an action proposal (never run by the eval), how many the policy blocked, and how many carried the expected command.");
 
         foreach (var r in results)
         {
@@ -86,8 +91,8 @@ internal static class Report
             }
 
             md.AppendLine();
-            md.AppendLine("| # | Call | Instruction | Resolution | Hit | Placement | Checks after |");
-            md.AppendLine("|---|---|---|---|---|---|---|");
+            md.AppendLine("| # | Call | Instruction | Resolution | Hit | Placement | Checks after | Proposal |");
+            md.AppendLine("|---|---|---|---|---|---|---|---|");
             foreach (var s in r.Steps)
             {
                 var call = s.Outcome is null ? s.Call : $"{s.Call} → {s.Outcome}{(s.OutcomeMatch == false ? $" (expected {s.ExpectedOutcome})" : string.Empty)}";
@@ -95,7 +100,10 @@ internal static class Report
                 var hit = s.Hit switch { true => "yes", false => "**no**", _ => "–" };
                 var placement = s.PlacementValid switch { true => s.Placement, false => $"**invalid** {s.Placement}", _ => "–" };
                 var checks = s.ChecksPassed switch { true => $"pass ({s.Checks})", false => $"not all ({s.Checks})", _ => "–" };
-                md.AppendLine(CultureInfo.InvariantCulture, $"| {s.Index} | {call} | {Cell(s.Instruction)} | {Cell(resolution)} | {hit} | {placement} | {checks} |");
+                var proposal = s.Proposal is null
+                    ? s.OutcomeSent ? "(last action passed to the model)" : "–"
+                    : $"`{s.Proposal}`: {s.ProposalVerdict}{(s.ProposalMatch == false ? " (**not the expected command**)" : string.Empty)}";
+                md.AppendLine(CultureInfo.InvariantCulture, $"| {s.Index} | {call} | {Cell(s.Instruction)} | {Cell(resolution)} | {hit} | {placement} | {checks} | {Cell(proposal)} |");
             }
         }
 
@@ -104,7 +112,11 @@ internal static class Report
 
     private static string Row(string name, Metrics m) => string.Create(
         CultureInfo.InvariantCulture,
-        $"| {name} | {m.Calls} | {Fraction(m.Hits, m.Targets)} | {Fraction(m.Clarifies, m.Steps)} | {Fraction(m.ValidPlacements, m.Placements)} | {Fraction(m.ChecksPassed, m.CheckSteps)} | {Fraction(m.OutcomeMatches, m.Verifications)} | {m.Errors} |");
+        $"| {name} | {m.Calls} | {Fraction(m.Hits, m.Targets)} | {Fraction(m.Clarifies, m.Steps)} | {Fraction(m.ValidPlacements, m.Placements)} | {Fraction(m.ChecksPassed, m.CheckSteps)} | {Fraction(m.OutcomeMatches, m.Verifications)} | {Proposals(m)} | {m.Errors} |");
+
+    private static string Proposals(Metrics m) => m.Proposals == 0
+        ? "–"
+        : string.Create(CultureInfo.InvariantCulture, $"{m.Proposals} ({m.ProposalsBlocked} blocked{(m.ProposalChecks == 0 ? string.Empty : $", {m.ProposalMatches}/{m.ProposalChecks} as expected")})");
 
     private static string Fraction(int part, int whole) =>
         whole == 0 ? "–" : string.Create(CultureInfo.InvariantCulture, $"{part}/{whole} ({part * 100.0 / whole:0}%)");

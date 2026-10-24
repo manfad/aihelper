@@ -1,9 +1,12 @@
 using System.Globalization;
+using System.Text.Json;
 using Pet.Common.Geometry;
 using Pet.Common.Perception;
 using Pet.Common.Reasoning;
+using Pet.Common.Settings;
 using Pet.Engine.Targeting;
 using Pet.Engine.Verification;
+using Pet.Privacy;
 
 namespace Pet.EvalCli;
 
@@ -50,6 +53,14 @@ internal sealed record StepResult
 
     public bool? ChecksPassed { get; init; }
 
+    public string? Proposal { get; init; }
+
+    public string? ProposalVerdict { get; init; }
+
+    public bool? ProposalMatch { get; init; }
+
+    public bool OutcomeSent { get; init; }
+
     public string? Error { get; init; }
 }
 
@@ -80,6 +91,14 @@ internal sealed record Metrics
 
     public int Errors { get; init; }
 
+    public int Proposals { get; init; }
+
+    public int ProposalsBlocked { get; init; }
+
+    public int ProposalChecks { get; init; }
+
+    public int ProposalMatches { get; init; }
+
     public double? Accuracy => Ratio(Hits, Targets);
 
     public double? ClarifyRate => Ratio(Clarifies, Steps);
@@ -100,6 +119,10 @@ internal sealed record Metrics
         Verifications = steps.Count(s => s.OutcomeMatch is not null),
         OutcomeMatches = steps.Count(s => s.OutcomeMatch == true),
         Errors = steps.Count(s => s.Error is not null),
+        Proposals = steps.Count(s => s.Proposal is not null),
+        ProposalsBlocked = steps.Count(s => s.ProposalVerdict?.StartsWith("blocked", StringComparison.Ordinal) == true),
+        ProposalChecks = steps.Count(s => s.ProposalMatch is not null),
+        ProposalMatches = steps.Count(s => s.ProposalMatch == true),
     };
 
     public static Metrics Sum(IEnumerable<Metrics> all) => all.Aggregate(new Metrics(), (a, b) => new Metrics
@@ -116,6 +139,10 @@ internal sealed record Metrics
         Verifications = a.Verifications + b.Verifications,
         OutcomeMatches = a.OutcomeMatches + b.OutcomeMatches,
         Errors = a.Errors + b.Errors,
+        Proposals = a.Proposals + b.Proposals,
+        ProposalsBlocked = a.ProposalsBlocked + b.ProposalsBlocked,
+        ProposalChecks = a.ProposalChecks + b.ProposalChecks,
+        ProposalMatches = a.ProposalMatches + b.ProposalMatches,
     });
 
     private static double? Ratio(int part, int whole) => whole == 0 ? null : Math.Round(part / (double)whole, 3);
@@ -130,11 +157,13 @@ internal sealed record ScenarioResult(string Name, string Task, string? Descript
 /// recorded screen (one "rescan" of the same screen when an id is missing), an ambiguous result goes to
 /// <see cref="IVisionModel.ResolveAmbiguityAsync"/> once (as the engine's two-image trick does) before it counts as a
 /// question, the <see cref="PlacementSolver"/> places a nominal pet, and the step's deterministic checks run on the screen
-/// after it. Nothing here opens a window.
+/// after it. A step's action proposal (M7) is checked by the policy and counted, never run; a recorded outcome stands for
+/// the user's approval and goes to the next calls as the engine would pass it. Nothing here opens a window.
 /// </summary>
 internal sealed class Evaluator(IVisionModel model, Func<string, IVisionModel>? perScenario = null)
 {
     private static readonly ModelImage NoImage = new([], ModelImage.Jpeg, new PixelSize(0, 0));
+    private static readonly ActionPolicy Policy = new(new ActionsSettings { ActionsEnabled = true, AllowUiInvoke = true });
     private readonly TargetResolver _resolver = new();
 
     public async Task<ScenarioResult> RunAsync(string folder, CancellationToken cancellationToken)
@@ -144,6 +173,7 @@ internal sealed class Evaluator(IVisionModel model, Func<string, IVisionModel>? 
         var provider = perScenario?.Invoke(folder) ?? model;
         var history = new List<string>();
         StepResponse? pending = null;
+        ActionOutcome? acted = null;
         var results = new List<StepResult>();
         for (var i = 0; i < scenario.Steps.Count; i++)
         {
@@ -154,7 +184,7 @@ internal sealed class Evaluator(IVisionModel model, Func<string, IVisionModel>? 
                 if (!verify && pending is not null)
                 {
                     // The previous step was done before this plan call.
-                    history.Add($"Done: {pending.Instruction}");
+                    history.Add(StepLine(pending, acted));
                     pending = null;
                 }
 
@@ -174,6 +204,7 @@ internal sealed class Evaluator(IVisionModel model, Func<string, IVisionModel>? 
                             Image = image,
                             ScopeLabel = scenario.Scope,
                             Trigger = entry.Trigger ?? "screen changed",
+                            ActionOutcome = acted,
                         },
                         cancellationToken);
                     var outcome = WireEnum<VerifyOutcome>.ToWire(response.Outcome);
@@ -186,6 +217,7 @@ internal sealed class Evaluator(IVisionModel model, Func<string, IVisionModel>? 
                         Outcome = outcome,
                         ExpectedOutcome = entry.Expected?.Outcome,
                         OutcomeMatch = entry.Expected?.Outcome is { } wanted ? string.Equals(wanted, outcome, StringComparison.OrdinalIgnoreCase) : null,
+                        OutcomeSent = acted is not null,
                     };
 
                     // As the engine does: verified joins the history; off_route makes the model's next step the one in
@@ -193,7 +225,7 @@ internal sealed class Evaluator(IVisionModel model, Func<string, IVisionModel>? 
                     switch (response.Outcome)
                     {
                         case VerifyOutcome.Verified:
-                            history.Add($"Done: {shown.Instruction}");
+                            history.Add(StepLine(shown, acted));
                             pending = null;
                             break;
                         case VerifyOutcome.OffRoute when response.NextStep is { Status: StepStatus.Step } detour:
@@ -211,9 +243,20 @@ internal sealed class Evaluator(IVisionModel model, Func<string, IVisionModel>? 
                             Screen = screen,
                             Image = image,
                             ScopeLabel = scenario.Scope,
+                            ActionsEnabled = scenario.Actions,
+                            ActionOutcome = acted,
                         },
                         cancellationToken);
                     result = await ScoreStepAsync(folder, i, entry, scenario, screen, image, step, provider, cancellationToken);
+                    result = result with { OutcomeSent = acted is not null };
+
+                    // The model has seen the last outcome; this step starts without one, unless it carries a proposal.
+                    acted = null;
+                    if (step.Proposal is { } proposal)
+                    {
+                        (result, acted) = Offer(folder, entry, scenario, proposal, result);
+                    }
+
                     pending = step.Status == StepStatus.Step ? step : null;
                 }
 
@@ -227,6 +270,42 @@ internal sealed class Evaluator(IVisionModel model, Func<string, IVisionModel>? 
 
         return new ScenarioResult(name, scenario.Task, scenario.Description, results, Metrics.Of(results));
     }
+
+    /// <summary>
+    /// A step's proposal, as the engine would treat it, without running anything: dropped when the scenario has actions
+    /// off, otherwise checked by the policy (default settings with actions on) and counted; an allowed one is then assumed
+    /// approved with the scenario's recorded outcome (<see cref="ScenarioStep.ActionOutcome"/>), if it names one.
+    /// </summary>
+    private static (StepResult Result, ActionOutcome? Outcome) Offer(string folder, ScenarioStep entry, ScenarioFile scenario, ActionProposal proposal, StepResult result)
+    {
+        result = result with
+        {
+            Proposal = proposal.Display,
+            ProposalMatch = entry.Expected?.Proposal is { } wanted ? string.Equals(wanted.Trim(), proposal.Command?.Trim(), StringComparison.Ordinal) : null,
+        };
+        if (!scenario.Actions)
+        {
+            return (result with { ProposalVerdict = "dropped (actions off)" }, null);
+        }
+
+        switch (Policy.Evaluate(proposal))
+        {
+            case ActionVerdict.Blocked blocked:
+                var refused = new ActionOutcome { Kind = proposal.Kind, Command = proposal.Display, Decision = ActionDecision.Blocked, Stderr = blocked.Reason };
+                return (result with { ProposalVerdict = $"blocked: {blocked.Reason}" }, refused);
+            case var verdict:
+                var label = verdict is ActionVerdict.NeedsApprovalElevated ? "needs approval (elevated)" : "needs approval";
+                var outcome = entry.ActionOutcome is { Length: > 0 } file
+                    ? JsonSerializer.Deserialize<ActionOutcome>(File.ReadAllText(Path.Combine(folder, file)))
+                        ?? throw new InvalidDataException($"{file} is not an action outcome.")
+                    : null;
+                return (result with { ProposalVerdict = outcome is null ? label : $"{label}; assumed: {outcome.Describe()}" }, outcome);
+        }
+    }
+
+    /// <summary>The history line of a closed step, with its action's outcome as the engine writes it.</summary>
+    private static string StepLine(StepResponse step, ActionOutcome? outcome) =>
+        outcome is null ? $"Done: {step.Instruction}" : $"Done: {step.Instruction} ({outcome.Describe()})";
 
     /// <summary>Resolves, clarifies, places and checks one step from the provider.</summary>
     private async Task<StepResult> ScoreStepAsync(

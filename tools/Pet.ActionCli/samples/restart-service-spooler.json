@@ -1,0 +1,11 @@
+{
+  "kind": "service",
+  "command": "Restart-Service -Name Spooler",
+  "working_directory": null,
+  "needs_elevation": true,
+  "why": "Restarting the Print Spooler clears stuck print jobs.",
+  "expected": { "description": "The Print Spooler is running again.", "checks": [] },
+  "risk": "medium",
+  "invoke_kind": null,
+  "value": null
+}

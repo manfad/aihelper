@@ -25,6 +25,14 @@ internal sealed record ScenarioFile
     [JsonPropertyName("description")]
     public string? Description { get; init; }
 
+    /// <summary>
+    /// True when the run had actions turned on (M7): plan calls then say so, and a step's proposal is checked with the
+    /// policy and counted. Nothing is ever executed by the eval.
+    /// </summary>
+    [JsonPropertyName("actions")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Actions { get; init; }
+
     /// <summary>The model calls of the run, in order.</summary>
     [JsonPropertyName("steps")]
     public IReadOnlyList<ScenarioStep> Steps { get; init; } = [];
@@ -56,6 +64,14 @@ internal sealed record ScenarioStep
     /// <summary>For verify calls: what made the pet look again.</summary>
     [JsonPropertyName("trigger")]
     public string? Trigger { get; init; }
+
+    /// <summary>
+    /// For plan calls whose step carries a proposal: a recorded <c>ActionOutcome</c> file (in the scenario folder) that
+    /// stands for the user approving it and what it printed. The eval never runs the proposal; the next verify and plan
+    /// calls get this outcome, as the engine would pass the real one.
+    /// </summary>
+    [JsonPropertyName("action_outcome")]
+    public string? ActionOutcome { get; init; }
 
     /// <summary>What a good answer looks like.</summary>
     [JsonPropertyName("expected")]
@@ -89,6 +105,10 @@ internal sealed record ScenarioExpected
     /// <summary>Where this expectation came from (for example "resolver, review me" for converted recordings).</summary>
     [JsonPropertyName("source")]
     public string? Source { get; init; }
+
+    /// <summary>For plan calls: the exact command the step's proposal should carry (M7).</summary>
+    [JsonPropertyName("proposal")]
+    public string? Proposal { get; init; }
 }
 
 /// <summary>Reads scenarios and their screens.</summary>

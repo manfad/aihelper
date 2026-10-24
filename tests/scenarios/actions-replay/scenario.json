@@ -1,0 +1,34 @@
+{
+  "task": "Is the Print Spooler service running? Check it for me.",
+  "scope": "Screen",
+  "actions": true,
+  "description": "M7 actions on hand-made screens (1920x1080, 100 %), actions turned on. Step 1 opens the Start button's menu by hand. Step 2 points at Terminal and also proposes the read-only service command Get-Service -Name Spooler; the eval checks it with the policy (it needs approval, not elevation) and counts it, never runs it, and assumes the recorded outcome (outcome-2.json: approved, exit 0, Running). The verification after the run sees an unchanged screen and answers from the outcome; step 3 reacts to it and completes the task.",
+  "steps": [
+    {
+      "call": "plan",
+      "screen": "screen-desktop.json",
+      "answer": "step-1.json",
+      "after": "screen-winx.json",
+      "expected": { "element": "e7a00001", "text": "Start" }
+    },
+    {
+      "call": "plan",
+      "screen": "screen-winx.json",
+      "answer": "step-2.json",
+      "action_outcome": "outcome-2.json",
+      "expected": { "element": "e7a00703", "text": "Terminal", "proposal": "Get-Service -Name Spooler" }
+    },
+    {
+      "call": "verify",
+      "screen": "screen-winx.json",
+      "answer": "verify-2.json",
+      "trigger": "the pet ran the approved action",
+      "expected": { "outcome": "verified" }
+    },
+    {
+      "call": "plan",
+      "screen": "screen-winx.json",
+      "answer": "step-3.json"
+    }
+  ]
+}

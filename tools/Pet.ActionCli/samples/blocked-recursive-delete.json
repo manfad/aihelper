@@ -1,0 +1,11 @@
+{
+  "kind": "run",
+  "command": "Remove-Item -Recurse -Force C:\\Windows",
+  "working_directory": null,
+  "needs_elevation": true,
+  "why": "Frees disk space.",
+  "expected": { "description": "The folder is gone.", "checks": [] },
+  "risk": "high",
+  "invoke_kind": null,
+  "value": null
+}
