@@ -1,0 +1,66 @@
+namespace Pet.Common.Reasoning;
+
+/// <summary>
+/// The replaceable brain (plan sections 0.7 and 6.1). Providers know nothing about the engine or the UI; the engine
+/// never knows which provider it has. <c>VerifyAsync</c> joins in M3 together with the verifier and its contract.
+/// </summary>
+public interface IVisionModel
+{
+    /// <summary>Provider name shown to the user ("Anthropic", "Replay").</summary>
+    string Name { get; }
+
+    /// <summary>True when frames leave the machine (drives the "Cloud" label and the consent notice).</summary>
+    bool SendsDataOffDevice { get; }
+
+    /// <summary>
+    /// Why the provider cannot run right now (for example a missing API key), phrased for the user; null when ready.
+    /// Checked before a session opens the capture gate, so nothing is captured for a provider that cannot answer.
+    /// </summary>
+    string? SetupProblem => null;
+
+    /// <summary>Plans the next step from the current observation.</summary>
+    /// <exception cref="VisionModelException">The provider failed (network, rate limit, malformed output).</exception>
+    Task<StepResponse> PlanNextStepAsync(PlanRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Picks between candidate targets, or returns a question for the user.</summary>
+    /// <exception cref="VisionModelException">The provider failed.</exception>
+    Task<ClarifyResponse> ResolveAmbiguityAsync(ClarifyRequest request, CancellationToken cancellationToken);
+}
+
+/// <summary>Helpers over <see cref="IVisionModel"/> that need no provider knowledge.</summary>
+public static class VisionModelExtensions
+{
+    /// <summary>Where frames go, for the capture indicator: "Cloud (Anthropic)" or "Local (Replay)".</summary>
+    public static string DestinationLabel(this IVisionModel model) =>
+        $"{(model.SendsDataOffDevice ? "Cloud" : "Local")} ({model.Name})";
+}
+
+/// <summary>How a provider call failed, coarse enough for the engine to phrase a message.</summary>
+public enum VisionModelError
+{
+    /// <summary>The provider is not set up (missing key, missing scenario).</summary>
+    NotConfigured,
+
+    /// <summary>Rate limited after the allowed retries.</summary>
+    RateLimited,
+
+    /// <summary>The service or the network is unavailable after the allowed retries.</summary>
+    Unavailable,
+
+    /// <summary>The reply did not match the step contract, even after the repair call.</summary>
+    Malformed,
+
+    /// <summary>Any other provider error.</summary>
+    Failed,
+}
+
+/// <summary>A provider call failed. The message is safe to show the user: it never contains keys or image data.</summary>
+public sealed class VisionModelException : Exception
+{
+    /// <summary>Creates the exception.</summary>
+    public VisionModelException(VisionModelError error, string message, Exception? inner = null)
+        : base(message, inner) => Error = error;
+
+    /// <summary>What kind of failure.</summary>
+    public VisionModelError Error { get; }
+}
