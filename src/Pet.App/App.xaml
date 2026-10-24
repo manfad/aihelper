@@ -50,5 +50,33 @@
             <Setter Property="Background" Value="{StaticResource AccentBrush}" />
             <Setter Property="Margin" Value="6,0,0,0" />
         </Style>
+
+        <!-- Settings window: group headings, field labels, help notes and fields. -->
+        <Style x:Key="SettingsHeading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,14,0,6" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        </Style>
+        <Style x:Key="SettingsLabel" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,6,0,2" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        </Style>
+        <Style x:Key="SettingsNote" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,2,0,4" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{StaticResource MutedInkBrush}" />
+        </Style>
+        <Style x:Key="SettingsField" TargetType="Control">
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Padding" Value="4,3" />
+            <Setter Property="MinWidth" Value="240" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style x:Key="SettingsCheck" TargetType="CheckBox">
+            <Setter Property="Margin" Value="0,6,0,2" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        </Style>
     </Application.Resources>
 </Application>

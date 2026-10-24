@@ -25,9 +25,11 @@ public sealed partial class ShellViewModel
     [NotifyCanExecuteChangedFor(nameof(ScanNowCommand), nameof(PauseCommand), nameof(TogglePauseCommand), nameof(StopCommand))]
     private bool _isScanning;
 
-    /// <summary>Whether the last scan result is drawn on screen. Session-only.</summary>
+    /// <summary>Persisted: whether the last scan result is drawn on screen.</summary>
     [ObservableProperty]
     private bool _isDebugOverlayOn = true;
+
+    partial void OnIsDebugOverlayOnChanged(bool value) => _settings.Update(s => s with { ShowDebugOverlay = value });
 
     /// <summary>Persisted: also write each scan's redacted frame and model to the frames folder. Off by default.</summary>
     [ObservableProperty]

@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Pet.Common.Perception;
 using Pet.Common.Reasoning;
+using Pet.Common.Settings;
 using Pet.Engine;
 
 namespace Pet.App.ViewModels;
@@ -211,9 +213,21 @@ public sealed partial class ShellViewModel
     /// Starts <paramref name="text"/> as a new task, replacing any session: first the consent window when the provider
     /// sends frames off the device and the user has not agreed yet (declining starts nothing and captures nothing).
     /// </summary>
-    private bool BeginTask(string text)
+    private bool BeginTask(string text, bool scopeChosen = false)
     {
         LastAsk = text;
+        if (!scopeChosen && !SessionState.IsSessionLive() && _settings.Current.DefaultScope == DefaultScope.AskEveryTime)
+        {
+            // "Ask every time" (settings): choose what to watch first, then start.
+            ClearStep();
+            Reply = "What should I watch for this task?";
+            ShowChoices(
+                ("Screen", () => { Scope = Scope.WholeScreen; BeginTask(text, scopeChosen: true); }),
+                ("Pick window", () => _ = PickThenBeginAsync(text, () => _scopePicker.PickWindowAsync())),
+                ("Draw region", () => _ = PickThenBeginAsync(text, () => _scopePicker.DrawRegionAsync())));
+            return true;
+        }
+
         if (_consent.IsNeeded)
         {
             _ = AskConsentThenStartAsync(text);
@@ -221,6 +235,19 @@ public sealed partial class ShellViewModel
         }
 
         return StartTask(text);
+    }
+
+    private async Task PickThenBeginAsync(string text, Func<Task<Pet.Common.Perception.Scope?>> pick)
+    {
+        if (await pick() is { } picked)
+        {
+            Scope = picked;
+            BeginTask(text, scopeChosen: true);
+        }
+        else
+        {
+            Reply = "Okay, nothing started. Ask again when you're ready.";
+        }
     }
 
     private async Task AskConsentThenStartAsync(string text)

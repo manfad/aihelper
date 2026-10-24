@@ -12,6 +12,7 @@ using Pet.App.Interop;
 using Pet.App.Pickers;
 using Pet.App.ViewModels;
 using Pet.App.Views;
+using Pet.App.Views.Settings;
 using Pet.Common.Geometry;
 using Pet.Common.Reasoning;
 using Pet.Common.Settings;
@@ -63,6 +64,8 @@ internal sealed class PetShell : IDisposable
     private CancellationTokenSource? _homeTrip;
     private FullscreenWatcher? _fullscreen;
     private readonly FocusEvents _focusEvents;
+    private readonly AuditFile _auditFile;
+    private SettingsWindow? _settingsWindow;
     private TaskbarIcon? _tray;
     private bool _providerStale;
     private PixelRect? _typingTarget;
@@ -94,13 +97,14 @@ internal sealed class PetShell : IDisposable
         var frames = new DebugFrameStore(DebugFrameStore.DefaultFolder);
         var transcript = new SessionTranscript(SessionTranscript.DefaultFolder, () => settings.Current.SaveDebugFrames);
         var audit = new AuditLog(AuditLog.DefaultPath);
+        _auditFile = new AuditFile(audit);
         var services = new ShellServices(
             new ScopePickers(CreatePickerOverlay, Dispatcher.CurrentDispatcher),
             new DebugScanService(gate, reader, settings, _debugOverlay, frames, OwnWindowRects),
             frames,
             transcript,
             new ConsentPrompt(settings, () => _provider),
-            new AuditFile(audit));
+            _auditFile);
         _screenEvents = new ScreenEvents(
             tracker,
             detector,
@@ -217,6 +221,7 @@ internal sealed class PetShell : IDisposable
 
         // A provider change in Settings applies to the next session: built again once no session exists.
         settings.Changed += OnSettingsChanged;
+        vm.SettingsRequested += (_, _) => OpenSettings();
         _engine.StateChanged += (_, e) =>
         {
             if (e.Current == SessionState.Idle)
@@ -269,6 +274,7 @@ internal sealed class PetShell : IDisposable
         _tray?.Dispose();
         _homeTrip?.Cancel();
         _homeTrip?.Dispose();
+        _settingsWindow?.Close();
         _guidanceWindow.Close();
         _debugWindow.Close();
         _bubble.Close();
@@ -306,6 +312,21 @@ internal sealed class PetShell : IDisposable
         [.. Windows.Where(w => w.IsVisible).Select(w => NativeWindow.GetRect(NativeWindow.HandleOf(w)))];
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => Sync();
+
+    /// <summary>Opens the settings window, or brings the open one forward.</summary>
+    private void OpenSettings()
+    {
+        if (_settingsWindow is { } open)
+        {
+            open.Activate();
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow(new SettingsContext(_settings, _vm, _auditFile));
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
 
     private void OnSettingsChanged(object? sender, SettingsChangedEventArgs e)
     {
