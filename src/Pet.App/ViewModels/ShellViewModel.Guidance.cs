@@ -89,12 +89,14 @@ public sealed partial class ShellViewModel
         SessionState.Clarifying => "Type your answer…",
         SessionState.Confused => "Tell me what you see, or ask again…",
         SessionState.Waiting or SessionState.Verifying => "Tell me how it's going, or /task for something new…",
+        SessionState.Proposing => "Type a note to send with Deny, or /task for something new…",
+        SessionState.Acting => "Running it… press Stop on the card to end it",
         _ => "Ask me for help…",
     };
 
     private bool CanAdvance => SessionState is SessionState.Waiting or SessionState.Moving or SessionState.Verifying;
 
-    private bool CanGoBack => SessionState.IsRunning() && SessionState != SessionState.Planning;
+    private bool CanGoBack => SessionState.IsRunning() && SessionState is not (SessionState.Planning or SessionState.Acting);
 
     private bool CanSayNotThere => SessionState is SessionState.Waiting or SessionState.Verifying or SessionState.Clarifying or SessionState.Confused;
 
@@ -123,6 +125,7 @@ public sealed partial class ShellViewModel
             WatchingStopped?.Invoke(this, EventArgs.Empty);
         };
         AttachChoices();
+        AttachActions();
     }
 
     /// <summary>A one-off note from the shell (for example a character that could not be loaded), shown above the card for a while.</summary>
@@ -230,6 +233,16 @@ public sealed partial class ShellViewModel
 
             _engine.Answer(text);
             return true;
+        }
+
+        if (SessionState is SessionState.Proposing or SessionState.Acting)
+        {
+            // Typing never decides an offered action (Allow is a click on the card) and never starts a task by accident;
+            // the text stays in the box (a note typed now goes with Deny).
+            ShowFeedback(SessionState == SessionState.Proposing
+                ? "Choose on the card first: Allow, Edit, Deny or Do it by hand. A note typed here goes with Deny."
+                : "I'm running it now. Press Stop on the card to end it.", RerouteShownFor);
+            return false;
         }
 
         return BeginTask(text);

@@ -66,4 +66,11 @@ public static class SessionStateExtensions
     /// detection samples and single-element lookups), under <see cref="GuidanceEngine.WatchDestination"/>.
     /// </summary>
     public static bool WatchesLocally(this SessionState state) => state == SessionState.Waiting;
+
+    /// <summary>
+    /// True while a step is shown and pointed at: the user works on it (Waiting), the pet checks it (Verifying), or the
+    /// pet offers or runs its action (Proposing, Acting). The ring and the step card stay up in these states.
+    /// </summary>
+    public static bool ShowsStep(this SessionState state) =>
+        state is SessionState.Waiting or SessionState.Verifying or SessionState.Proposing or SessionState.Acting;
 }

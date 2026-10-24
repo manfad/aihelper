@@ -150,7 +150,8 @@ internal sealed class PetShell : IDisposable
                 gate,
                 _screenEvents,
                 transcript,
-                Privacy: privacy),
+                Privacy: privacy,
+                Actions: new ActionsHost(settings, scanner, audit).Current),
             ui);
         var vm = new ShellViewModel(_engine, settings, gate, services);
         _vm = vm;
@@ -196,6 +197,9 @@ internal sealed class PetShell : IDisposable
         // Guidance: the ring follows the engine's step; the pet goes home when a session ends.
         _guidanceOverlay.Changed += (_, _) => Sync();
         _engine.StepReady += (_, e) => ShowTarget(e.Target, withArrow: true);
+
+        // An offered action needs a decision on the card: show the bubble (without taking focus from the user's app).
+        _engine.ActionProposed += (_, _) => PeekBubble();
 
         // Redaction keeps the edit box of a "type" step readable, so the step can be checked.
         _engine.StepReady += (_, e) => _typingTarget = e.Step.Action == StepAction.Type ? e.Target : null;
@@ -544,7 +548,7 @@ internal sealed class PetShell : IDisposable
     private void OnPetDropped()
     {
         _petPlacement.Commit();
-        if (_engine.State is SessionState.Waiting or SessionState.Verifying && _guidanceOverlay.Target is { } target)
+        if (_engine.State.ShowsStep() && _guidanceOverlay.Target is { } target)
         {
             _director.CancelPointing();
             ShowTarget(target, withArrow: false);
@@ -553,8 +557,8 @@ internal sealed class PetShell : IDisposable
 
     private void OnSessionStateChanged(SessionState previous, SessionState current)
     {
-        // The ring stays while the user works on the step and while the pet checks it.
-        if (current is not (SessionState.Waiting or SessionState.Verifying))
+        // The ring stays while the user works on the step, while the pet checks it, and while it offers or runs its action.
+        if (!current.ShowsStep())
         {
             _guidanceOverlay.Clear();
         }

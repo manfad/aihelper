@@ -27,6 +27,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Pet.Actions\Pet.Actions.csproj" />
     <ProjectReference Include="..\Pet.Common\Pet.Common.csproj" />
     <ProjectReference Include="..\Pet.Engine\Pet.Engine.csproj" />
     <ProjectReference Include="..\Pet.Perception\Pet.Perception.csproj" />
