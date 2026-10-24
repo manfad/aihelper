@@ -18,6 +18,12 @@ public sealed partial class ShellViewModel
     private static readonly TimeSpan CelebrationShownFor = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan RerouteShownFor = TimeSpan.FromSeconds(8);
 
+    /// <summary>Typed while a session runs, this prefix starts a new task instead of adding a note.</summary>
+    private const string TaskPrefix = "/task ";
+
+    /// <summary>Openings that read like a new request; while a session runs they ask before starting one.</summary>
+    private static readonly string[] NewTaskOpenings = ["help me", "how do i", "show me"];
+
     private string? _pendingTask;
     private CancellationTokenSource? _feedbackTimer;
     private bool _feedbackSticky;
@@ -68,7 +74,7 @@ public sealed partial class ShellViewModel
     {
         SessionState.Clarifying => "Type your answer…",
         SessionState.Confused => "Tell me what you see, or ask again…",
-        SessionState.Waiting or SessionState.Verifying => "Tell me how it's going, or press Done…",
+        SessionState.Waiting or SessionState.Verifying => "Tell me how it's going, or /task for something new…",
         _ => "Ask me for help…",
     };
 
@@ -165,18 +171,39 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// A question pending or a step in progress: the text goes to the engine (an answer, or what the user says about the
-    /// step). Otherwise it starts a new task (after consent, for cloud). Stop ends a session to ask for something else.
+    /// "/task &lt;text&gt;" always starts a new task. Otherwise, with a question pending or a step in progress, the text goes
+    /// to the engine (an answer, or what the user says about the step), unless it reads like a new request ("help me",
+    /// "how do I", "show me"): then one chip asks "Start a new task?" (Yes / Add as note). With no session it starts a new
+    /// task (after consent, for cloud).
     /// </summary>
     /// <returns>True when the text was taken.</returns>
     private bool Submit(string text)
     {
+        if (text.StartsWith(TaskPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var task = text[TaskPrefix.Length..].Trim();
+            return task.Length > 0 && BeginTask(task);
+        }
+
         if (SessionState is SessionState.Clarifying or SessionState.Confused or SessionState.Waiting or SessionState.Verifying)
         {
+            if (NewTaskOpenings.Any(opening => text.StartsWith(opening + " ", StringComparison.OrdinalIgnoreCase)))
+            {
+                ShowFeedback("Start a new task?", null);
+                ShowChoices(("Yes", () => BeginTask(text)), ("Add as note", () => _engine.Answer(text)));
+                return true;
+            }
+
             _engine.Answer(text);
             return true;
         }
 
+        return BeginTask(text);
+    }
+
+    /// <summary>Starts <paramref name="text"/> as a new task, replacing any session (after consent, for cloud).</summary>
+    private bool BeginTask(string text)
+    {
         LastAsk = text;
         var model = _engine.Model;
         if (model.SetupProblem is null && model.SendsDataOffDevice && !_settings.Current.CloudConsent.GetValueOrDefault(model.Name))
