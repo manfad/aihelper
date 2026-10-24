@@ -62,8 +62,10 @@ internal sealed class PetShell : IDisposable
     private readonly List<IDisposable> _behaviours = [];
     private CancellationTokenSource? _homeTrip;
     private FullscreenWatcher? _fullscreen;
+    private readonly FocusEvents _focusEvents;
     private TaskbarIcon? _tray;
     private bool _providerStale;
+    private PixelRect? _typingTarget;
 
     /// <summary>Builds the engine, the view model and every surface; nothing is shown until <see cref="Start"/>.</summary>
     /// <param name="settings">Persisted settings.</param>
@@ -78,7 +80,7 @@ internal sealed class PetShell : IDisposable
         SettingsStore settings,
         CaptureGate gate,
         ScreenReader reader,
-        IUiTreeScanner scanner,
+        UiaScanner scanner,
         WindowTracker tracker,
         ChangeDetector detector,
         FallbackScreenCapture capture,
@@ -117,7 +119,10 @@ internal sealed class PetShell : IDisposable
         _mover = new PetMover(_pet, _clickThrough, BubbleSize);
 
         // The engine runs on this (UI) thread's context, so its events arrive where the view model lives.
-        var observer = new ScreenObserver(reader, scanner, settings, () => _vm!.Scope, OwnWindowRects);
+        var observer = new ScreenObserver(reader, scanner, settings, () => _vm!.Scope, OwnWindowRects, () => _typingTarget);
+        var ui = new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher);
+        _focusEvents = new FocusEvents(ui);
+        var privacy = new PrivacySensor(tracker, _focusEvents, scanner, gate, () => ExclusionList.From(settings.Current.Exclusions));
         _engine = new GuidanceEngine(
             new GuidanceServices(
                 // Debug recording outermost; nothing reaches the provider without consent; every upload is audited
@@ -131,8 +136,9 @@ internal sealed class PetShell : IDisposable
                 _mover,
                 gate,
                 _screenEvents,
-                transcript),
-            new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+                transcript,
+                Privacy: privacy),
+            ui);
         var vm = new ShellViewModel(_engine, settings, gate, services);
         _vm = vm;
         _director = new PetAnimationDirector(_sprite, _engine, vm);
@@ -174,6 +180,16 @@ internal sealed class PetShell : IDisposable
         // Guidance: the ring follows the engine's step; the pet goes home when a session ends.
         _guidanceOverlay.Changed += (_, _) => Sync();
         _engine.StepReady += (_, e) => ShowTarget(e.Target, withArrow: true);
+
+        // Redaction keeps the edit box of a "type" step readable, so the step can be checked.
+        _engine.StepReady += (_, e) => _typingTarget = e.Step.Action == StepAction.Type ? e.Target : null;
+        _engine.StateChanged += (_, e) =>
+        {
+            if (e.Current == SessionState.Idle)
+            {
+                _typingTarget = null;
+            }
+        };
         _engine.StateChanged += (_, e) => OnSessionStateChanged(e.Previous, e.Current);
 
         // The transcript says which capture backend served the session, and when it changed (DXGI lost → GDI).
@@ -242,6 +258,7 @@ internal sealed class PetShell : IDisposable
         _vm.PropertyChanged -= OnViewModelChanged;
         _settings.Changed -= OnSettingsChanged;
         _screenEvents.Stop();
+        _focusEvents.Dispose();
         _tracker.Stop();
         _sprite.Dispose();
         foreach (var behaviour in _behaviours)

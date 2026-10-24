@@ -13,4 +13,10 @@ public interface IRedactableFrame
 
     /// <summary>Paints <paramref name="screenRect"/> (screen coordinates, already inside <see cref="Bounds"/>) solid black.</summary>
     void FillBlack(PixelRect screenRect);
+
+    /// <summary>
+    /// Blurs <paramref name="screenRect"/> (screen coordinates, already inside <see cref="Bounds"/>) so text in it cannot be
+    /// read, while the shape of the area (a box, a line of text) stays visible.
+    /// </summary>
+    void Blur(PixelRect screenRect);
 }

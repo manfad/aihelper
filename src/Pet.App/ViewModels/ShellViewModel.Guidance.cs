@@ -112,6 +112,14 @@ public sealed partial class ShellViewModel
 
         // One-off notes (an elevated window) read like a reroute message: shown for a while, the step stays.
         _engine.Notice += (_, e) => ShowFeedback(e.Message, RerouteShownFor);
+
+        // A password field or an excluded app paused the session: say why until the user resumes.
+        _engine.AutoPaused += (_, e) =>
+        {
+            ClearStep();
+            Reply = e.Message;
+            WatchingStopped?.Invoke(this, EventArgs.Empty);
+        };
         AttachChoices();
     }
 
