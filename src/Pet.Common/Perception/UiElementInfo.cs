@@ -9,6 +9,9 @@ namespace Pet.Common.Perception;
 /// </summary>
 public sealed record UiElementInfo
 {
+    /// <summary>Longest edit-box value kept for checks.</summary>
+    public const int MaxValueLength = 256;
+
     /// <summary>Stable id (see <see cref="ElementRef"/>).</summary>
     [JsonPropertyName("id")]
     public ElementRef Id { get; init; }
@@ -48,6 +51,23 @@ public sealed record UiElementInfo
     [JsonIgnore]
     public IReadOnlyList<string> Patterns { get; init; } = [];
 
+    /// <summary>Toggle state for controls with the Toggle pattern: <c>on</c>, <c>off</c> or <c>indeterminate</c>; null otherwise.</summary>
+    [JsonPropertyName("toggle")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ToggleState { get; init; }
+
+    /// <summary>Selection state for controls with the SelectionItem pattern; null otherwise. Written to JSON only when true.</summary>
+    [JsonIgnore]
+    public bool? IsSelected { get; init; }
+
+    /// <summary>
+    /// The value of an edit box or combo box (at most <see cref="MaxValueLength"/> characters; never read for password
+    /// fields). Used only by the local <c>value_equals</c> check: it is never serialized, so it never reaches a model,
+    /// a debug file or a transcript.
+    /// </summary>
+    [JsonIgnore]
+    public string? Value { get; init; }
+
     /// <summary>UIA AutomationId, when the app sets one.</summary>
     [JsonPropertyName("aid")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -65,6 +85,15 @@ public sealed record UiElementInfo
     {
         get => Enabled ? null : false;
         init => Enabled = value ?? true;
+    }
+
+    [JsonInclude]
+    [JsonPropertyName("selected")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    private bool? SelectedJson
+    {
+        get => IsSelected == true ? true : null;
+        init => IsSelected = value;
     }
 
     [JsonInclude]

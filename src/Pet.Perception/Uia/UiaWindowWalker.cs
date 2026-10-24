@@ -148,6 +148,9 @@ internal sealed class UiaWindowWalker
             Focused = node.Focused,
             IsPassword = node.IsPassword,
             Patterns = node.Patterns,
+            ToggleState = node.ToggleState,
+            IsSelected = node.IsSelected,
+            Value = node.Value,
             AutomationId = node.AutomationId.Length > 0 ? node.AutomationId : null,
             HelpText = node.HelpText.Length > 0 && node.HelpText != name ? node.HelpText : null,
         };
