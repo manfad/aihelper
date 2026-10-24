@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Pet.App</RootNamespace>
+    <AssemblyName>Pet.App</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- 2.3.x is the last line that ships a net8.0-windows build. -->
+    <PackageReference Include="H.NotifyIcon.Wpf" Version="2.3.2" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.367">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Pet.Common\Pet.Common.csproj" />
+    <ProjectReference Include="..\Pet.Engine\Pet.Engine.csproj" />
+    <ProjectReference Include="..\Pet.Perception\Pet.Perception.csproj" />
+    <ProjectReference Include="..\Pet.Reasoning\Pet.Reasoning.csproj" />
+    <ProjectReference Include="..\Pet.Privacy\Pet.Privacy.csproj" />
+  </ItemGroup>
+
+</Project>

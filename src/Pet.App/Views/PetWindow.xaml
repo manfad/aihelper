@@ -1,0 +1,17 @@
+<Window x:Class="Pet.App.Views.PetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="aihelper pet"
+        Width="128" Height="128"
+        AllowsTransparency="True"
+        WindowStyle="None"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        ResizeMode="NoResize"
+        WindowStartupLocation="Manual">
+    <!-- Only painted (non-transparent) pixels of the sprite are hit-testable: the layered window
+         lets clicks on fully transparent pixels fall through to whatever is below. -->
+    <ContentPresenter x:Name="SpriteHost" />
+</Window>
