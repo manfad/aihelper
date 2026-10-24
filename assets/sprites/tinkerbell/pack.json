@@ -1,0 +1,13 @@
+{
+  "_comment": "Optional. The theme this character suggests (Settings > Pet > Use its theme) and its default options; the user's choices in Settings > Pet win. \"tinkerbell (pack)\" is this folder's own theme.json.",
+  "theme": "tinkerbell (pack)",
+  "defaults": {
+    "blinkRate": "Normal",
+    "variantSeconds": 30,
+    "heartsOnClick": true,
+    "poutOnClicks": true,
+    "hoverReaction": true,
+    "chatterMinutes": 20,
+    "pointingHand": "Auto"
+  }
+}

@@ -135,6 +135,10 @@ visual and every box in the checklist is unverified until you work through it.
 - `â€¦ check assets/sprites/musume` now also lists `pack.json` (theme musume and its defaults) and ends with `PASS`. A
   folder with a broken `pack.json` fails the check; a `theme.json` with bad values lists each repair and readability
   warning.
+- `… check assets/sprites/tinkerbell` ends with `PASS: 0 errors, 0 warnings.` and lists `pack.json` (theme
+  `tinkerbell (pack)`) and `theme.json reads (light); listed as "tinkerbell (pack)"`; `… theme-sheet
+  assets/sprites/tinkerbell/theme.json --out %TEMP%\aihelper-themes\tinkerbell.png` prints `0 repaired, 0 readability
+  warnings` (leaf-green accent, gold ring and arrow, ivory surfaces, dark green ink).
 
 ### Appearance checklist (Pet.App)
 
@@ -175,7 +179,7 @@ visual and every box in the checklist is unverified until you work through it.
 
 - [ ] Settings â†’ Pet: Open packs folder opens `%LOCALAPPDATA%\aihelper\sprites\` (created if missing).
 - [ ] Import packâ€¦: choose a copy of `assets\sprites\musume` renamed `musume2`: it is copied (images, JSON, licence and
-  attribution only), selected and shown at once; Remove is enabled for it and disabled for musume and Placeholder.
+  attribution only), selected and shown at once; Remove is enabled for it and disabled for musume, tinkerbell and Placeholder.
   Import a folder without `idle.png`: "Not imported: idle.png is missing â€¦". Import the same folder twice: the second
   becomes `musume2-2`.
 - [ ] Remove (asks first) deletes the folder; if it was the current character the pet switches to musume.
@@ -284,6 +288,12 @@ work through them.
   states facing left, the reactions (hover, click, pout, drag both ways, drop) and S / M / L. Look for: the pointing
   arrow starting at the raised hand on both sides; the "?" and Z never mirrored; the think bubble's puffs leading to the
   head; the celebrate hop inside the square; the heart above the head.
+- Tinker Bell, the second built-in character (art drawn in code, `… draw tinkerbell --out assets/sprites/tinkerbell`
+  regenerates it): `… check assets/sprites/tinkerbell` ends with `PASS: 0 errors, 0 warnings.`, 12 images 448x448,
+  Listening `happy.png` (+1 variant, happy 75 %, happy_wink 25 %), Pointing `pointing_right.png` (not mirrored; the
+  hand anchor is the fingertip). `… sheet assets/sprites/tinkerbell --out %TEMP%\aihelper-sprites\tinkerbell-sheet.png`:
+  the same fairy in every cell, wings visible around her, the arrow starting at the fingertip on both sides, the sweat
+  drop and "?" by her left ear, no sparkles while dozing.
 
 ### M6 checklist (Pet.App)
 
@@ -323,7 +333,7 @@ Reactions:
 
 Character setting and sizes:
 
-- [ ] Settings â†’ Pet â†’ Character lists Placeholder and musume, with a live strip of all states and the credits note.
+- [ ] Settings â†’ Pet â†’ Character lists Placeholder, musume and tinkerbell, with a live strip of all states and the credits note.
       Switching applies to the pet at once, in both directions.
 - [ ] Rename `idle.png` in the app's `assets\sprites\musume` (bin folder) and restart: the placeholder shows and the
       bubble says why. Restore it.

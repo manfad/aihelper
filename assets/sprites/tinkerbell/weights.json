@@ -1,0 +1,5 @@
+{
+  "_note": "How often each image appears; the key is the file name without extension. Unlisted images weigh 1. Written by Pet.SpriteCli draw.",
+  "happy": 3,
+  "happy_wink": 1
+}
