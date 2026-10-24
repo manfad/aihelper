@@ -32,6 +32,18 @@ public enum SessionState
 
     /// <summary>The user paused; capture and sensors are torn down. Resume returns to the state it interrupted.</summary>
     Paused,
+
+    /// <summary>
+    /// The step carries an action the pet offers to perform (M7, plan section 5.6): the step and the approval card are
+    /// shown and the pet waits for Allow, Edit, Deny or "Do it by hand". Nothing is captured and nothing runs.
+    /// </summary>
+    Proposing,
+
+    /// <summary>
+    /// The user approved the exact action and it runs (M7): the capture gate stays closed, output is streamed to the card,
+    /// and Pause or Stop cancel it. Afterwards the step is verified (capture allowed again in Verifying).
+    /// </summary>
+    Acting,
 }
 
 /// <summary>Questions about <see cref="SessionState"/> that the shell and the gate logic share.</summary>
@@ -54,4 +66,11 @@ public static class SessionStateExtensions
     /// detection samples and single-element lookups), under <see cref="GuidanceEngine.WatchDestination"/>.
     /// </summary>
     public static bool WatchesLocally(this SessionState state) => state == SessionState.Waiting;
+
+    /// <summary>
+    /// True while a step is shown and pointed at: the user works on it (Waiting), the pet checks it (Verifying), or the
+    /// pet offers or runs its action (Proposing, Acting). The ring and the step card stay up in these states.
+    /// </summary>
+    public static bool ShowsStep(this SessionState state) =>
+        state is SessionState.Waiting or SessionState.Verifying or SessionState.Proposing or SessionState.Acting;
 }

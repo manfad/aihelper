@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows.Automation;
 using Pet.Common.Perception;
+using Pet.Common.Reasoning;
 using Pet.Perception.Desktop;
 using Pet.Perception.Interop;
 using Pet.Privacy;
@@ -16,6 +17,7 @@ namespace Pet.Perception.Uia;
 public sealed class UiaScanner : IUiTreeScanner, IDisposable
 {
     private static readonly TimeSpan LocateTimeout = TimeSpan.FromSeconds(1.5);
+    private static readonly TimeSpan OperateTimeout = TimeSpan.FromSeconds(5);
     private const int MaxScrollAncestors = 20;
 
     private static readonly Condition VerticalScrollBar = new AndCondition(
@@ -82,13 +84,37 @@ public sealed class UiaScanner : IUiTreeScanner, IDisposable
     /// <inheritdoc />
     public void Dispose() => _thread.Dispose();
 
-    private UiElementLocation? Locate(ElementRef element, nint window, CancellationToken token)
+    /// <summary>
+    /// Operates one element of the last scan for an approved invoke action (M7): finds it by its stable id (the same
+    /// single-element lookup as <see cref="LocateAsync"/>) and calls InvokePattern.Invoke, TogglePattern.Toggle or
+    /// ValuePattern.SetValue on it. Never synthetic mouse or keyboard input. It runs on the UI Automation thread without a
+    /// capture permit: nothing is captured and nothing read here goes to a model. Fails cleanly (a result with a problem,
+    /// no exception) when the element is gone, disabled, read-only, a password field (for SetValue), or lacks the pattern.
+    /// </summary>
+    /// <param name="element">The element's stable id.</param>
+    /// <param name="window">The top-level window it lives in (walked once when the element is not remembered).</param>
+    /// <param name="kind">Which pattern to use.</param>
+    /// <param name="value">The text for <see cref="InvokeKind.SetValue"/>; ignored otherwise.</param>
+    /// <param name="cancellationToken">Stops waiting (the call itself cannot be taken back once made).</param>
+    /// <exception cref="TimeoutException">The app did not answer in time.</exception>
+    public async Task<UiOperationResult> OperateAsync(ElementRef element, nint window, InvokeKind kind, string? value, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var operation = _thread.Run(() => Operate(element, window, kind, value, cancellationToken));
+        return await operation.WaitAsync(OperateTimeout, cancellationToken).ConfigureAwait(false);
+    }
+
+    private UiElementLocation? Locate(ElementRef element, nint window, CancellationToken token) =>
+        Find(element, window, token) is { } found ? UiaNode.CurrentLocation(found) : null;
+
+    /// <summary>The live element for <paramref name="element"/>: remembered from the last scan, else found by walking its window.</summary>
+    private AutomationElement? Find(ElementRef element, nint window, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         _walker ??= new UiaWindowWalker();
-        if (_walker.Seen.TryGetValue(element, out var remembered) && UiaNode.CurrentLocation(remembered) is { } location)
+        if (_walker.Seen.TryGetValue(element, out var remembered) && UiaNode.CurrentLocation(remembered) is not null)
         {
-            return location;
+            return remembered;
         }
 
         // Not remembered (or its provider dropped it): walk that one window deeply and look for the id.
@@ -98,9 +124,85 @@ public sealed class UiaScanner : IUiTreeScanner, IDisposable
             return null;
         }
 
-        var walk = _walker.Walk(target, deep: true, target.Rect, Limits, token);
-        return walk.Elements.FirstOrDefault(e => e.Id == element) is { } found ? new UiElementLocation(found.Rect, found.Offscreen) : null;
+        _walker.Walk(target, deep: true, target.Rect, Limits, token);
+        return _walker.Seen.TryGetValue(element, out var found) && UiaNode.CurrentLocation(found) is not null ? found : null;
     }
+
+    private UiOperationResult Operate(ElementRef id, nint window, InvokeKind kind, string? value, CancellationToken token)
+    {
+        if (Find(id, window, token) is not { } element)
+        {
+            return UiOperationResult.Failed("The control is no longer on screen.");
+        }
+
+        try
+        {
+            var current = element.Current;
+            if (current.ProcessId == Environment.ProcessId)
+            {
+                return UiOperationResult.Failed("That control belongs to the pet itself.");
+            }
+
+            if (!current.IsEnabled)
+            {
+                return UiOperationResult.Failed("The control is disabled right now.");
+            }
+
+            token.ThrowIfCancellationRequested();
+            switch (kind)
+            {
+                case InvokeKind.Toggle:
+                    if (!element.TryGetCurrentPattern(TogglePattern.Pattern, out var togglePattern) || togglePattern is not TogglePattern toggle)
+                    {
+                        return UiOperationResult.Failed("The control cannot be switched on or off.");
+                    }
+
+                    toggle.Toggle();
+                    return UiOperationResult.Done($"Toggled; it is now {Describe(toggle.Current.ToggleState)}.");
+                case InvokeKind.SetValue:
+                    if (current.IsPassword)
+                    {
+                        return UiOperationResult.Failed("The pet never types into password fields.");
+                    }
+
+                    if (!element.TryGetCurrentPattern(ValuePattern.Pattern, out var valuePattern) || valuePattern is not ValuePattern edit)
+                    {
+                        return UiOperationResult.Failed("The control does not take text.");
+                    }
+
+                    if (edit.Current.IsReadOnly)
+                    {
+                        return UiOperationResult.Failed("The control is read-only.");
+                    }
+
+                    edit.SetValue(value ?? string.Empty);
+                    return UiOperationResult.Done("The text was entered.");
+                default:
+                    if (!element.TryGetCurrentPattern(InvokePattern.Pattern, out var invokePattern) || invokePattern is not InvokePattern invoke)
+                    {
+                        return UiOperationResult.Failed("The control cannot be clicked through UI Automation.");
+                    }
+
+                    invoke.Invoke();
+                    return UiOperationResult.Done("Clicked.");
+            }
+        }
+        catch (ElementNotEnabledException)
+        {
+            return UiOperationResult.Failed("The control is disabled right now.");
+        }
+        catch (Exception ex) when (UiaNode.IsGone(ex))
+        {
+            return UiOperationResult.Failed("The control went away before it could be operated.");
+        }
+    }
+
+    private static string Describe(ToggleState state) => state switch
+    {
+        ToggleState.On => "on",
+        ToggleState.Off => "off",
+        _ => "in between",
+    };
 
     /// <summary>Walks up from the remembered element to the first scrollable ancestor and looks for its vertical scroll bar.</summary>
     private UiScrollTarget? FindScrollTarget(ElementRef element, CancellationToken token)

@@ -1,0 +1,20 @@
+{
+  "monitor": {"w":1920,"h":1080,"dpi":96},
+  "scope": {"kind":"screen"},
+  "area": [0,0,1920,1080],
+  "foreground": {"hwnd":"0x10020","title":"Program Manager","process":"explorer"},
+  "windows": [
+    {"id":"w1","hwnd":"0x10010","title":"","process":"explorer","pid":4120,"class":"Shell_TrayWnd","rect":[0,1032,1920,1080],"z":0, "elements": [
+      {"id":"e7a00001","type":"Button","name":"Start","rect":[840,1036,880,1076],"patterns":["Invoke"]},
+      {"id":"e7a00002","type":"Button","name":"Search","rect":[884,1036,924,1076],"patterns":["Invoke"]},
+      {"id":"e7a00003","type":"Button","name":"Task View","rect":[928,1036,968,1076],"patterns":["Invoke"]},
+      {"id":"e7a00004","type":"Button","name":"File Explorer - 1 running window","rect":[972,1036,1012,1076],"patterns":["Invoke"]},
+      {"id":"e7a00006","type":"Button","name":"Clock 10:42 AM","rect":[1800,1036,1900,1076],"patterns":["Invoke"]}
+    ]},
+    {"id":"w2","hwnd":"0x10020","title":"Program Manager","process":"explorer","pid":4120,"class":"Progman","rect":[0,0,1920,1080],"z":1,"foreground":true,"deep":true, "elements": [
+      {"id":"e7a00101","type":"ListItem","name":"Recycle Bin","rect":[10,10,86,96],"patterns":["Select","Invoke"]}
+    ]}
+  ],
+  "capturedAt": "2026-10-24T10:42:00+00:00",
+  "scanMs": 170
+}

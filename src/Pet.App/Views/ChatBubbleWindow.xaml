@@ -34,6 +34,9 @@
                                Detail="{Binding StepExpected}"
                                Note="{Binding StepWhy}" />
 
+            <!-- The approval card (M7): composed beside the step card, never inside it. -->
+            <controls:ActionCard DataContext="{Binding ActionCard}" />
+
             <!-- Copy chips: one plain button each, beside the card (never inside it, never inside another button). -->
             <ItemsControl Margin="0,8,0,0"
                           ItemsSource="{Binding CopyChips}"
@@ -83,6 +86,7 @@
                 <Button Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Skip" ToolTip="Skip this step" Command="{Binding SkipCommand}" />
                 <Button Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Back" ToolTip="Go back a step" Command="{Binding BackCommand}" />
                 <Button Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="It's not there" ToolTip="Type a note first if you like, then press this" Command="{Binding NotThereCommand}" />
+                <Button Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Do it for me" ToolTip="Let the pet operate the highlighted control (you approve it first)" Command="{Binding DoItForMeCommand}" Visibility="{Binding CanDoItForMe, Converter={StaticResource VisibleWhenTrue}}" />
             </WrapPanel>
 
             <!-- Scope toggle (plan section 1): a plain button that opens its menu; the label is the current scope. -->

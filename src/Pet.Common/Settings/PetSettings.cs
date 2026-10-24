@@ -91,6 +91,9 @@ public sealed record PetSettings
     /// <summary>Global hotkeys.</summary>
     public HotkeySettings Hotkeys { get; init; } = new();
 
+    /// <summary>Pet-performed actions (M7): off by default, every action approved in a card.</summary>
+    public ActionsSettings Actions { get; init; } = new();
+
     /// <summary>
     /// The character: <c>Placeholder</c> (the built-in vector figure) or the name of a folder under
     /// <c>&lt;app&gt;\assets\sprites\</c>. A pack that cannot be loaded falls back to the placeholder with a notice.

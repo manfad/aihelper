@@ -53,6 +53,12 @@ public sealed record VerifyRequest
 
     /// <summary>What made the pet look again ("foreground changed", "menu opened", "screen changed", "user pressed Done", "timeout").</summary>
     public required string Trigger { get; init; }
+
+    /// <summary>
+    /// What became of the action the pet ran (or offered) for this step (M7): its decision, exit code and capped output.
+    /// Null when no action was involved.
+    /// </summary>
+    public ActionOutcome? ActionOutcome { get; init; }
 }
 
 /// <summary>The model's verdict on a step.</summary>

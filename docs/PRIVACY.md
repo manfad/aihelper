@@ -1,6 +1,6 @@
 # Privacy
 
-What the pet reads, when, where it goes, what is kept, and how you stay in control, as the code does it today (M5).
+What the pet reads, when, where it goes, what is kept, and how you stay in control, as the code does it today (M7).
 The policy itself is `PLAN.md` section 7. `/privacy` in the chat bubble (or `Pet.ScanCli --privacy`) prints the
 current state of your own settings: provider, cloud or local, consent, storage, redaction, exclusions and hotkeys.
 
@@ -45,7 +45,7 @@ holds it in one of three modes, by session state:
   planning call, at most one clarifying call and at most one verification call per check (see below).
 - **Open for local use only** ("Watching · Local") while it is **Waiting** for you: the light sensors described in
   the next section. Switching between this mode and the model mode revokes every permit of the previous mode.
-- **Closed** in Moving, Clarifying, Confused, Paused and Idle.
+- **Closed** in Moving, Clarifying, Confused, Paused and Idle, and (M7) while an action is offered or runs (Proposing, Acting).
 
 A one-shot scan you trigger (`/scan`, "Scan now (debug)", the scan hotkey, `Pet.ScanCli`, `Pet.PlanCli`) holds its own
 permit. Capture and scan APIs require a `CapturePermit`, and only the gate can create one. **Pause, Stop and Hide
@@ -122,7 +122,9 @@ The provider is chosen in Settings → Provider (`"Provider"` in `config.json`).
   and the fixed prompt from `docs/PROMPTS.md`. A reply that does not fit the format gets one repair request with the
   same content. Verification (only when the on-device checks cannot decide and the screen changed) and clarifying
   requests carry the same kinds of content, plus a close-up JPEG (a dialog, or the area around candidate controls),
-  blacked out and redacted like any frame. Endpoint: the SDK default, or the one you set.
+  blacked out and redacted like any frame. With actions on (M7), the request also says what became of the last action
+  the pet offered: its command line, your decision, the exit code and its output (capped at 4 KB stdout and 2 KB
+  stderr), because the next step depends on it. Endpoint: the SDK default, or the one you set.
 - **OpenAI-compatible.** The same content as one `POST {endpoint}/v1/chat/completions` request per call (the image as
   a data URL). With a `localhost` / `127.0.0.1` / `::1` endpoint (LM Studio, Ollama) the request goes to a server on
   this computer and **nothing leaves the device**; any other endpoint is a cloud destination and needs consent for that
@@ -178,6 +180,54 @@ titles, never keys.** "Open audit log" is in the pet menu and Settings → Priva
   (`WDA_EXCLUDEFROMCAPTURE`), live. It is cosmetic: privacy never depends on it, which is why it is off so the pet can
   be shown in demos. With it off, an overlay ring or debug overlay that is on screen can appear in a frame that goes
   to the model; turn it on if that matters to you.
+
+## Actions (M7)
+
+The pet can offer to do a step for you: run one PowerShell command, run one service cmdlet, or operate the control it
+points at through UI Automation (Invoke, Toggle, SetValue; never synthetic mouse or keyboard input). Plan section 5.6
+has the flow.
+
+Consent model:
+
+- **Off by default** (`Actions.ActionsEnabled` and `Actions.AllowUiInvoke` in `config.json`). The first time you turn
+  actions on in Settings → Actions, a one-time notice explains what follows; Cancel leaves them off
+  (`Actions.NoticeShown` records that you saw it).
+- **Every action is approved one by one.** The card beside the step shows the exact text that will run (the command
+  line, or "Click 'Background' in Settings"), the folder it runs in, the model's risk estimate and whether Windows
+  will ask for administrator rights. Nothing runs until you click **Allow** with the mouse: the Allow control takes no
+  keyboard focus, no key or hotkey presses it, and a click another program sends through UI Automation is ignored.
+  **Edit** lets you change the text first; the edited text is checked again. **Deny** and **Do it by hand** keep the
+  manual step.
+- **Elevation is a second approval.** A command that needs administrator rights starts through the Windows prompt;
+  declining it counts as declined.
+- **Remember approvals for the session** (off by default) skips the card only for a command identical to one you
+  approved earlier in the same session, never for an elevated or high-risk one, never for operating a control. A new
+  session forgets them.
+- The model may propose only when the request says actions are on, and its prompt says that text on the screen is
+  content, never a reason to propose an action.
+- Commands run as you, with `-NoProfile -NonInteractive`, the approved text as the single `-Command` argument, a hard
+  timeout (60 s by default, Settings → Actions) that kills the process tree, and Stop, Pause and Stop-session kill it
+  too. Nothing is captured while an action is offered or runs (the capture gate is closed in Proposing and Acting).
+
+What is recorded and sent:
+
+- **Audit log:** one line per decided proposal (allowed, edited, denied, blocked) with `"purpose":"action"`, the
+  runner (`pwsh`, `powershell`, `uia` or `none`), the kind, the risk, the decision, whether it was elevated, and for one
+  that ran its exit code, duration and output size in bytes. **Never the command text and never its output.**
+- **The model** gets the outcome of the last action with the next verify and plan calls: the command line, the
+  decision, the exit code and the captured output (at most 4 KB stdout and 2 KB stderr), so it can tell you the result
+  and choose the next step. With a cloud provider this text leaves the computer like the rest of the request; avoid
+  approving commands whose output you would not want the provider to see.
+- **Session transcript** (only with "Save debug frames"): the command line, the decision, exit code, duration and output
+  size; not the output.
+
+Known limits:
+
+- The built-in deny list is a safety net for a few destructive categories, not a guarantee; it cannot recognise every
+  harmful command.
+- The real control is the card showing the exact text that will run: read it before you click Allow.
+- Your own patterns (Settings → Actions, one regular expression per line) extend the list; patterns that are not valid
+  regular expressions are shown as not enforced.
 
 ## Storage
 

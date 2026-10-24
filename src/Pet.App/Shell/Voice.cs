@@ -33,6 +33,9 @@ internal sealed class Voice
         "Whenever you're ready: the highlighted control is next.",
     ];
 
+    /// <summary>An action the pet ran failed, timed out or was stopped (the card shows the exit code).</summary>
+    public static readonly IReadOnlyList<string> ActionFailed = ["Hmm, that didn't work.", "That didn't go as planned."];
+
     /// <summary>The user paused.</summary>
     public static readonly IReadOnlyList<string> Paused = ["I'll wait here. Press Resume when you're ready.", "Taking a break. Resume when you like."];
 

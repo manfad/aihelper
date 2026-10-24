@@ -1,0 +1,26 @@
+{
+  "status": "step",
+  "instruction": "Click Terminal, then type Get-Service -Name Spooler and press Enter.",
+  "why": "Get-Service shows whether the Print Spooler is running.",
+  "target": { "kind": "uia", "element_id": "e7a00703", "text": "Terminal", "point": null, "window_id": "w1", "confidence": 0.9 },
+  "action": "click",
+  "action_detail": null,
+  "expected": {
+    "description": "The Print Spooler's status is shown.",
+    "checks": [ { "type": "window_appeared", "name": null, "control_type": null, "text": "PowerShell" } ]
+  },
+  "question": null,
+  "options": [],
+  "progress": { "done": 1, "estimated_total": 3 },
+  "proposal": {
+    "kind": "service",
+    "command": "Get-Service -Name Spooler",
+    "working_directory": null,
+    "needs_elevation": false,
+    "why": "I can check it for you; this only reads the service's status.",
+    "expected": { "description": "The Print Spooler's status is listed.", "checks": [] },
+    "risk": "low",
+    "invoke_kind": null,
+    "value": null
+  }
+}

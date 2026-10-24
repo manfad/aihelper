@@ -11,7 +11,8 @@ namespace Pet.Engine;
 /// The guidance state machine (plan section 5.1): Ask → Planning (observe, one model call) → Locating (resolve, at most
 /// one rescan) → Moving (pet travels) → Waiting (step shown, local sensors only) → Verifying (a short burst of
 /// observations and deterministic checks, then at most one model call) → the next step, a new route, or back to Waiting.
-/// Clarifying waits for an answer; Confused explains what went wrong; Paused tears everything down.
+/// Clarifying waits for an answer; Confused explains what went wrong; Paused tears everything down. Proposing and Acting
+/// (M7) offer the step's action in an approval card and run it once the user approves it (see GuidanceEngine.Actions.cs).
 /// <para>
 /// It knows no WPF, Win32, SDK or perception types: it talks to <see cref="GuidanceServices"/>. It holds the capture gate
 /// open for the model only in Planning, Locating and Verifying, for local use only in Waiting, and closed otherwise; the
@@ -94,7 +95,10 @@ public sealed partial class GuidanceEngine
     /// <summary>Raised after every state transition.</summary>
     public event EventHandler<SessionStateChangedEventArgs>? StateChanged;
 
-    /// <summary>Raised in Waiting: the pet is beside the target and the step can be shown (again when the target moved).</summary>
+    /// <summary>
+    /// Raised in Waiting: the pet is beside the target and the step can be shown (again when the target moved). Also raised
+    /// on entering Proposing, just before <see cref="ActionProposed"/>, so the step is on the card beside the approval.
+    /// </summary>
     public event EventHandler<StepReadyEventArgs>? StepReady;
 
     /// <summary>Raised in Clarifying.</summary>
@@ -177,7 +181,7 @@ public sealed partial class GuidanceEngine
             return;
         }
 
-        _history.Add($"Skipped: {step.Instruction}");
+        _history.Add(StepLine("Skipped", step));
         _lastOutcome = null;
         _ = PlanFromAsync(null, work);
     });
@@ -185,7 +189,7 @@ public sealed partial class GuidanceEngine
     /// <summary>The user wants the previous step: re-plan with that note.</summary>
     public void Back() => Run(() =>
     {
-        if (!State.IsRunning())
+        if (!State.IsRunning() || State == SessionState.Acting)
         {
             return;
         }
@@ -203,7 +207,7 @@ public sealed partial class GuidanceEngine
     /// <param name="note">What the user said, if anything.</param>
     public void NotThere(string? note) => Run(() =>
     {
-        if (!State.IsRunning())
+        if (!State.IsRunning() || State == SessionState.Acting)
         {
             return;
         }
@@ -269,7 +273,7 @@ public sealed partial class GuidanceEngine
             return;
         }
 
-        _resumeTo = State == SessionState.Verifying ? SessionState.Waiting : State;
+        _resumeTo = ResumeStateFor(State);
         CancelWork();
         TransitionTo(SessionState.Paused);
     });
@@ -303,6 +307,9 @@ public sealed partial class GuidanceEngine
             case SessionState.Confused:
                 EnterConfused(_confusion ?? "Something went wrong.");
                 break;
+            case SessionState.Proposing when _offer is { Plan: not null }:
+                TryResumeProposing();
+                break;
             default:
                 StartPlanning();
                 break;
@@ -326,6 +333,7 @@ public sealed partial class GuidanceEngine
     private Task PlanFromAsync(ScreenObservation? reuse, CancellationToken work) => GuardAsync(
         async () =>
         {
+            DiscardOffer();
             _ready = null;
             _question = null;
             _scopeAsk = null;
@@ -361,6 +369,9 @@ public sealed partial class GuidanceEngine
         // Triggers about the previous step are spent; events after the last observation wait in the pending list.
         _triggers.Clear();
         _pixelsChanged = false;
+
+        // The model has seen what became of the previous step's action; this step starts without one.
+        _actionOutcome = null;
         switch (step.Status)
         {
             case StepStatus.Complete:
@@ -373,6 +384,10 @@ public sealed partial class GuidanceEngine
                 EnterClarifying(step.Question ?? step.Instruction, step.Options, candidates: null);
                 return;
         }
+
+        // An action proposal is offered only when it may be (actions on, the policy agrees); otherwise this is a manual step.
+        step = PrepareOffer(step);
+        _step = step;
 
         TransitionTo(SessionState.Locating);
         var (resolution, located) = await ResolveAsync(step, observation, work);
@@ -466,6 +481,7 @@ public sealed partial class GuidanceEngine
     private PlanRequest BuildRequest(ScreenObservation observation)
     {
         var notes = _notes.Concat(_lastOutcome is null ? [] : [_lastOutcome]).ToList();
+        var actions = _services.Actions?.Invoke().Settings;
         return new PlanRequest
         {
             Task = _task,
@@ -475,6 +491,9 @@ public sealed partial class GuidanceEngine
             ScopeLabel = observation.Screen.Scope.Label,
             Locale = Locale,
             LastOutcome = notes.Count == 0 ? null : string.Join(' ', notes),
+            ActionsEnabled = actions?.ActionsEnabled == true,
+            UiInvokeEnabled = actions is { ActionsEnabled: true, AllowUiInvoke: true },
+            ActionOutcome = _actionOutcome,
         };
     }
 
@@ -515,6 +534,14 @@ public sealed partial class GuidanceEngine
             checks = step.Expected.Checks.Select(c => c.Type),
             dialog = _interrupted is not null,
         });
+        if (TakeOffer(step) is { } offer)
+        {
+            // The step comes with an action the pet may perform: the approval card, beside the step.
+            Propose(offer, _ready, raiseStep: true);
+            NoticeElevation(observation.Screen, _target?.Window ?? 0);
+            return;
+        }
+
         TransitionTo(SessionState.Waiting);
         StepReady?.Invoke(this, _ready);
         NoticeElevation(observation.Screen, _target?.Window ?? 0);
@@ -612,6 +639,7 @@ public sealed partial class GuidanceEngine
         ResetWatching();
         ResetResilience();
         ResetScope();
+        ResetActions();
     }
 
     /// <summary>

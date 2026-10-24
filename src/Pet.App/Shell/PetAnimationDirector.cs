@@ -13,8 +13,9 @@ namespace Pet.App.Shell;
 /// The pet's character in one place: maps engine and shell events to animation states (plan section 3.3) and says the
 /// matching line from <see cref="Voice"/> in the step card, both from the same event.
 /// <list type="bullet">
-/// <item>States: Planning / Locating = Thinking, Moving = Moving, Waiting and Verifying = Pointing (the pet keeps still
-/// while the user works and while it checks), Clarifying / Confused = Confused, Paused = Paused. Outside a session:
+/// <item>States: Planning / Locating / Acting = Thinking, Moving = Moving, Waiting, Verifying and Proposing = Pointing (the
+/// pet keeps still while the user works, while it checks, and while it offers an action), Clarifying / Confused =
+/// Confused, Paused = Paused. An action that failed, timed out or was stopped flashes Confused. Outside a session:
 /// thinking while a debug scan runs, otherwise listening (bubble open or pointer over the pet) or idle. Being carried
 /// shows the drag pose whatever else is going on.</item>
 /// <item>Flashes on top, each with its line: Celebrate when a step is verified ("Nice.") or the task is done ("All
@@ -116,6 +117,25 @@ internal sealed class PetAnimationDirector
             _vm.ShowFeedbackLine(e.Message == GuidanceEngine.NudgeText ? _voice.Pick(Voice.Nudge) : e.Message, FeedbackLength.UntilNextState);
         };
 
+        // An action the pet ran (M7): thinking while it runs (the state), confused when it failed, timed out or was
+        // stopped; a success celebrates only once the step is verified (the Celebrate event above).
+        engine.ActionFinished += (_, e) =>
+        {
+            if (e.Outcome.Decision is ActionDecision.Allowed or ActionDecision.Edited && !e.Outcome.Succeeded)
+            {
+                Flash(AnimationState.Confused, ConfusedFor);
+                _vm.ShowFeedbackLine(_voice.Pick(Voice.ActionFailed), FeedbackLength.Long);
+            }
+        };
+        engine.ActionBlocked += (_, e) =>
+        {
+            // A refused edit is explained inside the approval card, which stays open.
+            if (_engine.State != SessionState.Proposing)
+            {
+                _vm.ShowFeedbackLine(e.Reason, FeedbackLength.Long);
+            }
+        };
+
         // A privacy auto-pause says why in the card; the pause line would only repeat it.
         engine.AutoPaused += (_, _) => _vm.ClearFeedbackLine();
         vm.PropertyChanged += OnViewModelChanged;
@@ -161,9 +181,9 @@ internal sealed class PetAnimationDirector
 
     private AnimationState Current => _dragging ? AnimationState.Moving : _engine.State switch
     {
-        SessionState.Planning or SessionState.Locating => AnimationState.Thinking,
+        SessionState.Planning or SessionState.Locating or SessionState.Acting => AnimationState.Thinking,
         SessionState.Moving => AnimationState.Moving,
-        SessionState.Waiting or SessionState.Verifying => _pointingCancelled ? Rest : AnimationState.Pointing,
+        SessionState.Waiting or SessionState.Verifying or SessionState.Proposing => _pointingCancelled ? Rest : AnimationState.Pointing,
         SessionState.Clarifying or SessionState.Confused => AnimationState.Confused,
         SessionState.Paused => _vm.IsScanning ? AnimationState.Thinking : AnimationState.Paused,
         _ => Rest,

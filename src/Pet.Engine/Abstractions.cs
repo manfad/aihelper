@@ -1,6 +1,9 @@
+using Pet.Actions;
+using Pet.Common.Actions;
 using Pet.Common.Geometry;
 using Pet.Common.Perception;
 using Pet.Common.Reasoning;
+using Pet.Common.Settings;
 using Pet.Privacy;
 
 namespace Pet.Engine;
@@ -116,6 +119,31 @@ public sealed class NoSessionTrace : ISessionTrace
     }
 }
 
+/// <summary>
+/// Records one line per decided action proposal (M7): allowed, edited, denied or blocked, with its exit code and size,
+/// never its text or output. Implemented by the shell over the audit log; calls arrive on the engine's context.
+/// </summary>
+public interface IActionAudit
+{
+    /// <summary>Records what became of <paramref name="proposal"/>.</summary>
+    /// <param name="proposal">The proposal as it was decided (the edited text for an edit).</param>
+    /// <param name="plan">What its runner planned, or null when it never got that far.</param>
+    /// <param name="outcome">What became of it.</param>
+    /// <param name="elevated">Whether it asked for administrator rights.</param>
+    void Record(ActionProposal proposal, ActionPlan? plan, ActionOutcome outcome, bool elevated);
+}
+
+/// <summary>
+/// What the engine needs to offer and run actions (M7), for the settings in force: the settings themselves, the safety
+/// policy over them, the one runner registry, and the audit. The engine asks for a fresh value whenever it decides
+/// something, so a settings change applies to the next proposal.
+/// </summary>
+/// <param name="Settings">The actions settings.</param>
+/// <param name="Policy">The safety policy over <paramref name="Settings"/>.</param>
+/// <param name="Runners">The runners, one per kind.</param>
+/// <param name="Audit">Where each decision is recorded.</param>
+public sealed record ActionServices(ActionsSettings Settings, ActionPolicy Policy, ActionRunners Runners, IActionAudit Audit);
+
 /// <summary>Everything the engine talks to, as abstractions.</summary>
 /// <param name="Model">The vision model provider.</param>
 /// <param name="Observer">Reads the screen.</param>
@@ -126,6 +154,7 @@ public sealed class NoSessionTrace : ISessionTrace
 /// <param name="Trace">The session transcript sink (none: discarded).</param>
 /// <param name="Clock">Time source for debounces, bursts and the nudge (default: system time).</param>
 /// <param name="Privacy">Auto-pause sensors: password focus and excluded foreground windows (none: screen models only).</param>
+/// <param name="Actions">Actions for the current settings (M7); none: proposals are always dropped.</param>
 public sealed record GuidanceServices(
     IVisionModel Model,
     IScreenObserver Observer,
@@ -135,4 +164,5 @@ public sealed record GuidanceServices(
     IScreenEvents? Events = null,
     ISessionTrace? Trace = null,
     TimeProvider? Clock = null,
-    IPrivacySensor? Privacy = null);
+    IPrivacySensor? Privacy = null,
+    Func<ActionServices>? Actions = null);

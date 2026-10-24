@@ -105,6 +105,8 @@ public sealed partial class ShellViewModel : ObservableObject
         SessionState.Clarifying => "Question",
         SessionState.Confused => "Hmm…",
         SessionState.Paused => "Paused",
+        SessionState.Proposing => "Your call",
+        SessionState.Acting => "Running…",
         _ => "Idle",
     };
 

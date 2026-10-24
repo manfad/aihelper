@@ -37,6 +37,8 @@ public sealed class PromptBuilder(int screenBudgetBytes = PromptBuilder.DefaultS
             ["area"] = Invariant($"[{area.Left}, {area.Top}, {area.Right}, {area.Bottom}]"),
             ["image_size"] = Invariant($"{request.Image.Size.Width}×{request.Image.Size.Height}"),
             ["last_outcome"] = string.IsNullOrWhiteSpace(request.LastOutcome) ? "(nothing to report)" : request.LastOutcome.Trim(),
+            ["actions"] = Actions(request),
+            ["action_outcome"] = DescribeOutcome(request.ActionOutcome),
         });
     }
 
@@ -67,6 +69,7 @@ public sealed class PromptBuilder(int screenBudgetBytes = PromptBuilder.DefaultS
             ["area"] = Invariant($"[{area.Left}, {area.Top}, {area.Right}, {area.Bottom}]"),
             ["image_size"] = Invariant($"{request.Image.Size.Width}×{request.Image.Size.Height}"),
             ["image_note"] = request.ImageArea is null ? string.Empty : Prompts.VerifyDialogNote,
+            ["action_outcome"] = DescribeOutcome(request.ActionOutcome),
         });
     }
 
@@ -100,6 +103,39 @@ public sealed class PromptBuilder(int screenBudgetBytes = PromptBuilder.DefaultS
             ["image_size"] = Invariant($"{request.Image.Size.Width}×{request.Image.Size.Height}"),
             ["crop_note"] = cropNote,
         });
+    }
+
+    /// <summary>What the planning call may propose (M7), as the user turn says it.</summary>
+    public static string Actions(PlanRequest request) => request switch
+    {
+        { ActionsEnabled: false } => "disabled. Set \"proposal\" to null.",
+        { UiInvokeEnabled: true } => "enabled for run, service and invoke proposals (operating controls is allowed).",
+        _ => "enabled for run and service proposals (operating controls is not allowed: no invoke).",
+    };
+
+    /// <summary>
+    /// What became of the last action proposal, for the model: "(none)", or the outcome's one-line description followed by
+    /// its captured output (already capped by <see cref="ActionOutcome"/>).
+    /// </summary>
+    public static string DescribeOutcome(ActionOutcome? outcome)
+    {
+        if (outcome is null)
+        {
+            return "(none)";
+        }
+
+        var text = new System.Text.StringBuilder(outcome.Describe());
+        if (!string.IsNullOrWhiteSpace(outcome.Stdout))
+        {
+            text.Append("\nstdout:\n").Append(outcome.Stdout.TrimEnd());
+        }
+
+        if (!string.IsNullOrWhiteSpace(outcome.Stderr))
+        {
+            text.Append(outcome.Decision == ActionDecision.Blocked ? "\nreason: " : "\nstderr:\n").Append(outcome.Stderr.TrimEnd());
+        }
+
+        return text.ToString();
     }
 
     private static string Rect(PixelRect r) => Invariant($"[{r.Left}, {r.Top}, {r.Right}, {r.Bottom}]");

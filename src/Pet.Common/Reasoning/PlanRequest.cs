@@ -48,6 +48,18 @@ public sealed record PlanRequest
 
     /// <summary>What happened after the last step (user note, "wants the previous step"), when there is something to say.</summary>
     public string? LastOutcome { get; init; }
+
+    /// <summary>
+    /// True when the user turned actions on (M7): only then may the step carry a run or service proposal. False (the
+    /// default) means the model must set the proposal to null.
+    /// </summary>
+    public bool ActionsEnabled { get; init; }
+
+    /// <summary>True when the user also allows the pet to operate controls (invoke proposals); only with <see cref="ActionsEnabled"/>.</summary>
+    public bool UiInvokeEnabled { get; init; }
+
+    /// <summary>What became of the last action proposal (declined, refused, or its exit code and output), or null.</summary>
+    public ActionOutcome? ActionOutcome { get; init; }
 }
 
 /// <summary>One candidate the user or model can choose between.</summary>

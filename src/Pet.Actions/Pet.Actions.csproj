@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Runners for approved actions (M7): start a process for a command the user approved, with a timeout, output
+       capture and nothing else. No WPF, no Win32 beyond System.Diagnostics.Process. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Pet.Actions</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Pet.Common\Pet.Common.csproj" />
+  </ItemGroup>
+
+</Project>

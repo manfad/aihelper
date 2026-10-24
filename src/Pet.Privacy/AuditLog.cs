@@ -72,6 +72,70 @@ public sealed record AuditEntry
     /// <summary><c>ok</c>, <c>cancelled</c>, or the error kind (<c>RateLimited</c>, <c>Unavailable</c>, …).</summary>
     [JsonPropertyName("outcome")]
     public string Outcome { get; init; } = "ok";
+
+    /// <summary>For an action line (purpose <c>action</c>): run, service or invoke; null for provider calls.</summary>
+    [JsonPropertyName("action")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Action { get; init; }
+
+    /// <summary>For an action line: the proposal's risk (low, medium, high).</summary>
+    [JsonPropertyName("risk")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Risk { get; init; }
+
+    /// <summary>For an action line: allowed, denied, edited or blocked.</summary>
+    [JsonPropertyName("decision")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Decision { get; init; }
+
+    /// <summary>For an action line: whether it asked for administrator rights.</summary>
+    [JsonPropertyName("elevated")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Elevated { get; init; }
+
+    /// <summary>For an action line that ran: the exit code (null when it was killed or never ran).</summary>
+    [JsonPropertyName("exitCode")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ExitCode { get; init; }
+
+    /// <summary>For an action line that ran: how long it ran, milliseconds.</summary>
+    [JsonPropertyName("durationMs")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? DurationMs { get; init; }
+
+    /// <summary>For an action line that ran: bytes of output it produced (never the output itself).</summary>
+    [JsonPropertyName("outputBytes")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? OutputBytes { get; init; }
+
+    /// <summary>
+    /// One action line: kind, risk, decision, elevation, exit code, duration and output size of a proposal. Never the
+    /// command text or its output (they can hold paths and names from the screen).
+    /// </summary>
+    /// <param name="time">When the decision (or the run) ended.</param>
+    /// <param name="runner">Which runner it went to (<c>powershell</c>, <c>pwsh</c>, <c>uia</c>), or <c>none</c>.</param>
+    /// <param name="proposal">The proposal.</param>
+    /// <param name="outcome">What became of it.</param>
+    /// <param name="elevated">Whether it asked for administrator rights.</param>
+    public static AuditEntry ForAction(DateTimeOffset time, string runner, Pet.Common.Reasoning.ActionProposal proposal, Pet.Common.Reasoning.ActionOutcome outcome, bool elevated)
+    {
+        var ran = outcome.Decision is Pet.Common.Reasoning.ActionDecision.Allowed or Pet.Common.Reasoning.ActionDecision.Edited;
+        return new AuditEntry
+        {
+            Time = time,
+            Provider = runner,
+            Purpose = "action",
+            Scope = "none",
+            Action = Pet.Common.Reasoning.WireEnum<Pet.Common.Reasoning.ActionKind>.ToWire(proposal.Kind),
+            Risk = Pet.Common.Reasoning.WireEnum<Pet.Common.Reasoning.ActionRisk>.ToWire(proposal.Risk),
+            Decision = Pet.Common.Reasoning.WireEnum<Pet.Common.Reasoning.ActionDecision>.ToWire(outcome.Decision),
+            Elevated = elevated,
+            ExitCode = ran ? outcome.ExitCode : null,
+            DurationMs = ran ? (long)Math.Round(outcome.Duration.TotalMilliseconds) : null,
+            OutputBytes = ran ? outcome.OutputBytes : null,
+            Outcome = !ran ? "not run" : outcome.TimedOut ? "timeout" : outcome.ExitCode is null ? "stopped" : outcome.ExitCode == 0 ? "ok" : "failed",
+        };
+    }
 }
 
 /// <summary>

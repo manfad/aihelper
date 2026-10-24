@@ -5,9 +5,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Pet.Privacy for CaptureGate / CapturePermit only; no WPF, Win32, SDK or perception implementation types. -->
+    <!-- Pet.Privacy for CaptureGate / CapturePermit and ActionPolicy; no WPF, Win32, SDK or perception implementation types. -->
     <ProjectReference Include="..\Pet.Common\Pet.Common.csproj" />
     <ProjectReference Include="..\Pet.Privacy\Pet.Privacy.csproj" />
+    <!-- Pet.Actions for the ActionRunners registry only: the engine sees IActionRunner, never a concrete runner. -->
+    <ProjectReference Include="..\Pet.Actions\Pet.Actions.csproj" />
   </ItemGroup>
 
 </Project>
