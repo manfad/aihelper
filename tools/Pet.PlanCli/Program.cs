@@ -33,7 +33,7 @@ internal static class Program
     private const string Usage =
         """
         Usage: Pet.PlanCli --task "<text>" [--provider Anthropic|OpenAiCompatible|Replay] [--scope screen|window:<title>|region:l,t,r,b]
-                           [--out <folder>] [--delay <seconds>] [--history "<done step>"]...
+                           [--out <folder>] [--delay <seconds>] [--history "<done step>"]... [--actions]
                Pet.PlanCli --verify <step.json> [--model [--task "<text>"] [--provider <name>] [--trigger "<text>"]]
                            [--scope ...] [--out <folder>] [--delay <seconds>] [--history "<done step>"]...
 
@@ -46,7 +46,8 @@ internal static class Program
           --verify <file>     a step JSON (for example a response.json or a scenario step): observe once and evaluate
                               its expected checks deterministically; nothing leaves the machine without --model
           --model             also ask the provider to verify the step (VerifyAsync) from that observation
-          --trigger <text>    what made the pet look, passed to the model (default: user pressed Done)
+          --trigger <text>    what made the pet look, passed to the model (default: user pressed Done)
+          --actions           tell the model actions are enabled, so a step may carry a proposal (printed, never run)
 
         Keys: the one stored (encrypted) from the settings window, else ANTHROPIC_API_KEY / OPENAI_API_KEY.
         OpenAiCompatible uses OpenAiEndpoint and OpenAiModel from config.json. Every model call adds a line to
@@ -126,6 +127,7 @@ internal static class Program
                 Image = image,
                 ScopeLabel = scope.Label,
                 Locale = CultureInfo.CurrentUICulture.Name is { Length: > 0 } locale ? locale : "en-US",
+                ActionsEnabled = options.Actions,
             };
 
             Directory.CreateDirectory(options.Out);
@@ -461,6 +463,9 @@ internal static class Program
                 case "--model":
                     options = options with { UseModel = true };
                     break;
+                case "--actions":
+                    options = options with { Actions = true };
+                    break;
                 case "--trigger":
                     options = options with { Trigger = Next() ?? string.Empty };
                     break;
@@ -516,6 +521,8 @@ internal static class Program
         public string? VerifyStep { get; init; }
 
         public bool UseModel { get; init; }
+
+        public bool Actions { get; init; }
 
         public string Trigger { get; init; } = "user pressed Done";
 
