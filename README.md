@@ -14,20 +14,37 @@ dotnet run --project src/Pet.App
 ```
 
 Click the pet, type a task such as "change my wallpaper" and press Enter. The pet reads the screen once, asks the
-model for one step, glides beside the control, rings it and shows the instruction. Do the step yourself, then press
-**Done** for the next one (or Skip, Back, It's not there). The pill at the top of the screen shows when the screen is
-being read and where frames go.
+model for one step, glides beside the control, rings it and shows the instruction. Do the step yourself: the pet
+notices, checks it and moves on to the next one (Done still works as a manual override, as do Skip, Back and It's not
+there). The pill at the top of the screen shows when the screen is being read, when the pet is only watching locally,
+and where frames go.
 
 - **With Claude (default):** set your Anthropic API key in the environment before starting the pet, for example
   `setx ANTHROPIC_API_KEY "<your key>"` and open a new terminal (or set it for the session with
   `$env:ANTHROPIC_API_KEY = "<your key>"` in PowerShell). The first session asks for consent before any screenshot is
   sent. The model id is `"AnthropicModel"` in `%LOCALAPPDATA%\aihelper\config.json` (default `claude-opus-5-5`).
 - **Offline, no key:** set `"Provider": "Replay"` in `%LOCALAPPDATA%\aihelper\config.json`. The pet then replays the
-  hand-written `tests/scenarios/wallpaper-replay` steps (Start → Settings → Personalization → Background) against
-  your live screen, so you can try the whole loop without a network.
+  hand-written `tests/scenarios/wallpaper-replay` steps (Start → Settings → Personalization → Background → pick a
+  picture) and verdicts against your live screen, so you can try the whole loop without a network.
 
 What is sent, when, and what is stored: [docs/PRIVACY.md](docs/PRIVACY.md). Prompts: [docs/PROMPTS.md](docs/PROMPTS.md).
 Testing (including the `tools/Pet.PlanCli` artifact): [docs/TESTING.md](docs/TESTING.md).
+
+## The loop (M3)
+
+- **Sensors** (`src/Pet.Engine/IScreenEvents.cs`, adapted in `src/Pet.App/Guidance/ScreenEvents.cs`): WinEvent hooks
+  and a local change detector (`src/Pet.Perception/Change`: a 64 × 36 grey sample every 300 ms, hashed, never sent or
+  stored), running only while the pet waits for you; Pause stops both at once.
+- **Verification** (`src/Pet.Engine/GuidanceEngine.Verify.cs`): a window, menu or screen change starts a short burst of
+  observations; the step's expected checks are evaluated on the device first (`src/Pet.Engine/Verification`), and
+  only if they cannot decide and the screen changed is the model asked (`IVisionModel.VerifyAsync`: verified, not yet,
+  off route with a new step, or a dialog to handle).
+- **Resilience without a model call** (`src/Pet.Engine/GuidanceEngine.Watch.cs`): the pet and ring follow a moved
+  window, "Scroll until you see …" for a scrolled-away target, "Restore it and I'll continue" for a minimized one, and
+  a gentle nudge after 20 quiet seconds.
+- **Artifact:** with "Save debug frames" on, each session writes a JSON-lines transcript to
+  `%LOCALAPPDATA%\aihelper\sessions`; `tools/Pet.PlanCli --verify <step.json>` checks one step against the screen. See
+  [docs/TESTING.md](docs/TESTING.md).
 
 ## One step (M2)
 
@@ -36,7 +53,8 @@ Testing (including the `tools/Pet.PlanCli` artifact): [docs/TESTING.md](docs/TES
   repair call) and Replay; `VisionModelRegistry` is the only place that knows the list.
 - **Engine** (`src/Pet.Engine`): Planning → Locating → Moving → Waiting, with Clarifying, Confused and Paused; the
   `TargetResolver` never trusts a model's target (ids must exist, rects must be visible and at least 8 × 8 px,
-  confidence below 0.6 asks instead of pointing). Capture is allowed only while Planning or Locating.
+  confidence below 0.6 asks instead of pointing). Capture is allowed only while Planning or Locating (M3 adds
+  Verifying, and local-only sampling while Waiting).
 - **Placement** (`src/Pet.Common/Geometry/PlacementSolver.cs`): beside the target, never on it or the likely next
   controls; mini when nothing fits.
 - **Shell** (`src/Pet.App`): animated pet mover, ring + arrow on the overlay, step card with Done / Skip / Back /
