@@ -1,0 +1,83 @@
+using System.Diagnostics;
+using Pet.Common.Perception;
+using Pet.Perception.Desktop;
+using Pet.Perception.Interop;
+using Pet.Privacy;
+
+namespace Pet.Perception.Uia;
+
+/// <summary>
+/// The tiered UI Automation scan of plan section 4.2 on top of managed <c>System.Windows.Automation</c>:
+/// (1) Win32 enumeration of visible top-level windows in z-order, (2) deep walk of the foreground window and of
+/// recently appeared windows, (3) shallow walk of the rest, (4) filtering, (5) label resolution, (6) stable ids.
+/// Every UIA call runs on one dedicated MTA thread. Windows on the exclusion list are listed but never walked.
+/// </summary>
+public sealed class UiaScanner : IUiTreeScanner, IDisposable
+{
+    private readonly UiaThread _thread = new();
+    private UiaWindowWalker? _walker;
+
+    /// <summary>Creates a scanner with the given (or default) limits.</summary>
+    public UiaScanner(ScanLimits? limits = null) => Limits = limits ?? new ScanLimits();
+
+    /// <summary>Caps and budgets in use.</summary>
+    public ScanLimits Limits { get; }
+
+    /// <inheritdoc />
+    public async Task<UiScanResult> ScanAsync(UiScanRequest request, CapturePermit permit)
+    {
+        permit.ThrowIfRevoked();
+        var scan = _thread.Run(() => Scan(request, permit));
+        return await scan.WaitAsync(Limits.ScanTimeout, permit.Token).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _thread.Dispose();
+
+    private UiScanResult Scan(UiScanRequest request, CapturePermit permit)
+    {
+        var clock = Stopwatch.StartNew();
+        _walker ??= new UiaWindowWalker();
+        var token = permit.Token;
+
+        var scoped = request.Scope is Scope.Window picked ? picked.Hwnd : 0;
+        var scopedPid = scoped != 0 ? Win32.GetProcessId(scoped) : 0;
+        var windows = TopLevelWindows.Enumerate(request.Area);
+        var scopedZ = scoped != 0 ? windows.Select(w => w.Hwnd).ToList().IndexOf(scoped) : -1;
+        var result = new List<WindowInfo>(windows.Count);
+        for (var z = 0; z < windows.Count; z++)
+        {
+            token.ThrowIfCancellationRequested();
+            var window = windows[z];
+            var excluded = request.SkipWalk?.Invoke(window.ProcessName, window.Title) == true;
+            // Window scope: the picked window plus what its app opened on top of it (same rule as ScopeFilter).
+            var inScope = scoped == 0 || window.Hwnd == scoped || (window.ProcessId == scopedPid && z < scopedZ);
+            var deep = window.Hwnd == request.Foreground || window.Hwnd == scoped || request.RecentWindows.Contains(window.Hwnd);
+            var hung = Win32.IsHung(window.Hwnd);
+
+            var walk = !excluded && inScope && !hung
+                ? _walker.Walk(window, deep, request.Area, Limits, token)
+                : new WindowWalk([], TimedOut: hung, Truncated: false, Unavailable: false);
+
+            result.Add(new WindowInfo
+            {
+                Id = $"w{z + 1}",
+                Hwnd = window.Hwnd,
+                Title = window.Title,
+                Process = window.ProcessName,
+                ProcessId = window.ProcessId,
+                ClassName = window.ClassName,
+                Rect = window.Rect,
+                Z = z,
+                IsForeground = window.Hwnd == request.Foreground,
+                Deep = deep && !excluded && inScope && !hung,
+                TimedOut = walk.TimedOut,
+                Truncated = walk.Truncated,
+                UiaUnavailable = walk.Unavailable,
+                Elements = walk.Elements,
+            });
+        }
+
+        return new UiScanResult(result, clock.Elapsed);
+    }
+}
