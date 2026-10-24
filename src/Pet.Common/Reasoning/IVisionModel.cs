@@ -18,6 +18,12 @@ public interface IVisionModel
     /// </summary>
     string? SetupProblem => null;
 
+    /// <summary>
+    /// Where requests go when the user configured it (a base URL), or null for the provider's built-in destination. Part
+    /// of what the user consents to: a new endpoint asks again.
+    /// </summary>
+    string? Endpoint => null;
+
     /// <summary>Plans the next step from the current observation.</summary>
     /// <exception cref="VisionModelException">The provider failed (network, rate limit, malformed output).</exception>
     Task<StepResponse> PlanNextStepAsync(PlanRequest request, CancellationToken cancellationToken);

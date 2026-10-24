@@ -28,6 +28,9 @@ internal sealed class RecordingVisionModel(IVisionModel inner, Func<bool> enable
     public string? SetupProblem => inner.SetupProblem;
 
     /// <inheritdoc />
+    public string? Endpoint => inner.Endpoint;
+
+    /// <inheritdoc />
     public Task<StepResponse> PlanNextStepAsync(PlanRequest request, CancellationToken cancellationToken) =>
         RecordAsync(
             () => inner.PlanNextStepAsync(request, cancellationToken),

@@ -23,6 +23,7 @@ using Pet.Perception.Pipeline;
 using Pet.Perception.Tracking;
 using Pet.Perception.Uia;
 using Pet.Privacy;
+using Pet.Reasoning;
 
 namespace Pet.App.Shell;
 
@@ -39,6 +40,8 @@ internal sealed class PetShell : IDisposable
     private static readonly TimeSpan WatchInterval = TimeSpan.FromSeconds(1.5);
 
     private readonly ShellViewModel _vm;
+    private readonly SettingsStore _settings;
+    private readonly SwitchableVisionModel _provider;
     private readonly WindowTracker _tracker;
     private readonly ScreenEvents _screenEvents;
     private readonly PetWindow _pet;
@@ -60,6 +63,7 @@ internal sealed class PetShell : IDisposable
     private CancellationTokenSource? _homeTrip;
     private FullscreenWatcher? _fullscreen;
     private TaskbarIcon? _tray;
+    private bool _providerStale;
 
     /// <summary>Builds the engine, the view model and every surface; nothing is shown until <see cref="Start"/>.</summary>
     /// <param name="settings">Persisted settings.</param>
@@ -80,7 +84,9 @@ internal sealed class PetShell : IDisposable
         FallbackScreenCapture capture,
         IVisionModel model)
     {
+        _settings = settings;
         _tracker = tracker;
+        _provider = new SwitchableVisionModel(model);
         _debugWindow = new OverlayWindow();
         _debugOverlay = new DebugOverlay(_debugWindow);
         var frames = new DebugFrameStore(DebugFrameStore.DefaultFolder);
@@ -89,7 +95,8 @@ internal sealed class PetShell : IDisposable
             new ScopePickers(CreatePickerOverlay, Dispatcher.CurrentDispatcher),
             new DebugScanService(gate, reader, settings, _debugOverlay, frames, OwnWindowRects),
             frames,
-            transcript);
+            transcript,
+            new ConsentPrompt(settings, () => _provider));
         _screenEvents = new ScreenEvents(
             tracker,
             detector,
@@ -111,7 +118,11 @@ internal sealed class PetShell : IDisposable
         var observer = new ScreenObserver(reader, scanner, settings, () => _vm!.Scope, OwnWindowRects);
         _engine = new GuidanceEngine(
             new GuidanceServices(
-                new RecordingVisionModel(model, () => settings.Current.SaveDebugFrames, frames),
+                // Debug recording outermost; nothing reaches the provider without consent.
+                new RecordingVisionModel(
+                    new ConsentGatedVisionModel(_provider, () => settings.Current),
+                    () => settings.Current.SaveDebugFrames,
+                    frames),
                 observer,
                 new TargetResolver(),
                 _mover,
@@ -184,6 +195,16 @@ internal sealed class PetShell : IDisposable
 
         gate.Changed += (_, _) => ReleaseWhenIdle();
         _engine.StateChanged += (_, _) => ReleaseWhenIdle();
+
+        // A provider change in Settings applies to the next session: built again once no session exists.
+        settings.Changed += OnSettingsChanged;
+        _engine.StateChanged += (_, e) =>
+        {
+            if (e.Current == SessionState.Idle)
+            {
+                ApplyProviderWhenIdle();
+            }
+        };
     }
 
     /// <summary>The view model shared by every surface.</summary>
@@ -206,6 +227,7 @@ internal sealed class PetShell : IDisposable
 
         _tray = CreateTray();
         Sync();
+        _ = _vm.RunFirstRunAsync();
     }
 
     /// <summary>Brings the pet back (second launch).</summary>
@@ -215,6 +237,7 @@ internal sealed class PetShell : IDisposable
     public void Dispose()
     {
         _vm.PropertyChanged -= OnViewModelChanged;
+        _settings.Changed -= OnSettingsChanged;
         _screenEvents.Stop();
         _tracker.Stop();
         _sprite.Dispose();
@@ -263,6 +286,31 @@ internal sealed class PetShell : IDisposable
         [.. Windows.Where(w => w.IsVisible).Select(w => NativeWindow.GetRect(NativeWindow.HandleOf(w)))];
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => Sync();
+
+    private void OnSettingsChanged(object? sender, SettingsChangedEventArgs e)
+    {
+        if (VisionModelRegistry.ProviderSettingsChanged(e.Previous, e.Current))
+        {
+            _providerStale = true;
+            ApplyProviderWhenIdle();
+        }
+    }
+
+    /// <summary>
+    /// Builds the provider again from settings once no session exists (never mid-session), then asks consent if the new
+    /// destination needs it (a switch to a cloud provider or a new endpoint).
+    /// </summary>
+    private void ApplyProviderWhenIdle()
+    {
+        if (!_providerStale || _engine.State != SessionState.Idle)
+        {
+            return;
+        }
+
+        _providerStale = false;
+        _provider.Use(VisionModelRegistry.Create(_settings.Current));
+        _ = _vm.ConfirmProviderAsync();
+    }
 
     /// <summary>Applies view-model and full-screen state to every window.</summary>
     private void Sync()

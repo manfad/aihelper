@@ -56,6 +56,7 @@ public sealed partial class ShellViewModel : ObservableObject
         _debugScan = services.DebugScan;
         _debugFrames = services.DebugFrames;
         _sessions = services.Sessions;
+        _consent = services.Consent;
         _sessionState = engine.State;
         _isClickThrough = settings.Current.ClickThrough;
         _saveDebugFrames = settings.Current.SaveDebugFrames;

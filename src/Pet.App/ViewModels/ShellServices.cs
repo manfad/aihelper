@@ -27,9 +27,26 @@ public interface ISessionTranscripts
     void OpenFolder();
 }
 
+/// <summary>Asks the user's consent for the provider in use (the first-run consent window). Implemented by the shell.</summary>
+public interface IConsentPrompt
+{
+    /// <summary>True when the provider in use sends frames off the device and the user has not agreed yet.</summary>
+    bool IsNeeded { get; }
+
+    /// <summary>Shows the consent window and stores the answer.</summary>
+    /// <returns>True when the user accepted.</returns>
+    Task<bool> AskAsync();
+}
+
 /// <summary>What the shell hands the view model so it never needs to know about windows.</summary>
 /// <param name="ScopePicker">Window and region pickers.</param>
 /// <param name="DebugScan">The one-shot debug scan.</param>
 /// <param name="DebugFrames">The debug frames folder.</param>
 /// <param name="Sessions">The session transcripts folder.</param>
-public sealed record ShellServices(IScopePicker ScopePicker, IDebugScan DebugScan, IDebugFrames DebugFrames, ISessionTranscripts Sessions);
+/// <param name="Consent">The consent window.</param>
+public sealed record ShellServices(
+    IScopePicker ScopePicker,
+    IDebugScan DebugScan,
+    IDebugFrames DebugFrames,
+    ISessionTranscripts Sessions,
+    IConsentPrompt Consent);

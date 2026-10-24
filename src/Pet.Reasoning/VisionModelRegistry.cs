@@ -45,6 +45,20 @@ public static class VisionModelRegistry
         return new UnavailableProvider(name, $"Unknown provider \"{name}\" in config.json. Use one of: {string.Join(", ", Providers)}.");
     }
 
+    /// <summary>
+    /// True when a provider built from <paramref name="current"/> would differ from one built from
+    /// <paramref name="previous"/> (provider, endpoint, model, key, replay scenario): the shell then builds it again.
+    /// </summary>
+    public static bool ProviderSettingsChanged(PetSettings previous, PetSettings current) => !Identity(previous).Equals(Identity(current));
+
+    private static object Identity(PetSettings s) => (
+        s.Provider,
+        s.AnthropicModel,
+        s.AnthropicEndpoint,
+        s.AnthropicApiKeyProtected,
+        s.ReplayScenario,
+        s.ReplayFolder);
+
     private static bool Is(string? name, string provider) => string.Equals(name, provider, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Stands in for a missing or misspelled provider so the shell can say what is wrong instead of crashing.</summary>

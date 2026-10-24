@@ -10,8 +10,8 @@ namespace Pet.App.ViewModels;
 /// Guidance session in the bubble: the input starts a task, answers a question, or (while the user works on a step) tells
 /// the pet how it is going; the engine's events fill the step card (instruction, action badge, expected result, why,
 /// progress), the answer chips and a short feedback line (verified, went another way, a dialog, a nudge), and the step
-/// buttons drive the engine. Before the first session that would send frames off the device, a short consent notice is
-/// shown.
+/// buttons drive the engine. Before a session that would send frames off the device without consent, the consent window
+/// opens (and on first run, and after a switch to a cloud provider or endpoint).
 /// </summary>
 public sealed partial class ShellViewModel
 {
@@ -24,6 +24,12 @@ public sealed partial class ShellViewModel
     /// <summary>Openings that read like a new request; while a session runs they ask before starting one.</summary>
     private static readonly string[] NewTaskOpenings = ["help me", "how do i", "show me"];
 
+    /// <summary>What the pet says when the user declines consent.</summary>
+    internal const string DeclinedText =
+        "Okay. Nothing was captured or sent, and no provider is chosen now. Pick one in Settings → Provider when you're "
+        + "ready (Replay works offline, and a local server keeps everything on this computer).";
+
+    private readonly IConsentPrompt _consent;
     private string? _pendingTask;
     private CancellationTokenSource? _feedbackTimer;
     private bool _feedbackSticky;
@@ -48,14 +54,6 @@ public sealed partial class ShellViewModel
     /// <summary>"step 2 of ~6".</summary>
     [ObservableProperty]
     private string _stepProgress = string.Empty;
-
-    /// <summary>True while the first-cloud-use notice waits for Continue or Cancel.</summary>
-    [ObservableProperty]
-    private bool _isConsentPending;
-
-    /// <summary>Text of the consent notice.</summary>
-    [ObservableProperty]
-    private string _consentText = string.Empty;
 
     /// <summary>Answer chips while the pet asks a question.</summary>
     public ObservableCollection<string> ClarifyOptions { get; } = [];
@@ -201,22 +199,90 @@ public sealed partial class ShellViewModel
         return BeginTask(text);
     }
 
-    /// <summary>Starts <paramref name="text"/> as a new task, replacing any session (after consent, for cloud).</summary>
+    /// <summary>
+    /// Starts <paramref name="text"/> as a new task, replacing any session: first the consent window when the provider
+    /// sends frames off the device and the user has not agreed yet (declining starts nothing and captures nothing).
+    /// </summary>
     private bool BeginTask(string text)
     {
         LastAsk = text;
-        var model = _engine.Model;
-        if (model.SetupProblem is null && model.SendsDataOffDevice && !_settings.Current.CloudConsent.GetValueOrDefault(model.Name))
+        if (_consent.IsNeeded)
         {
-            _pendingTask = text;
-            ClearStep();
-            Reply = string.Empty;
-            ConsentText = $"Screenshots of your screen will be sent to {model.Name} while a session is active. Nothing is stored. Continue?";
-            IsConsentPending = true;
+            _ = AskConsentThenStartAsync(text);
             return true;
         }
 
         return StartTask(text);
+    }
+
+    private async Task AskConsentThenStartAsync(string text)
+    {
+        if (_pendingTask is not null)
+        {
+            // The consent window is already open for an earlier request; this one replaces it.
+            _pendingTask = text;
+            return;
+        }
+
+        _pendingTask = text;
+        ClearStep();
+        Reply = "First, a quick note about what I would send. It's in the window that just opened.";
+        try
+        {
+            if (await _consent.AskAsync())
+            {
+                StartTask(_pendingTask ?? text);
+            }
+            else
+            {
+                Reply = DeclinedText;
+            }
+        }
+        finally
+        {
+            _pendingTask = null;
+        }
+    }
+
+    /// <summary>
+    /// The first-run consent (plan section 7): once, at start, the consent window for the provider in use when it sends
+    /// frames off the device. Declining leaves no provider chosen and the bubble says so.
+    /// </summary>
+    public async Task RunFirstRunAsync()
+    {
+        if (_settings.Current.FirstRunDone)
+        {
+            return;
+        }
+
+        if (!_consent.IsNeeded)
+        {
+            _settings.Update(s => s with { FirstRunDone = true });
+            return;
+        }
+
+        await ConfirmProviderAsync();
+    }
+
+    /// <summary>
+    /// Asks consent for the provider in use when it needs consent that was not given (after a switch to a cloud provider or
+    /// a new endpoint, or when the user asks to review it). Declining leaves no provider chosen and the bubble says so.
+    /// </summary>
+    /// <param name="force">Show the window even when consent was already given (the settings window's Review).</param>
+    public async Task ConfirmProviderAsync(bool force = false)
+    {
+        if (!force && !_consent.IsNeeded)
+        {
+            return;
+        }
+
+        if (!await _consent.AskAsync())
+        {
+            LastAsk = string.Empty;
+            ClearStep();
+            Reply = DeclinedText;
+            IsBubbleOpen = IsPetVisible;
+        }
     }
 
     private bool StartTask(string text)
@@ -226,27 +292,6 @@ public sealed partial class ShellViewModel
         LastAsk = text;
         Reply = "Let me have a look…";
         return _engine.Ask(text);
-    }
-
-    [RelayCommand]
-    private void ContinueConsent()
-    {
-        var name = _engine.Model.Name;
-        _settings.Update(s => s with { CloudConsent = new Dictionary<string, bool>(s.CloudConsent) { [name] = true } });
-        IsConsentPending = false;
-        if (_pendingTask is { } task)
-        {
-            _pendingTask = null;
-            StartTask(task);
-        }
-    }
-
-    [RelayCommand]
-    private void CancelConsent()
-    {
-        IsConsentPending = false;
-        _pendingTask = null;
-        Reply = "Okay. Nothing was captured or sent.";
     }
 
     [RelayCommand(CanExecute = nameof(CanAdvance))]
