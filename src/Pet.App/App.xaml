@@ -7,7 +7,7 @@
           Colours, radii, fonts and the shadow come from the theme: Theming/ThemeApplier puts them here at startup and on
           every theme change (keys in Theming/ThemeKeys.cs: SurfaceBrush, SurfaceBorderBrush, InkBrush, MutedInkBrush,
           AccentBrush, AccentInkBrush, PillBrush, CanvasBrush, PanelBrush, FieldBrush, DangerBrush, ThemeCornerRadius,
-          ThemeFontSize, ThemeMonoFontFamily, ThemeShadow …). Reference them with DynamicResource so a theme change applies live.
+          ThemeFontSize, ThemeFontSizeDisplay, ThemeMonoFontFamily, ThemeShadow …). Reference them with DynamicResource so a theme change applies live.
         -->
 
         <!-- Rounded floating surface used by the bubble and the indicator. -->
