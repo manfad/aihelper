@@ -124,6 +124,8 @@ public partial class PrivacySection : UserControl, ISettingsSection
 
     private void OnOpenAudit(object sender, RoutedEventArgs e) => _context.Audit.Open();
 
+    private void OnOpenAppLog(object sender, RoutedEventArgs e) => _context.Shell.OpenAppLogCommand.Execute(null);
+
     private void OnClearAudit(object sender, RoutedEventArgs e)
     {
         var answer = MessageBox.Show(

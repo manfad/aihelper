@@ -184,6 +184,9 @@ titles, never keys.** "Open audit log" is in the pet menu and Settings → Priva
   whether to delete the session transcripts and whether to clear the audit log.
 - `Pet.ScanCli`, `Pet.PlanCli` and `Pet.EvalCli` write only to the folder you pass with `--out` (EvalCli also writes
   `audit.jsonl` there, one line per replayed call).
+- `logs\app.log` (`%LOCALAPPDATA%\aihelper\logs\`, 2 MB, then rolled to `app.log.1`) holds window-level
+  diagnostics and unhandled errors, one line each; never screen content, element lists or keys. Settings → Privacy and
+  the menus have "Open app log".
 - `config.json` holds the pet position and look, hotkeys, the exclusion list, redaction and storage toggles, the
   provider with its endpoints, models and **protected** keys, consent per destination, scan limits and image size.
   The scope is never persisted.

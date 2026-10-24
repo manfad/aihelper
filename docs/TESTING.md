@@ -26,6 +26,18 @@ If your own `Pet.App` is running from `src\Pet.App\bin\…`, it locks the DLLs a
 copy errors (none from code). Build into a side folder instead:
 `dotnet build DesktopPet.sln -c Debug -p:BaseOutputPath=obj\vbin\` (git-ignored).
 
+## Small features
+
+- **Copy chips** (`Pet.Common.Text.CopyableText`, the chips under the step card): any step whose instruction (or typed
+  text, or expected result) holds a URL, a backticked command (or one starting with `winget`, `git`, `dotnet`, ...), a
+  Windows / `%ENV%` / UNC path, or a type action shows one "Copy link / command / path / "text…"" chip per snippet (at
+  most 4). Click one: the caption reads "Copied" for 1.5 s and the value is on the clipboard (paste it somewhere to
+  check). With the bubble focused and nothing selected in the prompt, `Ctrl+C` copies the first chip; with text
+  selected in the prompt it copies the selection as usual. A step with no snippet shows no chips.
+- **Open app log**: the pet menu, the tray menu and Settings → Privacy have "Open app log", which opens
+  `%LOCALAPPDATA%\aihelper\logs\app.log` (created empty if it does not exist yet) in the program Windows associates
+  with `.log` files, or Notepad.
+
 ## M6: character
 
 M6 replaces the placeholder with the claude-musume sprite pack (fan art by Ancean, MIT; see

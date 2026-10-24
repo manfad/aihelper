@@ -44,6 +44,12 @@
             <Button Style="{StaticResource ShellButton}" Content="Open audit log" Click="OnOpenAudit" />
             <Button Style="{StaticResource ShellButton}" Content="Clear audit log…" Click="OnClearAudit" />
         </StackPanel>
+
+        <TextBlock Style="{StaticResource SettingsHeading}" Text="App log" />
+        <TextBlock Style="{StaticResource SettingsNote}" Text="Window diagnostics and errors for troubleshooting. Never any screen content." />
+        <StackPanel Orientation="Horizontal">
+            <Button Style="{StaticResource ShellButton}" Content="Open app log" Click="OnOpenAppLog" />
+        </StackPanel>
         <TextBlock x:Name="Status" Style="{StaticResource SettingsNote}" Margin="0,8,0,0" />
     </StackPanel>
 </UserControl>
