@@ -41,11 +41,12 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     private string _reply = "Hi! Tell me what you want to do and I'll guide you.";
 
-    /// <summary>Creates the view model over the engine and the settings store.</summary>
-    public ShellViewModel(GuidanceEngine engine, SettingsStore settings)
+    /// <summary>Creates the view model over the engine, the settings store and the shell's scope pickers.</summary>
+    public ShellViewModel(GuidanceEngine engine, SettingsStore settings, IScopePicker scopePicker)
     {
         _engine = engine;
         _settings = settings;
+        _scopePicker = scopePicker;
         _sessionState = engine.State;
         _isClickThrough = settings.Current.ClickThrough;
         engine.StateChanged += (_, e) => SessionState = e.Current;

@@ -2,10 +2,12 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using H.NotifyIcon;
 using Pet.App.Animation;
 using Pet.App.Behaviors;
 using Pet.App.Interop;
+using Pet.App.Pickers;
 using Pet.App.ViewModels;
 using Pet.App.Views;
 using Pet.Common.Geometry;
@@ -38,9 +40,11 @@ internal sealed class PetShell : IDisposable
     private FullscreenWatcher? _fullscreen;
     private TaskbarIcon? _tray;
 
-    /// <summary>Builds every surface; nothing is shown until <see cref="Start"/>.</summary>
-    public PetShell(ShellViewModel vm, GuidanceEngine engine, SettingsStore settings)
+    /// <summary>Builds the view model and every surface; nothing is shown until <see cref="Start"/>.</summary>
+    public PetShell(GuidanceEngine engine, SettingsStore settings)
     {
+        var pickers = new ScopePickers(CreatePickerOverlay, Dispatcher.CurrentDispatcher);
+        var vm = new ShellViewModel(engine, settings, pickers);
         _vm = vm;
 
         var sprite = new VectorPlaceholderSprite();
@@ -71,6 +75,9 @@ internal sealed class PetShell : IDisposable
 
         vm.PropertyChanged += OnViewModelChanged;
     }
+
+    /// <summary>The view model shared by every surface.</summary>
+    public ShellViewModel ViewModel => _vm;
 
     private IEnumerable<Window> Windows => [_pet, _bubble, _indicator];
 
@@ -131,6 +138,9 @@ internal sealed class PetShell : IDisposable
         tray.ForceCreate(enablesEfficiencyMode: false);
         return tray;
     }
+
+    /// <summary>A fresh interactive overlay for one pick; the picker closes it when done.</summary>
+    private static OverlayWindow CreatePickerOverlay() => new(interactive: true);
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => Sync();
 

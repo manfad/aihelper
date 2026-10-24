@@ -1,12 +1,11 @@
 using System.Windows;
 using Pet.App.Shell;
-using Pet.App.ViewModels;
 using Pet.Common.Settings;
 using Pet.Engine;
 
 namespace Pet.App;
 
-/// <summary>Composition root: claims the single instance, builds settings, engine and view model, then hands them to the shell.</summary>
+/// <summary>Composition root: claims the single instance, builds settings and engine, then hands them to the shell (which builds the view model).</summary>
 public partial class App : Application
 {
     private SingleInstance? _instance;
@@ -28,10 +27,9 @@ public partial class App : Application
         var settings = new SettingsStore(SettingsStore.DefaultPath);
         settings.Load();
         var engine = new GuidanceEngine();
-        var vm = new ShellViewModel(engine, settings);
-        vm.QuitRequested += (_, _) => Shutdown();
 
-        _shell = new PetShell(vm, engine, settings);
+        _shell = new PetShell(engine, settings);
+        _shell.ViewModel.QuitRequested += (_, _) => Shutdown();
         _shell.Start();
         _instance.ListenForShowRequests(Dispatcher, _shell.ShowPet);
     }
