@@ -1,0 +1,49 @@
+// Win32 surface used by Pet.Perception. CsWin32 generates these into Windows.Win32.PInvoke (internal).
+// Window enumeration
+EnumWindows
+IsWindow
+IsWindowVisible
+IsIconic
+IsHungAppWindow
+GetWindowRect
+GetWindowTextLength
+GetWindowText
+GetClassName
+GetWindowLong
+GetWindowThreadProcessId
+GetAncestor
+GetForegroundWindow
+DwmGetWindowAttribute
+DWMWINDOWATTRIBUTE
+WINDOW_EX_STYLE
+OpenProcess
+QueryFullProcessImageName
+CloseHandle
+// Monitors
+MonitorFromPoint
+GetMonitorInfo
+GetDpiForMonitor
+// GDI capture
+GetDC
+ReleaseDC
+CreateCompatibleDC
+CreateCompatibleBitmap
+SelectObject
+BitBlt
+DeleteObject
+DeleteDC
+// WinEvent hooks
+SetWinEventHook
+UnhookWinEvent
+EVENT_SYSTEM_FOREGROUND
+EVENT_SYSTEM_MENUPOPUPSTART
+EVENT_SYSTEM_MENUPOPUPEND
+EVENT_SYSTEM_DIALOGSTART
+EVENT_SYSTEM_MINIMIZESTART
+EVENT_OBJECT_SHOW
+EVENT_OBJECT_DESTROY
+EVENT_OBJECT_LOCATIONCHANGE
+WINEVENT_OUTOFCONTEXT
+WINEVENT_SKIPOWNPROCESS
+OBJECT_IDENTIFIER
+CHILDID_SELF

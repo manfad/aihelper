@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using Pet.App.Interop;
 
 namespace Pet.App.Views;
@@ -25,5 +26,15 @@ public partial class ChatBubbleWindow : Window
     {
         base.OnSourceInitialized(e);
         NativeWindow.MakeToolWindow(NativeWindow.HandleOf(this));
+    }
+
+    /// <summary>A left click on the scope toggle opens its menu below it (a right click does too, by default).</summary>
+    private void OnScopeButtonClick(object sender, RoutedEventArgs e)
+    {
+        var menu = ScopeButton.ContextMenu;
+        menu.DataContext = DataContext;
+        menu.PlacementTarget = ScopeButton;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
     }
 }

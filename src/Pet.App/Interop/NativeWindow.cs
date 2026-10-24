@@ -38,6 +38,17 @@ internal static class NativeWindow
             0,
             SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
 
+    /// <summary>Moves and sizes a window to <paramref name="bounds"/> in the topmost band without activating it.</summary>
+    public static void SetTopmostBounds(nint hwnd, PixelRect bounds) =>
+        PInvoke.SetWindowPos(
+            (HWND)hwnd,
+            HWND.HWND_TOPMOST,
+            bounds.Left,
+            bounds.Top,
+            bounds.Width,
+            bounds.Height,
+            SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+
     /// <summary>The monitor that contains most of the window (nearest if it is off-screen).</summary>
     public static MonitorInfo MonitorOf(nint hwnd) =>
         Describe(PInvoke.MonitorFromWindow((HWND)hwnd, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST));

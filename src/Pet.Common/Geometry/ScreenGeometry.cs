@@ -19,6 +19,17 @@ public static class ScreenGeometry
     /// <summary>Converts a length in physical pixels to DIPs at the given DPI.</summary>
     public static double ToDips(int pixels, uint dpi) => pixels / Scale(dpi);
 
+    /// <summary>
+    /// Converts a screen rectangle to DIPs relative to a surface whose top-left is at <paramref name="origin"/>
+    /// (for example a full-monitor overlay window), at the surface DPI.
+    /// </summary>
+    public static DipRect ToDips(PixelRect rect, PixelPoint origin, uint dpi) =>
+        new(ToDips(rect.Left - origin.X, dpi), ToDips(rect.Top - origin.Y, dpi), ToDips(rect.Width, dpi), ToDips(rect.Height, dpi));
+
+    /// <summary>Converts a screen point to DIPs relative to a surface whose top-left is at <paramref name="origin"/>.</summary>
+    public static DipPoint ToDips(PixelPoint point, PixelPoint origin, uint dpi) =>
+        new(ToDips(point.X - origin.X, dpi), ToDips(point.Y - origin.Y, dpi));
+
     /// <summary>Converts a DIP size to a physical pixel size at the given DPI.</summary>
     public static PixelSize ToPixels(double widthDips, double heightDips, uint dpi) =>
         new(ToPixels(widthDips, dpi), ToPixels(heightDips, dpi));
