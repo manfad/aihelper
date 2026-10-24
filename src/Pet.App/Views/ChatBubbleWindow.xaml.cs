@@ -9,13 +9,14 @@ using Pet.App.ViewModels;
 namespace Pet.App.Views;
 
 /// <summary>
-/// The chat bubble beside the pet: step card, prompt and session buttons. Unlike the pet and the indicator
-/// it may take focus, because the user types into it. Esc closes it (via the view model's command).
+/// The chat bubble beside the pet: a state header with Hide, the step card, answers and step controls, the prompt (with
+/// Pause / Resume and Stop in it) and the scope footer. Unlike the pet and the indicator it may take focus, because the
+/// user types into it. Esc closes it (via the view model's command).
 /// </summary>
 public partial class ChatBubbleWindow : Window
 {
     /// <summary>The width the bubble is designed for; the guard below restores it if layout ever collapses it.</summary>
-    private const double DesignWidth = 300;
+    private const double DesignWidth = 320;
 
     /// <summary>Creates the bubble; set <see cref="FrameworkElement.DataContext"/> to the shell view model.</summary>
     public ChatBubbleWindow()
@@ -47,7 +48,8 @@ public partial class ChatBubbleWindow : Window
 
     /// <summary>
     /// A field report showed the bubble's HWND at 2 px wide (and taller than the screen, its text wrapped into that
-    /// sliver) although the XAML asks for 300. Until the cause is known, log every size change and put the width back.
+    /// sliver) although the XAML asked for 300 (now <see cref="DesignWidth"/>). Until the cause is known, log every size change and
+    /// put the width back.
     /// </summary>
     private void OnBubbleSizeChanged(SizeChangedEventArgs e)
     {

@@ -308,7 +308,10 @@ internal sealed class PetShell : IDisposable
         _ = _vm.RunFirstRunAsync();
     }
 
-    /// <summary>Quitting: the pet says goodbye in the bubble for a moment when it is on screen, then the caller exits.</summary>
+    /// <summary>
+    /// Quitting, when the pet is on screen: it says goodbye in the bubble for a moment, then hops, sinks into the floor
+    /// and fades with a heart while the bubble fades too; the caller exits once that is over. Hidden, it returns at once.
+    /// </summary>
     public async Task SayGoodbyeAsync()
     {
         if (!_pet.IsVisible)
@@ -316,9 +319,14 @@ internal sealed class PetShell : IDisposable
             return;
         }
 
-        var showFor = _director.Goodbye();
+        var showFor = _director.Goodbye(SpriteStage.DepartLength);
         PeekBubble();
         await Task.Delay(showFor);
+
+        _stage.Depart();
+        _stage.Effects.Heart();
+        _bubble.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, SpriteStage.DepartLength));
+        await Task.Delay(SpriteStage.DepartLength + TimeSpan.FromMilliseconds(80));
     }
 
     /// <summary>Brings the pet back (second launch).</summary>

@@ -16,14 +16,14 @@
 
         <Grid Grid.Row="0" Margin="0,0,0,4">
             <PasswordBox x:Name="Box"
-                         Height="28"
+                         Height="32"
                          MinWidth="320"
                          HorizontalAlignment="Stretch"
                          VerticalContentAlignment="Center"
-                         Padding="4,0"
+                         Padding="8,0"
                          PasswordChanged="OnBoxChanged" />
             <TextBlock x:Name="Placeholder"
-                       Margin="8,0,8,0"
+                       Margin="12,0,8,0"
                        VerticalAlignment="Center"
                        IsHitTestVisible="False"
                        TextTrimming="CharacterEllipsis"

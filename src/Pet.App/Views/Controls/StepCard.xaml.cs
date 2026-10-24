@@ -1,27 +1,26 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 
 namespace Pet.App.Views.Controls;
 
 /// <summary>
-/// One step of guidance as a block of text: a short status with optional progress, an optional heading, an optional
-/// badge (what kind of action), the body, a smaller detail line and an optional note shown as the body's tooltip.
-/// Every part except the body collapses when empty. Non-interactive; to make it do something, place controls beside
-/// it rather than inside it.
+/// One step of guidance as a block of text, top to bottom: an optional heading (a small muted line, e.g. what was asked),
+/// an optional badge shown as an uppercase eyebrow (e.g. "CLICK"), the body in large type, a muted detail line, and an
+/// optional note shown as the body's tooltip. Every part except the body collapses when empty. Non-interactive; to make
+/// it do something, place controls beside it rather than inside it.
 /// </summary>
 public partial class StepCard : UserControl
 {
-    /// <summary>Short status line (e.g. the session state).</summary>
-    public static readonly DependencyProperty StatusProperty = Register(nameof(Status));
-
-    /// <summary>Optional progress text at the right of the status line ("step 2 of ~6").</summary>
-    public static readonly DependencyProperty ProgressProperty = Register(nameof(Progress));
-
-    /// <summary>Optional heading; hidden when empty.</summary>
+    /// <summary>Optional heading above everything else; hidden when empty.</summary>
     public static readonly DependencyProperty HeadingProperty = Register(nameof(Heading));
 
-    /// <summary>Optional badge above the body (e.g. "Click"); hidden when empty.</summary>
-    public static readonly DependencyProperty BadgeProperty = Register(nameof(Badge));
+    /// <summary>Optional eyebrow above the body (e.g. "Click"; shown uppercase); hidden when empty.</summary>
+    public static readonly DependencyProperty BadgeProperty = DependencyProperty.Register(
+        nameof(Badge),
+        typeof(string),
+        typeof(StepCard),
+        new PropertyMetadata(string.Empty, (d, e) => d.SetValue(BadgeTextPropertyKey, Upper(e.NewValue as string))));
 
     /// <summary>Main text of the step.</summary>
     public static readonly DependencyProperty BodyProperty = Register(nameof(Body));
@@ -32,22 +31,14 @@ public partial class StepCard : UserControl
     /// <summary>Tooltip of the body (e.g. why); none when empty.</summary>
     public static readonly DependencyProperty NoteProperty = Register(nameof(Note));
 
+    private static readonly DependencyPropertyKey BadgeTextPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(BadgeText), typeof(string), typeof(StepCard), new PropertyMetadata(string.Empty));
+
+    /// <summary>The badge as the eyebrow shows it (uppercase; XAML cannot change the case of bound text).</summary>
+    public static readonly DependencyProperty BadgeTextProperty = BadgeTextPropertyKey.DependencyProperty;
+
     /// <summary>Creates the control.</summary>
     public StepCard() => InitializeComponent();
-
-    /// <inheritdoc cref="StatusProperty" />
-    public string Status
-    {
-        get => (string)GetValue(StatusProperty);
-        set => SetValue(StatusProperty, value);
-    }
-
-    /// <inheritdoc cref="ProgressProperty" />
-    public string Progress
-    {
-        get => (string)GetValue(ProgressProperty);
-        set => SetValue(ProgressProperty, value);
-    }
 
     /// <inheritdoc cref="HeadingProperty" />
     public string Heading
@@ -62,6 +53,9 @@ public partial class StepCard : UserControl
         get => (string)GetValue(BadgeProperty);
         set => SetValue(BadgeProperty, value);
     }
+
+    /// <inheritdoc cref="BadgeTextProperty" />
+    public string BadgeText => (string)GetValue(BadgeTextProperty);
 
     /// <inheritdoc cref="BodyProperty" />
     public string Body
@@ -83,6 +77,8 @@ public partial class StepCard : UserControl
         get => (string)GetValue(NoteProperty);
         set => SetValue(NoteProperty, value);
     }
+
+    private static string Upper(string? text) => string.IsNullOrEmpty(text) ? string.Empty : text.ToUpper(CultureInfo.CurrentCulture);
 
     private static DependencyProperty Register(string name) =>
         DependencyProperty.Register(name, typeof(string), typeof(StepCard), new PropertyMetadata(string.Empty));

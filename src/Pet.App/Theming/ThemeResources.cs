@@ -51,11 +51,12 @@ public static class ThemeResources
             [ThemeKeys.FontSizeSmall] = Math.Round(tokens.FontSize * 0.92),
             [ThemeKeys.FontSizeLarge] = Math.Round(tokens.FontSize * 1.08),
             [ThemeKeys.FontSizeHeading] = Math.Round(tokens.FontSize * 1.17),
+            [ThemeKeys.FontSizeDisplay] = Math.Round(tokens.FontSize * 1.35),
             [ThemeKeys.FontSizeTitle] = Math.Round(tokens.FontSize * 1.5),
             [ThemeKeys.Shadow] = Shadow(tokens),
 
             // The scheme's text and selection defaults, read by WPF's own control templates (text selection, list
-            // highlights, check box and label text, disabled text). Menus and tooltips keep the system's look.
+            // highlights, check box and label text, disabled text). Menus and tooltips are themed by App.xaml's own templates.
             [SystemColors.HighlightBrushKey] = Solid(tokens.Accent),
             [SystemColors.HighlightTextBrushKey] = Solid(tokens.OnAccent),
             [SystemColors.InactiveSelectionHighlightBrushKey] = Solid(tokens.AccentSoft),

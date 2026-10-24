@@ -5,10 +5,9 @@
              xmlns:reasoning="clr-namespace:Pet.Common.Reasoning;assembly=Pet.Common">
     <!-- The approval card (M7), composed beside the step card. DataContext: ActionCardViewModel. Text and buttons are
          siblings: the output pane and the buttons are never inside one another. Allow is a MouseOnlyButton (no key, no
-         hotkey, no default button). -->
+         hotkey, no default button). Every colour, size and radius is a theme resource, so a theme change applies live. -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
-        <FontFamily x:Key="Mono">Cascadia Mono, Consolas, Courier New</FontFamily>
         <Style x:Key="HideWhenEmpty" TargetType="TextBlock">
             <Style.Triggers>
                 <Trigger Property="Text" Value="">
@@ -17,90 +16,93 @@
             </Style.Triggers>
         </Style>
         <Style x:Key="MonoBox" TargetType="TextBox">
-            <Setter Property="FontFamily" Value="{StaticResource Mono}" />
-            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontFamily" Value="{DynamicResource ThemeMonoFontFamily}" />
+            <Setter Property="FontSize" Value="{DynamicResource ThemeFontSizeSmall}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
             <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
             <Setter Property="Padding" Value="4,3" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="BorderBrush" Value="{StaticResource SurfaceBorderBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+            <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource InkBrush}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
         </Style>
     </UserControl.Resources>
 
     <Border x:Name="Card"
-            Margin="0,8,0,0"
-            Padding="10,8"
-            CornerRadius="8"
+            Margin="0,10,0,0"
+            Padding="12,10"
+            CornerRadius="{DynamicResource ThemeControlCornerRadius}"
             BorderThickness="3,1,1,1"
-            Background="#0A000000"
+            Background="{DynamicResource FieldBrush}"
             Visibility="{Binding IsVisible, Converter={StaticResource VisibleWhenTrue}}">
         <Border.Style>
             <!-- The risk colours the card's left edge and the risk label. -->
             <Style TargetType="Border">
-                <Setter Property="BorderBrush" Value="#FF3E9B5F" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding Risk}" Value="{x:Static reasoning:ActionRisk.Medium}">
-                        <Setter Property="BorderBrush" Value="#FFD08A1E" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
                     </DataTrigger>
                     <DataTrigger Binding="{Binding Risk}" Value="{x:Static reasoning:ActionRisk.High}">
-                        <Setter Property="BorderBrush" Value="#FFC73B3B" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
                     </DataTrigger>
                 </Style.Triggers>
             </Style>
         </Border.Style>
         <StackPanel>
             <DockPanel LastChildFill="False">
-                <Border DockPanel.Dock="Left" Padding="6,1" CornerRadius="4" Background="{StaticResource PillBrush}">
-                    <TextBlock FontSize="10.5" FontWeight="SemiBold" Foreground="White" Text="{Binding KindBadge}" />
+                <Border DockPanel.Dock="Left" Padding="6,1" CornerRadius="{DynamicResource ThemeBadgeCornerRadius}" Background="{DynamicResource AccentBrush}">
+                    <TextBlock FontSize="{DynamicResource ThemeFontSizeSmall}" FontWeight="SemiBold" Foreground="{DynamicResource AccentInkBrush}" Text="{Binding KindBadge}" />
                 </Border>
                 <TextBlock DockPanel.Dock="Right"
-                           FontSize="11"
+                           VerticalAlignment="Center"
+                           FontSize="{DynamicResource ThemeFontSizeSmall}"
                            FontWeight="SemiBold"
                            Foreground="{Binding BorderBrush, ElementName=Card}"
                            Text="{Binding RiskLabel}" />
             </DockPanel>
 
-            <TextBlock Margin="0,6,0,0"
+            <TextBlock Margin="0,8,0,0"
                        TextWrapping="Wrap"
-                       FontSize="12"
-                       Foreground="{StaticResource InkBrush}"
+                       Foreground="{DynamicResource InkBrush}"
                        Style="{StaticResource HideWhenEmpty}"
                        Text="{Binding Why}" />
 
             <!-- The exact text that runs: read-only but selectable until Edit. -->
             <TextBox x:Name="CommandBox"
-                     Margin="0,6,0,0"
+                     Margin="0,8,0,0"
                      MaxHeight="96"
                      Style="{StaticResource MonoBox}"
                      IsReadOnly="{Binding IsCommandReadOnly}"
                      AutomationProperties.Name="Command that will run"
                      Text="{Binding CommandText, UpdateSourceTrigger=PropertyChanged}" />
 
-            <TextBlock Margin="0,3,0,0"
-                       FontSize="11"
+            <TextBlock Margin="0,4,0,0"
+                       FontSize="{DynamicResource ThemeFontSizeSmall}"
                        TextWrapping="Wrap"
-                       Foreground="{StaticResource MutedInkBrush}"
+                       Foreground="{DynamicResource MutedInkBrush}"
                        Style="{StaticResource HideWhenEmpty}"
                        Text="{Binding WorkingFolder}" />
-            <TextBlock Margin="0,3,0,0"
-                       FontSize="11"
+            <TextBlock Margin="0,4,0,0"
+                       FontSize="{DynamicResource ThemeFontSizeSmall}"
                        TextWrapping="Wrap"
-                       Foreground="#FFC73B3B"
+                       Foreground="{DynamicResource DangerBrush}"
                        Visibility="{Binding NeedsAdmin, Converter={StaticResource VisibleWhenTrue}}"
                        Text="Needs administrator: Windows will ask you to confirm. That prompt is your second approval." />
-            <TextBlock Margin="0,3,0,0"
-                       FontSize="11"
+            <TextBlock Margin="0,4,0,0"
+                       FontSize="{DynamicResource ThemeFontSizeSmall}"
                        TextWrapping="Wrap"
-                       Foreground="#FFC73B3B"
+                       Foreground="{DynamicResource DangerBrush}"
                        Style="{StaticResource HideWhenEmpty}"
                        Text="{Binding Notice}" />
 
             <!-- While it runs, and afterwards: elapsed time, output, result. -->
-            <TextBlock Margin="0,6,0,0"
-                       FontSize="11"
-                       Foreground="{StaticResource MutedInkBrush}"
+            <TextBlock Margin="0,8,0,0"
+                       FontSize="{DynamicResource ThemeFontSizeSmall}"
+                       Foreground="{DynamicResource MutedInkBrush}"
                        Visibility="{Binding IsRunning, Converter={StaticResource VisibleWhenTrue}}">
                 <Run Text="Running for" />
                 <Run Text="{Binding Elapsed, Mode=OneWay}" />
@@ -110,22 +112,21 @@
                      Height="110"
                      Style="{StaticResource MonoBox}"
                      IsReadOnly="True"
-                     Background="#08000000"
+                     Background="{DynamicResource PanelBrush}"
                      AutomationProperties.Name="Output"
                      Visibility="{Binding HasOutput, Converter={StaticResource VisibleWhenTrue}}"
                      Text="{Binding Output, Mode=OneWay}"
                      TextChanged="OnOutputChanged" />
-            <TextBlock Margin="0,6,0,0"
-                       FontSize="11.5"
+            <TextBlock Margin="0,8,0,0"
                        TextWrapping="Wrap"
                        Visibility="{Binding IsFinished, Converter={StaticResource VisibleWhenTrue}}"
                        Text="{Binding Result}">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
-                        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding Succeeded}" Value="True">
-                                <Setter Property="Foreground" Value="#FF2E7D4F" />
+                                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -133,7 +134,7 @@
             </TextBlock>
 
             <!-- Decision buttons (siblings of the text above). -->
-            <WrapPanel Margin="0,8,0,0" Visibility="{Binding IsProposed, Converter={StaticResource VisibleWhenTrue}}">
+            <WrapPanel Margin="0,10,0,0" Visibility="{Binding IsProposed, Converter={StaticResource VisibleWhenTrue}}">
                 <controls:MouseOnlyButton Style="{StaticResource AccentButton}"
                                           Margin="0,0,6,6"
                                           Content="Allow"
@@ -157,7 +158,7 @@
                         ToolTip="Follow the step yourself instead"
                         Command="{Binding DoByHandCommand}" />
             </WrapPanel>
-            <WrapPanel Margin="0,8,0,0" Visibility="{Binding IsRunning, Converter={StaticResource VisibleWhenTrue}}">
+            <WrapPanel Margin="0,10,0,0" Visibility="{Binding IsRunning, Converter={StaticResource VisibleWhenTrue}}">
                 <Button Style="{StaticResource ShellButton}"
                         Margin="0,0,6,6"
                         Content="Stop"

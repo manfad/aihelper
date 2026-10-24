@@ -9,8 +9,9 @@ using Pet.Common.Themes;
 namespace Pet.App.Views.Controls;
 
 /// <summary>
-/// A small picture of a theme, drawn from the tokens it is given (not from the running app): a mini chat bubble with a
-/// step card, the two button kinds, a field and the risk colours, beside a sample screen with the ring and arrow. It
+/// A small picture of a theme, drawn from the tokens it is given (not from the running app): a mini chat bubble (state
+/// header, step card, the two button kinds, the risk colours, the rounded prompt with its send button, the scope footer),
+/// beside a sample screen with the ring and arrow. It
 /// holds the tokens' own resources (<see cref="ThemeResources.Build"/>), so the app's styles inside it take the given
 /// theme. Decorative: nothing in it takes input or focus.
 /// </summary>
@@ -55,35 +56,60 @@ public sealed class ThemePreviewStrip : Border
         }
     }
 
+    /// <summary>The bubble's layout in miniature: state header, step card, step chips, the rounded prompt, the footer.</summary>
     private static UIElement Bubble()
     {
+        var dot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
+        Use(dot, Shape.FillProperty, ThemeKeys.Accent);
+        var state = new TextBlock { Text = "Pointing", Margin = new Thickness(8, 0, 0, 0), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        Use(state, TextBlock.FontSizeProperty, ThemeKeys.FontSizeSmall);
+        var progress = new TextBlock { Text = "step 2 of ~5", Margin = new Thickness(8, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        Muted(progress);
+        var header = new DockPanel();
+        DockTo(header, Button("IconButton", Icons.Close, new Thickness(0)), Dock.Right);
+        DockTo(header, progress, Dock.Right);
+        header.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { dot, state } });
+
         var card = new StepCard
         {
-            Status = "Pointing",
-            Progress = "step 2 of ~5",
+            Margin = new Thickness(0, 10, 0, 0),
+            Heading = "change my wallpaper",
             Badge = "Click",
             Body = "Okay — click Personalization.",
             Detail = "The Personalization page opens.",
         };
 
-        var buttons = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var buttons = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
         buttons.Children.Add(Button("AccentButton", "Done", new Thickness(0, 0, 6, 0)));
         buttons.Children.Add(Button("ShellButton", "Skip", new Thickness(0, 0, 6, 0)));
-
-        var field = new TextBox { Text = "change my wallpaper", Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(6, 3, 6, 3), Focusable = false, IsTabStop = false };
 
         var risks = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         risks.Children.Add(Chip("Risky", ThemeKeys.Danger));
         risks.Children.Add(Chip("Check first", ThemeKeys.Warning));
         risks.Children.Add(Chip("Verified", ThemeKeys.Success));
 
+        var placeholder = new TextBlock { Text = "Or tell me what you see…", VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        Use(placeholder, TextBlock.ForegroundProperty, ThemeKeys.Muted);
+        var fieldRow = new DockPanel();
+        DockTo(fieldRow, Button("AccentIconButton", Icons.Send, new Thickness(6, 0, 0, 0)), Dock.Right);
+        fieldRow.Children.Add(placeholder);
+        var field = new Border { Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(10, 6, 10, 6), BorderThickness = new Thickness(1), Child = fieldRow };
+        Use(field, BackgroundProperty, ThemeKeys.Field);
+        Use(field, BorderBrushProperty, ThemeKeys.Border);
+        Use(field, CornerRadiusProperty, ThemeKeys.CornerRadius);
+
+        var footer = Button("QuietButton", "Watching · Screen ⌄", new Thickness(0, 8, 0, 0));
+        footer.HorizontalAlignment = HorizontalAlignment.Left;
+
         var content = new StackPanel();
+        content.Children.Add(header);
         content.Children.Add(card);
         content.Children.Add(buttons);
-        content.Children.Add(field);
         content.Children.Add(risks);
+        content.Children.Add(field);
+        content.Children.Add(footer);
 
-        var bubble = new Border { Width = 250, Child = content, VerticalAlignment = VerticalAlignment.Top };
+        var bubble = new Border { Width = 270, Child = content, VerticalAlignment = VerticalAlignment.Top };
         bubble.SetResourceReference(StyleProperty, "FloatingSurface");
         Use(bubble, EffectProperty, ThemeKeys.Shadow);
         return bubble;
@@ -132,11 +158,23 @@ public sealed class ThemePreviewStrip : Border
         return screen;
     }
 
-    private static Button Button(string style, string text, Thickness margin)
+    private static Button Button(string style, object content, Thickness margin)
     {
-        var button = new Button { Content = text, Margin = margin, Focusable = false, IsTabStop = false };
+        var button = new Button { Content = content, Margin = margin, Focusable = false, IsTabStop = false };
         button.SetResourceReference(StyleProperty, style);
         return button;
+    }
+
+    private static void DockTo(DockPanel panel, UIElement element, Dock side)
+    {
+        DockPanel.SetDock(element, side);
+        panel.Children.Add(element);
+    }
+
+    private static void Muted(TextBlock text)
+    {
+        Use(text, TextBlock.ForegroundProperty, ThemeKeys.Muted);
+        Use(text, TextBlock.FontSizeProperty, ThemeKeys.FontSizeSmall);
     }
 
     private static Border Chip(string text, string key)

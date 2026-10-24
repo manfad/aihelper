@@ -55,6 +55,26 @@ copy errors (none from code). Build into a side folder instead:
     that does not exist shows the button disabled with the tooltip "This path doesn't exist on this computer".
   - [ ] Text to type has Copy only. Every icon button has a tooltip and an accessible name (Narrator reads "Copy
     command", "Run command", "Open link", "Open in Explorer").
+- **Chat bubble layout** (`ChatBubbleWindow` composes `StepCard`, `PromptInput` and the kit styles `ChoiceButton`,
+  `PrimaryChoiceButton`, `IconButton`, `AccentIconButton`, `QuietButton`; 320 wide). Visuals unverified by the code
+  author.
+  - [ ] Header: a dot and the state label at the left ("Idle" with a faint dot; accent while running; warning colour
+    when Paused; strong accent for Question, Hmm… and Your call), "step 2 of ~6" when known, and a × (Hide) at the
+    right whose tooltip is "Hide the pet"; it hides the pet as Hide did.
+  - [ ] Message: the ask (or feedback) as a small muted line, the step kind as an uppercase accent eyebrow (CLICK,
+    TYPE …), the step text in large type, the expected result muted under it; the why is the step text's tooltip.
+  - [ ] A question with answers: full-width stacked rows; the first has the accent tint, accent text and → at its right
+    edge, the others the field colour with a thin outline. Each row answers as the chips did; Tab reaches each row
+    and shows a focus ring.
+  - [ ] Done / Skip / Back / It's not there / Do it for me stay as chips under the message while a session runs.
+  - [ ] Prompt: one rounded field; its outline turns accent while the caret is in it. Enter sends, Shift+Enter adds a
+    line (the field grows to about five lines, then scrolls). The round ↑ Send button greys out while the box is empty.
+    Idle: only Send is in the field. During a session (or a debug scan): Pause (two bars) and Stop (square) sit left of
+    Send; paused, Pause becomes a triangle with the tooltip "Resume". Narrator reads "Pause" / "Resume", "Stop", "Send".
+    There is no row of Pause / Stop / Hide buttons any more.
+  - [ ] Footer: one quiet button at the left, "Watching · Screen ⌄" (or the window or region, cut with an ellipsis when
+    long); clicking it opens Screen / Pick window… / Draw region… below it.
+  - [ ] Esc still closes the bubble; Ctrl+Alt+P still puts the caret in the prompt.
 - **Open app log**: the pet menu, the tray menu and Settings â†’ Privacy have "Open app log", which opens
   `%LOCALAPPDATA%\aihelper\logs\app.log` (created empty if it does not exist yet) in the program Windows associates
   with `.log` files, or Notepad.
@@ -107,10 +127,11 @@ visual and every box in the checklist is unverified until you work through it.
 
 - `dotnet run --project tools/Pet.SpriteCli -- theme-sheet assets/themes/<name>.json --out %TEMP%\aihelper-themes\<name>.png`
   for `musume`, `musume-dark`, `purple`, `ocean`, `graphite` and `high-contrast`: each renders the Appearance preview
-  (the app's `ThemePreviewStrip` with the app's own button and bubble styles: step card, Done / Skip, a field, the
-  danger / warning / success chips, a sample screen with the ring and arrow), the WCAG checks, what was repaired and a
-  swatch of every token. Each built-in prints `0 repaired, 0 readability warnings`. Look for: readable status line and
-  badge, the ring and arrow in the theme's colours, dark themes with light text everywhere.
+  (the app's `ThemePreviewStrip` with the app's own button and bubble styles: the state header with its dot, step
+  card, Done / Skip, the danger / warning / success chips, the rounded prompt with its round send button, the
+  "Watching · Screen" footer, a sample screen with the ring and arrow), the WCAG checks, what was repaired and a
+  swatch of every token. Each built-in prints `0 repaired, 0 readability warnings`. Look for: readable state label and
+  eyebrow, the ring and arrow in the theme's colours, dark themes with light text everywhere.
 - `â€¦ check assets/sprites/musume` now also lists `pack.json` (theme musume and its defaults) and ends with `PASS`. A
   folder with a broken `pack.json` fails the check; a `theme.json` with bad values lists each repair and readability
   warning.
@@ -121,12 +142,13 @@ visual and every box in the checklist is unverified until you work through it.
   purple. The tray icon's "P" and the capture pill's dot are orange.
 - [ ] Settings â†’ Appearance lists musume, musume-dark, purple, ocean, graphite, high-contrast. Picking each recolours
   at once, without reopening anything: the bubble (background, border, corner radius, shadow), step card status and
-  badge, Done / Skip and other buttons, the prompt box, the settings window (background, section list, text boxes,
+  badge, Done / Skip and other buttons, the prompt box, the settings window (background, section nav
+  and its icons, cards, check boxes, scroll bars, text boxes,
   drop-downs and their lists), the consent window (Privacy â†’ Reviewâ€¦), the capture pill, the tray icon.
 - [ ] Start a Replay session on each of two themes: the ring, its fill and the arrow use the theme's ring and arrow
   colours; Pick windowâ€¦ / Draw regionâ€¦ use the accent for the outline and readout.
 - [ ] musume-dark and high-contrast: no dark text on dark backgrounds anywhere in Settings (drop-downs, their open
-  lists, text boxes, check boxes, notes); context menus and tooltips keep the Windows look and stay readable.
+  lists, text boxes, check boxes, notes); the pet's right-click menu, the tray menu, the scope menu and tooltips are themed too (surface, rounded, accent-tint hover, faint disabled entries) and stay readable.
 - [ ] Follow Windows light / dark mode: tick it; the picker greys out and the theme is musume or musume-dark per
   Windows Settings â†’ Personalization â†’ Colors â†’ "Choose your app mode". Switch the Windows mode with Settings open:
   the pet follows within a second, without restarting. Untick: the picked theme returns.
@@ -312,8 +334,9 @@ Voice, never chatty:
 - [ ] During a whole session no line appears that was not caused by an event above; no idle lines.
 - [ ] Idle chatter is off by default. Turned on (Settings â†’ Pet), at most one line per 20 minutes, only at rest with
       the bubble closed; the bubble shows without taking focus from the app you are typing in.
-- [ ] Quit: "Bye for now!" / "See you soon!" shows for about a second, then the app exits. Quit while hidden exits
-      at once.
+- [ ] Quit: "Bye for now!" / "See you soon!" shows for about a second with the happy look; then the pet hops, shrinks
+      into the floor and fades out with a heart while the bubble fades, and the app exits (about two seconds in all).
+      Quit while hidden exits at once.
 
 ## M5: trust and settings
 
