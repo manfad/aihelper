@@ -8,7 +8,8 @@ namespace Pet.App.ViewModels;
 /// Actions in the bubble (M7): the approval card beside the step card (<see cref="ActionCard"/>), and "Do it for me" on a
 /// shown manual step when the user allows the pet to operate controls and the target offers an Invoke, Toggle or Value
 /// pattern. The proposal is built here (<see cref="ActionProposal.ForElement"/>); the engine checks it with the policy
-/// and shows the same card as for a model's proposal.
+/// and shows the same card as for a model's proposal. Run on a command snippet takes the same path (see
+/// ShellViewModel.Snippets).
 /// </summary>
 public sealed partial class ShellViewModel
 {
@@ -34,7 +35,7 @@ public sealed partial class ShellViewModel
     {
         if (_doItForMe is { } proposal)
         {
-            _engine.OfferAction(proposal);
+            _engine.OfferAction(proposal, "do it for me");
         }
     }
 

@@ -37,25 +37,34 @@
             <!-- The approval card (M7): composed beside the step card, never inside it. -->
             <controls:ActionCard DataContext="{Binding ActionCard}" />
 
-            <!-- Copy chips: one plain button each, beside the card (never inside it, never inside another button). -->
+            <!-- Snippet blocks: a code block per link, command, path or text to type, beside the card (never inside it).
+                 The icon buttons fill the block's Actions slot; they are siblings of its text, never inside it. -->
             <ItemsControl Margin="0,8,0,0"
-                          ItemsSource="{Binding CopyChips}"
-                          Visibility="{Binding HasCopyChips, Converter={StaticResource VisibleWhenTrue}}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
+                          Focusable="False"
+                          ItemsSource="{Binding Snippets}"
+                          Visibility="{Binding HasSnippets, Converter={StaticResource VisibleWhenTrue}}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Style="{StaticResource ShellButton}"
-                                Margin="0,0,6,6"
-                                ToolTip="{Binding Value}"
-                                AutomationProperties.Name="{Binding Label}"
-                                Command="{Binding DataContext.CopyCommand, ElementName=Bubble}"
-                                CommandParameter="{Binding}">
-                            <TextBlock MaxWidth="250" TextTrimming="CharacterEllipsis" Text="{Binding Caption}" />
-                        </Button>
+                        <controls:SnippetBlock Margin="0,0,0,6" Text="{Binding Text}">
+                            <controls:SnippetBlock.Actions>
+                                <ItemsControl Focusable="False" ItemsSource="{Binding Actions}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource IconButton}"
+                                                    Content="{Binding Icon}"
+                                                    ToolTip="{Binding ToolTip}"
+                                                    AutomationProperties.Name="{Binding Name}"
+                                                    Command="{Binding Command}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </controls:SnippetBlock.Actions>
+                        </controls:SnippetBlock>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
