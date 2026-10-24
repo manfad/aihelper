@@ -1,6 +1,7 @@
 using System.Text;
 using Pet.Common.Reasoning;
 using Pet.Common.Settings;
+using Pet.Privacy;
 using Pet.Reasoning;
 using Pet.Reasoning.Providers;
 
@@ -21,7 +22,8 @@ internal static class Program
         Eval (default):
           --scenarios <folder>  scenario root (default: tests/scenarios found upward from here, else scenarios/ beside the tool)
           --only <name>         run only this scenario (repeatable)
-          --out <folder>        where eval-report.json and eval-summary.md go (default: eval-<timestamp> under the temp folder)
+          --out <folder>        where eval-report.json, eval-summary.md and audit.jsonl (one line per model call, as
+                                the app's audit log writes them) go (default: eval-<timestamp> under the temp folder)
           --provider <name>     Replay (default; replays each scenario's step-N.json / verify-N.json, nothing leaves the
                                 machine). Any other provider sends the scenario's frames to it: only when you mean to.
 
@@ -73,12 +75,23 @@ internal static class Program
             }
 
             Console.WriteLine($"Live provider {live.DestinationLabel()}: the scenarios' frames are sent to it.");
+
+            // Real uploads also go to the user's own audit log.
+            live = new AuditingVisionModel(live, new AuditLog(AuditLog.DefaultPath));
         }
+
+        var outFolder = options.Value("--out")
+            ?? Path.Combine(Path.GetTempPath(), "aihelper-eval-" + DateTimeOffset.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
+
+        // Every call of the run is audited beside the report (audit.jsonl), the same lines the app writes per upload.
+        var runAudit = new AuditLog(Path.Combine(outFolder, "audit.jsonl"));
+        runAudit.Clear();
+        IVisionModel Audited(IVisionModel model) => new AuditingVisionModel(model, runAudit);
 
         // Replay answers from each scenario's own folder; a live provider is shared.
         var evaluator = live is null
-            ? new Evaluator(new ReplayVisionModel(folders[0]), folder => new ReplayVisionModel(folder))
-            : new Evaluator(live);
+            ? new Evaluator(Audited(new ReplayVisionModel(folders[0])), folder => Audited(new ReplayVisionModel(folder)))
+            : new Evaluator(Audited(live));
         using var cancel = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) =>
         {
@@ -93,12 +106,11 @@ internal static class Program
             results.Add(await evaluator.RunAsync(folder, cancel.Token));
         }
 
-        var outFolder = options.Value("--out")
-            ?? Path.Combine(Path.GetTempPath(), "aihelper-eval-" + DateTimeOffset.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
         var (json, markdownPath, markdown) = await Report.WriteAsync(outFolder, live?.DestinationLabel() ?? "Replay, offline", results, cancel.Token);
         Console.WriteLine();
         Console.WriteLine(markdown);
         Console.WriteLine($"Wrote {Path.GetFullPath(json)} and {Path.GetFullPath(markdownPath)}");
+        Console.WriteLine($"Audit: {runAudit.Count()} line(s) in {Path.GetFullPath(runAudit.FilePath)}");
         return results.Any(r => r.Metrics.Errors > 0) ? 1 : 0;
     }
 

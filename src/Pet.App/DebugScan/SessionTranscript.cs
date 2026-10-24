@@ -85,6 +85,32 @@ internal sealed class SessionTranscript(string folder, Func<bool> enabled) : ISe
         using var _ = Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
     }
 
+    /// <inheritdoc />
+    public int DeleteAll()
+    {
+        if (!Directory.Exists(folder))
+        {
+            return 0;
+        }
+
+        _file = null;
+        var removed = 0;
+        foreach (var file in Directory.EnumerateFiles(folder, "*.jsonl").ToList())
+        {
+            try
+            {
+                File.Delete(file);
+                removed++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Open in a viewer; leave it and keep going.
+            }
+        }
+
+        return removed;
+    }
+
     private string NewFile() =>
         Path.Combine(folder, DateTimeOffset.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".jsonl");
 }

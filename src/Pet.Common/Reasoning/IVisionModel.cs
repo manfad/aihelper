@@ -24,6 +24,12 @@ public interface IVisionModel
     /// </summary>
     string? Endpoint => null;
 
+    /// <summary>
+    /// What the most recent call cost (requests sent, the model that actually answered, tokens), or null when the provider
+    /// does not report it. Read right after a call returns or fails; the engine runs one call at a time.
+    /// </summary>
+    ModelUsage? LastUsage => null;
+
     /// <summary>Plans the next step from the current observation.</summary>
     /// <exception cref="VisionModelException">The provider failed (network, rate limit, malformed output).</exception>
     Task<StepResponse> PlanNextStepAsync(PlanRequest request, CancellationToken cancellationToken);
@@ -48,6 +54,14 @@ public static class VisionModelExtensions
     public static string DestinationLabel(this IVisionModel model) =>
         $"{(model.SendsDataOffDevice ? "Cloud" : "Local")} ({model.Name})";
 }
+
+/// <summary>What one provider call cost. Never contains content or keys.</summary>
+/// <param name="Model">The model that actually answered (a server-side fallback may differ from the one asked), when known.</param>
+/// <param name="Requests">HTTP requests that carried the request (and its image) to the provider: repairs and retries count.</param>
+/// <param name="InputTokens">Input tokens over all requests, when reported.</param>
+/// <param name="OutputTokens">Output tokens over all requests, when reported.</param>
+/// <param name="FellBack">True when the provider answered with a fallback model instead of the one asked.</param>
+public sealed record ModelUsage(string? Model, int Requests, long? InputTokens = null, long? OutputTokens = null, bool FellBack = false);
 
 /// <summary>How a provider call failed, coarse enough for the engine to phrase a message.</summary>
 public enum VisionModelError

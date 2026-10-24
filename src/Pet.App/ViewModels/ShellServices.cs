@@ -25,6 +25,22 @@ public interface ISessionTranscripts
 {
     /// <summary>Opens the folder in Explorer, creating it if needed.</summary>
     void OpenFolder();
+
+    /// <summary>Deletes every saved transcript; returns how many files were removed.</summary>
+    int DeleteAll();
+}
+
+/// <summary>The local audit log (one line per upload). Implemented by the shell.</summary>
+public interface IAuditFile
+{
+    /// <summary>Lines in the log.</summary>
+    int Count { get; }
+
+    /// <summary>Opens the log in a text editor (an empty one when nothing was sent yet).</summary>
+    void Open();
+
+    /// <summary>Deletes the log; false when it could not be deleted.</summary>
+    bool Clear();
 }
 
 /// <summary>Asks the user's consent for the provider in use (the first-run consent window). Implemented by the shell.</summary>
@@ -44,9 +60,11 @@ public interface IConsentPrompt
 /// <param name="DebugFrames">The debug frames folder.</param>
 /// <param name="Sessions">The session transcripts folder.</param>
 /// <param name="Consent">The consent window.</param>
+/// <param name="Audit">The audit log.</param>
 public sealed record ShellServices(
     IScopePicker ScopePicker,
     IDebugScan DebugScan,
     IDebugFrames DebugFrames,
     ISessionTranscripts Sessions,
-    IConsentPrompt Consent);
+    IConsentPrompt Consent,
+    IAuditFile Audit);

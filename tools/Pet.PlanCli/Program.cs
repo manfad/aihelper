@@ -77,6 +77,9 @@ internal static class Program
                 Console.Error.WriteLine(problem);
                 return 1;
             }
+
+            // Every call is audited in the user's audit log, as the app does.
+            provider = new AuditingVisionModel(provider, new AuditLog(AuditLog.DefaultPath));
         }
 
         var gate = new CaptureGate();

@@ -31,6 +31,9 @@ internal sealed class RecordingVisionModel(IVisionModel inner, Func<bool> enable
     public string? Endpoint => inner.Endpoint;
 
     /// <inheritdoc />
+    public ModelUsage? LastUsage => inner.LastUsage;
+
+    /// <inheritdoc />
     public Task<StepResponse> PlanNextStepAsync(PlanRequest request, CancellationToken cancellationToken) =>
         RecordAsync(
             () => inner.PlanNextStepAsync(request, cancellationToken),

@@ -91,12 +91,14 @@ internal sealed class PetShell : IDisposable
         _debugOverlay = new DebugOverlay(_debugWindow);
         var frames = new DebugFrameStore(DebugFrameStore.DefaultFolder);
         var transcript = new SessionTranscript(SessionTranscript.DefaultFolder, () => settings.Current.SaveDebugFrames);
+        var audit = new AuditLog(AuditLog.DefaultPath);
         var services = new ShellServices(
             new ScopePickers(CreatePickerOverlay, Dispatcher.CurrentDispatcher),
             new DebugScanService(gate, reader, settings, _debugOverlay, frames, OwnWindowRects),
             frames,
             transcript,
-            new ConsentPrompt(settings, () => _provider));
+            new ConsentPrompt(settings, () => _provider),
+            new AuditFile(audit));
         _screenEvents = new ScreenEvents(
             tracker,
             detector,
@@ -118,9 +120,10 @@ internal sealed class PetShell : IDisposable
         var observer = new ScreenObserver(reader, scanner, settings, () => _vm!.Scope, OwnWindowRects);
         _engine = new GuidanceEngine(
             new GuidanceServices(
-                // Debug recording outermost; nothing reaches the provider without consent.
+                // Debug recording outermost; nothing reaches the provider without consent; every upload is audited
+                // right where it leaves, whichever provider is in use.
                 new RecordingVisionModel(
-                    new ConsentGatedVisionModel(_provider, () => settings.Current),
+                    new ConsentGatedVisionModel(new AuditingVisionModel(_provider, audit), () => settings.Current),
                     () => settings.Current.SaveDebugFrames,
                     frames),
                 observer,

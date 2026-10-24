@@ -25,6 +25,10 @@ public abstract record Scope
     [JsonIgnore]
     public abstract string Label { get; }
 
+    /// <summary>The kind without details (<c>screen</c>, <c>window</c>, <c>region</c>), for the audit log: never a title.</summary>
+    [JsonIgnore]
+    public abstract string Kind { get; }
+
     /// <summary>The screen rectangle this scope covers on a monitor, or null when it is no longer available.</summary>
     /// <param name="monitor">Bounds of the monitor being observed.</param>
     /// <param name="frameOf">Looks up a window's visible frame; null when the window is gone.</param>
@@ -36,6 +40,10 @@ public abstract record Scope
         /// <inheritdoc />
         [JsonIgnore]
         public override string Label => "Screen";
+
+        /// <inheritdoc />
+        [JsonIgnore]
+        public override string Kind => "screen";
 
         /// <inheritdoc />
         public override PixelRect? Resolve(PixelRect monitor, Func<nint, PixelRect?> frameOf) => monitor;
@@ -53,6 +61,10 @@ public abstract record Scope
         public override string Label => string.IsNullOrWhiteSpace(Title) ? "Window" : $"Window: {Title}";
 
         /// <inheritdoc />
+        [JsonIgnore]
+        public override string Kind => "window";
+
+        /// <inheritdoc />
         public override PixelRect? Resolve(PixelRect monitor, Func<nint, PixelRect?> frameOf) =>
             frameOf(Hwnd) is { } frame && frame.Intersect(monitor) is { IsEmpty: false } visible ? visible : null;
     }
@@ -64,6 +76,10 @@ public abstract record Scope
         /// <inheritdoc />
         [JsonIgnore]
         public override string Label => $"Region {Rect.Width}×{Rect.Height}";
+
+        /// <inheritdoc />
+        [JsonIgnore]
+        public override string Kind => "region";
 
         /// <inheritdoc />
         public override PixelRect? Resolve(PixelRect monitor, Func<nint, PixelRect?> frameOf) =>

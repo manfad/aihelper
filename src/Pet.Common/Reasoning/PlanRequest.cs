@@ -17,6 +17,12 @@ public sealed record ModelImage(byte[] Bytes, string MediaType, PixelSize Size)
 
     /// <summary>The JPEG media type.</summary>
     public const string Jpeg = "image/jpeg";
+
+    /// <summary>
+    /// True when the opt-in redaction (blurred edit boxes, e-mail / phone / card numbers) ran on these pixels before
+    /// encoding. Exclusion blackout always runs and is not counted here.
+    /// </summary>
+    public bool Redacted { get; init; }
 }
 
 /// <summary>Everything a provider needs to plan the next step (plan section 6.1).</summary>
