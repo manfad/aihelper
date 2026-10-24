@@ -29,7 +29,7 @@ internal sealed class PetMover(PetWindow pet, ClickThrough clickThrough, Func<Pi
     public Placement? Last { get; private set; }
 
     /// <inheritdoc />
-    public async Task MoveBesideAsync(PixelRect target, IReadOnlyList<PixelRect> avoid, CancellationToken cancellationToken)
+    public async Task MoveBesideAsync(PixelRect target, IReadOnlyList<PixelRect> avoid, Func<PixelRect, double>? clutter, CancellationToken cancellationToken)
     {
         var hwnd = NativeWindow.HandleOf(pet);
         if (hwnd == 0)
@@ -49,7 +49,8 @@ internal sealed class PetMover(PetWindow pet, ClickThrough clickThrough, Func<Pi
             bubbleSize(),
             current.Location,
             ScreenGeometry.ToPixels(GapMinDips, dpi),
-            ScreenGeometry.ToPixels(GapMaxDips, dpi)));
+            ScreenGeometry.ToPixels(GapMaxDips, dpi),
+            clutter));
 
         pet.IsMini = placement.Mini;
         await GlideAsync(hwnd, current.Location, placement.Pet.Location, cancellationToken);

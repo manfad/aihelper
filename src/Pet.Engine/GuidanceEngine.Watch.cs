@@ -8,7 +8,8 @@ namespace Pet.Engine;
 /// <list type="bullet">
 /// <item>The target's window moved or was resized: the target's rectangle is fetched again by its element id (one
 /// lookup, no scan), placement runs again, and the pet and ring follow. Scrolled out of view: the instruction becomes
-/// "Scroll until you see …" and the ring goes to the window's right edge; the next screen event looks again. Gone: a
+/// "Scroll down (or up) until you see …" and the ring goes to the scroll bar of the target's scrollable container (found
+/// through UI Automation), or that container's right edge, or the window's; the next screen event looks again. Gone: a
 /// short Confused note, one rescan, and a new plan if it is still not there.</item>
 /// <item>The target's window was minimized: Confused, "Restore it and I'll continue", and the step comes back by itself
 /// when the window does.</item>
@@ -190,27 +191,65 @@ public sealed partial class GuidanceEngine
         await MoveAndShowAsync(step, rect, avoid, token);
     }
 
-    /// <summary>The target is scrolled out of view: say so and ring the window's scrolling edge.</summary>
+    /// <summary>
+    /// The target is scrolled out of view: say so (with the direction when known) and ring the scroll bar of its scrollable
+    /// container, else that container's scrolling edge, else the window's.
+    /// </summary>
     private async Task ShowScrollHintAsync(StepResponse step, PixelRect windowRect, CancellationToken token)
     {
         _scrollHint = true;
+        var found = await FindScrollTargetAsync(token);
+        if (token.IsCancellationRequested || State != SessionState.Waiting)
+        {
+            return;
+        }
+
+        var ring = found is { IsScrollBar: true } bar ? bar.Rect : ScrollEdge(found?.Rect ?? windowRect);
+        var label = step.Target?.Text is { Length: > 0 } text ? text : _target?.Label ?? "it";
+        var direction = found?.Direction switch
+        {
+            > 0 => " down",
+            < 0 => " up",
+            _ => string.Empty,
+        };
+        var hint = step with { Instruction = $"Scroll{direction} until you see {label}.", Action = StepAction.Scroll, ActionDetail = null };
+        _trace.Record("scroll-hint", new { label, rect = ring, via = found is null ? "window edge" : found.IsScrollBar ? "scroll bar" : "container edge" });
+        await MoveAndShowAsync(hint, ring, [], token);
+    }
+
+    /// <summary>The scroll bar (or scrollable container) of the target, by one UI Automation lookup; null when unknown.</summary>
+    private async Task<ScrollTarget?> FindScrollTargetAsync(CancellationToken token)
+    {
+        if (_target?.Element is not { } element)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var permit = _services.Gate.TryAcquire();
+            return permit is null ? null : await _services.Observer.FindScrollTargetAsync(element, permit, token);
+        }
+        catch (ScreenObservationException ex)
+        {
+            _trace.Record("scroll-target-error", new { message = ex.Message });
+            return null;
+        }
+    }
+
+    /// <summary>A strip along the right edge of <paramref name="rect"/>, where a scroll bar usually is.</summary>
+    private PixelRect ScrollEdge(PixelRect rect)
+    {
         var dpi = _shownOn?.Monitor.Dpi ?? ScreenGeometry.BaseDpi;
         var width = ScreenGeometry.ToPixels(14, dpi);
         var inset = ScreenGeometry.ToPixels(4, dpi);
-        var edge = new PixelRect(
-            windowRect.Right - width - inset,
-            windowRect.Top + (windowRect.Height / 4),
-            width,
-            Math.Max(width, windowRect.Height / 2));
-        var label = step.Target?.Text is { Length: > 0 } text ? text : _target?.Label ?? "it";
-        var hint = step with { Instruction = $"Scroll until you see {label}.", Action = StepAction.Scroll, ActionDetail = null };
-        _trace.Record("scroll-hint", new { label, rect = edge });
-        await MoveAndShowAsync(hint, edge, [], token);
+        return new PixelRect(rect.Right - width - inset, rect.Top + (rect.Height / 4), width, Math.Max(width, rect.Height / 2));
     }
 
     private async Task MoveAndShowAsync(StepResponse shown, PixelRect rect, IReadOnlyList<PixelRect> avoid, CancellationToken token)
     {
-        await _services.Mover.MoveBesideAsync(rect, avoid, token);
+        // The window moved since the last observation: its density map no longer lines up, so none is used.
+        await _services.Mover.MoveBesideAsync(rect, avoid, clutter: null, token);
         if (token.IsCancellationRequested || State != SessionState.Waiting)
         {
             return;

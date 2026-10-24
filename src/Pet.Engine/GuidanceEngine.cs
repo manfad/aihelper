@@ -474,7 +474,7 @@ public sealed partial class GuidanceEngine
         TransitionTo(SessionState.Moving);
         if (target is { } rect)
         {
-            await _services.Mover.MoveBesideAsync(rect, avoid, work);
+            await _services.Mover.MoveBesideAsync(rect, avoid, observation.Density is { } density ? density.Density : null, work);
             work.ThrowIfCancellationRequested();
         }
 

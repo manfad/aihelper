@@ -8,7 +8,8 @@ namespace Pet.Engine;
 /// <summary>One look at the screen as the engine needs it: the filtered model and the encoded screenshot.</summary>
 /// <param name="Screen">The screen model after scope and exclusion filtering.</param>
 /// <param name="Image">The redacted scope area, encoded for the model.</param>
-public sealed record ScreenObservation(ScreenModel Screen, ModelImage Image);
+/// <param name="Density">How busy each part of the frame looks (placement avoids covering text); null when unknown.</param>
+public sealed record ScreenObservation(ScreenModel Screen, ModelImage Image, TextDensityMap? Density = null);
 
 /// <summary>Reads the screen under a capture permit. Implemented by the shell over the perception pipeline.</summary>
 public interface IScreenObserver
@@ -41,12 +42,28 @@ public interface IScreenObserver
     /// <param name="cancellationToken">Cancelled when newer work supersedes this.</param>
     /// <exception cref="ScreenObservationException">The screen could not be read.</exception>
     Task<ModelImage?> CaptureAreaAsync(PixelRect area, double scale, CapturePermit permit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Where to scroll to bring an offscreen element back (plan section 5.4): the vertical scroll bar of its nearest
+    /// scrollable container, or that container when it shows no scroll bar. Null when nothing scrollable is found (the
+    /// engine then rings the window's edge). A single-element lookup: no scan, no capture.
+    /// </summary>
+    /// <param name="element">The offscreen element's stable id.</param>
+    /// <param name="permit">Capture permission (UI Automation reads go through the gate).</param>
+    /// <param name="cancellationToken">Cancelled when newer work supersedes this.</param>
+    Task<ScrollTarget?> FindScrollTargetAsync(ElementRef element, CapturePermit permit, CancellationToken cancellationToken);
 }
 
 /// <summary>Where an element is now.</summary>
 /// <param name="Rect">Its bounding rectangle, physical pixels.</param>
 /// <param name="Offscreen">It is scrolled or clipped out of view.</param>
 public sealed record ElementLocation(PixelRect Rect, bool Offscreen);
+
+/// <summary>Where to scroll to bring an offscreen element back.</summary>
+/// <param name="Rect">The vertical scroll bar, or the scrollable container when it shows none (physical pixels).</param>
+/// <param name="IsScrollBar">True when <paramref name="Rect"/> is the scroll bar itself.</param>
+/// <param name="Direction">+1 the element lies below the visible part, -1 above, 0 unknown.</param>
+public sealed record ScrollTarget(PixelRect Rect, bool IsScrollBar, int Direction);
 
 /// <summary>The screen could not be read; the message is phrased for the user.</summary>
 public class ScreenObservationException(string message, Exception? inner = null) : Exception(message, inner);
@@ -63,8 +80,9 @@ public interface IPetMover
     /// <summary>Travels beside <paramref name="target"/> without covering it or <paramref name="avoid"/>; completes on arrival.</summary>
     /// <param name="target">The target rectangle in physical pixels.</param>
     /// <param name="avoid">"Likely next" controls not to cover.</param>
+    /// <param name="clutter">How much text a spot would cover (0–1), from the observation; null when unknown.</param>
     /// <param name="cancellationToken">Stops the movement where it is.</param>
-    Task MoveBesideAsync(PixelRect target, IReadOnlyList<PixelRect> avoid, CancellationToken cancellationToken);
+    Task MoveBesideAsync(PixelRect target, IReadOnlyList<PixelRect> avoid, Func<PixelRect, double>? clutter, CancellationToken cancellationToken);
 }
 
 /// <summary>

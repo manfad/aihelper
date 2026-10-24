@@ -3,6 +3,7 @@ using Pet.Common.Perception;
 using Pet.Common.Reasoning;
 using Pet.Common.Settings;
 using Pet.Engine;
+using Pet.Perception.Capture;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Uia;
 using Pet.Privacy;
@@ -38,9 +39,11 @@ internal sealed class ScreenObserver(
         {
             using var observation = await reader.ReadAsync(currentScope, exclusions, permit, ownRects).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            var image = await Task.Run(observation.Frame.EncodeForModel, cancellationToken).ConfigureAwait(false);
+            // The model image and the edge-density map for placement, from the same redacted frame (one thread: GDI+
+            // bitmaps must not be read concurrently).
+            var (image, density) = await Task.Run(() => (observation.Frame.EncodeForModel(), TextDensity.Measure(observation.Frame)), cancellationToken).ConfigureAwait(false);
             permit.ThrowIfRevoked();
-            return new ScreenObservation(observation.Model, image);
+            return new ScreenObservation(observation.Model, image, density);
         }
         catch (Exception ex) when (Translate(ex) is { } translated)
         {
@@ -85,6 +88,20 @@ internal sealed class ScreenObserver(
         catch (TimeoutException ex)
         {
             throw new ScreenObservationException("Finding the control again took too long. An app may be hung.", ex);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<ScrollTarget?> FindScrollTargetAsync(ElementRef element, CapturePermit permit, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var found = await scanner.FindScrollTargetAsync(element, permit).WaitAsync(cancellationToken).ConfigureAwait(false);
+            return found is null ? null : new ScrollTarget(found.Rect, found.IsScrollBar, found.Direction);
+        }
+        catch (TimeoutException ex)
+        {
+            throw new ScreenObservationException("Finding the scroll bar took too long. An app may be hung.", ex);
         }
     }
 

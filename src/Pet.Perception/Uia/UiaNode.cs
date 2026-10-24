@@ -170,7 +170,7 @@ internal sealed record UiaNode(
             or UnauthorizedAccessException
             or TimeoutException;
 
-    private static PixelRect ToPixels(System.Windows.Rect rect)
+    internal static PixelRect ToPixels(System.Windows.Rect rect)
     {
         if (rect.IsEmpty || double.IsInfinity(rect.Width) || double.IsInfinity(rect.Height) || double.IsNaN(rect.X))
         {

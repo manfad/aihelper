@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Windows.Automation;
 using Pet.Common.Perception;
 using Pet.Perception.Desktop;
 using Pet.Perception.Interop;
@@ -15,6 +16,11 @@ namespace Pet.Perception.Uia;
 public sealed class UiaScanner : IUiTreeScanner, IDisposable
 {
     private static readonly TimeSpan LocateTimeout = TimeSpan.FromSeconds(1.5);
+    private const int MaxScrollAncestors = 20;
+
+    private static readonly Condition VerticalScrollBar = new AndCondition(
+        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ScrollBar),
+        new PropertyCondition(AutomationElement.OrientationProperty, OrientationType.Vertical));
 
     private readonly UiaThread _thread = new();
     private UiaWindowWalker? _walker;
@@ -42,6 +48,14 @@ public sealed class UiaScanner : IUiTreeScanner, IDisposable
     }
 
     /// <inheritdoc />
+    public async Task<UiScrollTarget?> FindScrollTargetAsync(ElementRef element, CapturePermit permit)
+    {
+        permit.ThrowIfRevoked();
+        var lookup = _thread.Run(() => FindScrollTarget(element, permit.Token));
+        return await lookup.WaitAsync(LocateTimeout, permit.Token).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public void Dispose() => _thread.Dispose();
 
     private UiElementLocation? Locate(ElementRef element, nint window, CancellationToken token)
@@ -62,6 +76,50 @@ public sealed class UiaScanner : IUiTreeScanner, IDisposable
 
         var walk = _walker.Walk(target, deep: true, target.Rect, Limits, token);
         return walk.Elements.FirstOrDefault(e => e.Id == element) is { } found ? new UiElementLocation(found.Rect, found.Offscreen) : null;
+    }
+
+    /// <summary>Walks up from the remembered element to the first scrollable ancestor and looks for its vertical scroll bar.</summary>
+    private UiScrollTarget? FindScrollTarget(ElementRef element, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (_walker?.Seen.TryGetValue(element, out var remembered) != true || remembered is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var target = UiaNode.ToPixels(remembered.Current.BoundingRectangle);
+            var walker = TreeWalker.ControlViewWalker;
+            var node = walker.GetParent(remembered);
+            for (var depth = 0; node is not null && depth < MaxScrollAncestors; depth++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (node.GetCurrentPropertyValue(AutomationElement.IsScrollPatternAvailableProperty) is true)
+                {
+                    var container = UiaNode.ToPixels(node.Current.BoundingRectangle);
+                    var direction = target.IsEmpty ? 0 : target.Top >= container.Bottom ? 1 : target.Bottom <= container.Top ? -1 : 0;
+                    var bar = node.FindFirst(TreeScope.Children, VerticalScrollBar);
+                    if (bar is not null && !bar.Current.IsOffscreen && UiaNode.ToPixels(bar.Current.BoundingRectangle) is { IsEmpty: false } barRect)
+                    {
+                        return new UiScrollTarget(barRect, IsScrollBar: true, direction);
+                    }
+
+                    if (!container.IsEmpty)
+                    {
+                        return new UiScrollTarget(container, IsScrollBar: false, direction);
+                    }
+                }
+
+                node = walker.GetParent(node);
+            }
+        }
+        catch (Exception ex) when (UiaNode.IsGone(ex))
+        {
+            return null;
+        }
+
+        return null;
     }
 
     private UiScanResult Scan(UiScanRequest request, CapturePermit permit)
