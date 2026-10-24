@@ -171,6 +171,19 @@ internal sealed class PetShell : IDisposable
             }
         };
         capture.BackendChanged += (_, e) => _pet.Dispatcher.BeginInvoke(() => transcript.Record("capture", new { backend = e.Backend, reason = e.Reason }));
+
+        // Nothing the capture holds (a duplication keeps the last desktop image) outlives a session or a debug scan: once
+        // the gate is closed and no session runs (Idle, Paused, Hidden), the backend is released; it restarts on demand.
+        void ReleaseWhenIdle()
+        {
+            if (!gate.IsOpen && !_engine.State.IsRunning())
+            {
+                capture.Release();
+            }
+        }
+
+        gate.Changed += (_, _) => ReleaseWhenIdle();
+        _engine.StateChanged += (_, _) => ReleaseWhenIdle();
     }
 
     /// <summary>The view model shared by every surface.</summary>

@@ -80,8 +80,11 @@ public sealed class FallbackScreenCapture : IScreenCapture, IDisposable
     public LumaSample CaptureSample(PixelRect area, PixelSize size, CapturePermit permit) =>
         Run(capture => capture.CaptureSample(area, size, permit));
 
-    /// <inheritdoc />
-    public void Dispose()
+    /// <summary>
+    /// Stops the backend in use (it starts again on the next capture): nothing it holds, such as the last desktop image a
+    /// duplication keeps, outlives the session. Rest periods of dropped backends are kept.
+    /// </summary>
+    public void Release()
     {
         lock (_lock)
         {
@@ -89,6 +92,9 @@ public sealed class FallbackScreenCapture : IScreenCapture, IDisposable
             _active = null;
         }
     }
+
+    /// <inheritdoc />
+    public void Dispose() => Release();
 
     private T Run<T>(Func<IScreenCapture, T> call)
     {
