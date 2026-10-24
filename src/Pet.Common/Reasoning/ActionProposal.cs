@@ -153,7 +153,8 @@ public sealed record ActionProposal
 /// <param name="Id">Its stable id.</param>
 /// <param name="Window">The top-level window it lives in (zero when unknown).</param>
 /// <param name="Label">What it is called on screen.</param>
-public sealed record ActionElement(ElementRef Id, nint Window, string Label);
+/// <param name="WindowTitle">That window's title, for the card ("Click 'Background' in Settings"); null when unknown.</param>
+public sealed record ActionElement(ElementRef Id, nint Window, string Label, string? WindowTitle = null);
 
 /// <summary>
 /// What happened when a proposal was decided (and maybe run), as the model sees it in the next verify and plan calls and
