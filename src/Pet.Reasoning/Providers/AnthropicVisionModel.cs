@@ -11,8 +11,8 @@ namespace Pet.Reasoning.Providers;
 /// <summary>Settings of the Anthropic provider.</summary>
 public sealed record AnthropicOptions
 {
-    /// <summary>The default model id (no date suffix).</summary>
-    public const string DefaultModel = "claude-opus-5-5";
+    /// <summary>The default model id (no date suffix); the model table is <see cref="AnthropicModels"/>.</summary>
+    public const string DefaultModel = AnthropicModels.Default;
 
     /// <summary>The environment variable the key comes from when none is stored in settings.</summary>
     public const string ApiKeyVariable = "ANTHROPIC_API_KEY";
@@ -47,9 +47,11 @@ public sealed record AnthropicOptions
 /// <summary>
 /// <see cref="IVisionModel"/> over the official Anthropic .NET SDK (plan section 6.1). One planning call per step (and at
 /// most one verification call) with structured output (the step or verify schema), low effort, the system prompt cached,
-/// and the screenshot as an image block followed by the packed context. Calls go through the beta messages path with
-/// server-side refusal fallback (<c>server-side-fallback-2026-07-01</c>, <c>fallbacks: "default"</c>): a policy decline is
-/// answered by a fallback model within the same call, and <see cref="LastUsage"/> names the model that actually answered.
+/// and the screenshot as an image block followed by the packed context. Calls go through the beta messages path; for the
+/// models that support it (<see cref="AnthropicModels.SupportsServerFallback"/>) with server-side refusal fallback
+/// (<c>server-side-fallback-2026-07-01</c>, <c>fallbacks: "default"</c>): a policy decline is answered by a fallback model
+/// within the same call, and <see cref="LastUsage"/> names the model that actually answered. Haiku and unknown ids are sent
+/// without it.
 /// A refusal that survives the fallback becomes cannot_help (planning) or not_yet (verifying); a reply that fails
 /// validation or hits the token limit gets one repair call. Rate limits are retried twice with back-off, server errors once.
 /// Nothing is logged: not the key, not the image, not the reply.
@@ -95,6 +97,9 @@ public sealed class AnthropicVisionModel : IVisionModel, IConnectionTest
 
     /// <inheritdoc />
     public string? Endpoint => _options.Endpoint;
+
+    /// <inheritdoc />
+    public string? ModelLabel => AnthropicModels.ShortName(_options.Model);
 
     /// <inheritdoc />
     public ModelUsage? LastUsage => _meter.Snapshot();
@@ -239,9 +244,11 @@ public sealed class AnthropicVisionModel : IVisionModel, IConnectionTest
         }));
         content.AddRange(texts.Select(t => (BetaContentBlockParam)new BetaTextBlockParam { Text = t }));
 
-        // The beta messages path for server-side refusal fallback: a policy decline is answered again by the fallback
-        // model the server picks for its category ("default"), inside the same call. Structured output, low effort,
-        // the cached system prompt and no thinking parameter are as before.
+        // The beta messages path. For the models that support server-side refusal fallback (AnthropicModels decides by id)
+        // a policy decline is answered again by the fallback model the server picks for its category ("default"), inside
+        // the same call. Other models (Haiku, custom ids) are sent without the beta and without fallbacks; a refusal there
+        // is handled below like any surviving refusal. Structured output, low effort, the cached system prompt and no
+        // thinking parameter are the same for all.
         var parameters = new MessageCreateParams
         {
             Model = _options.Model,
@@ -249,9 +256,11 @@ public sealed class AnthropicVisionModel : IVisionModel, IConnectionTest
             System = new List<BetaTextBlockParam> { new() { Text = system, CacheControl = new BetaCacheControlEphemeral() } },
             OutputConfig = new BetaOutputConfig { Effort = Effort.Low, Format = new BetaJsonOutputFormat { Schema = schema } },
             Messages = [new BetaUserMessageParam { Content = content }],
-            Betas = [FallbackBeta],
-            Fallbacks = new Default(),
         };
+        if (AnthropicModels.SupportsServerFallback(_options.Model))
+        {
+            parameters = parameters with { Betas = [FallbackBeta], Fallbacks = new Default() };
+        }
 
         var rateLimited = 0;
         var serverErrors = 0;

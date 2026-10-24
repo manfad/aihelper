@@ -51,6 +51,9 @@ public partial class App : Application
         var settings = new SettingsStore(SettingsStore.DefaultPath);
         settings.Load();
 
+        // Once: a config still on the former default model (Opus) moves to the new default (Sonnet), noted in Settings.
+        settings.Update(AnthropicModels.MigrateDefault);
+
         // The engine opens the gate for the model in Planning, Locating and Verifying and for local sampling in Waiting;
         // Pause / Stop / Hide close it at once.
         var gate = new CaptureGate();

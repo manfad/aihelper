@@ -25,6 +25,12 @@ public interface IVisionModel
     string? Endpoint => null;
 
     /// <summary>
+    /// The model in use in words for the capture indicator ("Sonnet 5.5"), or null when the provider's name already says it
+    /// (a local server shows its model id as the name).
+    /// </summary>
+    string? ModelLabel => null;
+
+    /// <summary>
     /// What the most recent call cost (requests sent, the model that actually answered, tokens), or null when the provider
     /// does not report it. Read right after a call returns or fails; the engine runs one call at a time.
     /// </summary>
@@ -50,9 +56,9 @@ public interface IVisionModel
 /// <summary>Helpers over <see cref="IVisionModel"/> that need no provider knowledge.</summary>
 public static class VisionModelExtensions
 {
-    /// <summary>Where frames go, for the capture indicator: "Cloud (Anthropic)" or "Local (Replay)".</summary>
+    /// <summary>Where frames go, for the capture indicator: "Cloud (Anthropic · Sonnet 5.5)" or "Local (Replay)".</summary>
     public static string DestinationLabel(this IVisionModel model) =>
-        $"{(model.SendsDataOffDevice ? "Cloud" : "Local")} ({model.Name})";
+        $"{(model.SendsDataOffDevice ? "Cloud" : "Local")} ({model.Name}{(model.ModelLabel is { Length: > 0 } label ? " · " + label : string.Empty)})";
 }
 
 /// <summary>What one provider call cost. Never contains content or keys.</summary>

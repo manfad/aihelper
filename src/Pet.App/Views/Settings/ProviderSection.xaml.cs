@@ -21,6 +21,9 @@ public partial class ProviderSection : UserControl, ISettingsSection
         _context = context;
         InitializeComponent();
         ProviderBox.ItemsSource = VisionModelRegistry.Providers.Select(p => new { Name = p, Label = VisionModelRegistry.DisplayName(p) }).ToList();
+        ModelBox.ItemsSource = new List<ModelChoice>(
+            [.. AnthropicModels.All.Select(m => new ModelChoice(m, $"{m.ShortName}  ·  about {Dollars(m.EstimatedStepCost)} per step")),
+                new ModelChoice(null, "Other…")]);
         AnthropicKey.Configure(
             context.Settings,
             s => s.AnthropicApiKeyProtected,
@@ -46,7 +49,10 @@ public partial class ProviderSection : UserControl, ISettingsSection
     {
         var s = _context.Settings.Current;
         ProviderBox.SelectedValue = VisionModelRegistry.Providers.FirstOrDefault(p => p.Equals(s.Provider, StringComparison.OrdinalIgnoreCase));
-        AnthropicModel.Text = s.AnthropicModel;
+        var known = AnthropicModels.Find(s.AnthropicModel);
+        AnthropicModel.Text = known is null ? s.AnthropicModel : string.Empty;
+        ModelBox.SelectedItem = ((IEnumerable<ModelChoice>)ModelBox.ItemsSource).First(c => c.Info == known);
+        ModelNote.Text = s.ModelSwitchedByMigration && known?.Id == AnthropicModels.Default ? "Switched default to Sonnet 5.5" : string.Empty;
         AnthropicEndpoint.Text = s.AnthropicEndpoint ?? string.Empty;
         OpenAiEndpoint.Text = s.OpenAiEndpoint;
         OpenAiModel.Text = s.OpenAiModel;
@@ -62,7 +68,8 @@ public partial class ProviderSection : UserControl, ISettingsSection
         _context.Settings.Update(s => s with
         {
             Provider = provider,
-            AnthropicModel = AnthropicModel.Text.Trim(),
+            AnthropicModel = ChosenModelId(s.AnthropicModel),
+            ModelSwitchedByMigration = false,
             AnthropicEndpoint = string.IsNullOrWhiteSpace(AnthropicEndpoint.Text) ? null : AnthropicEndpoint.Text.Trim(),
             OpenAiEndpoint = OpenAiEndpoint.Text.Trim(),
             OpenAiModel = OpenAiModel.Text.Trim(),
@@ -72,6 +79,34 @@ public partial class ProviderSection : UserControl, ISettingsSection
         var model = VisionModelRegistry.Create(_context.Settings.Current);
         Status.Text = (model.SetupProblem ?? $"Saved: {model.DestinationLabel()}.") + " It applies to the next session.";
         Refresh();
+    }
+
+    /// <summary>One entry of the model picker: a model from the table, or null for "Other…" (a typed id).</summary>
+    private sealed record ModelChoice(AnthropicModelInfo? Info, string Label);
+
+    private static string Dollars(decimal amount) => "$" + amount.ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>The picked model's id, or the typed one for "Other…" (the current id when the box is empty).</summary>
+    private string ChosenModelId(string current)
+    {
+        if (ModelBox.SelectedItem is ModelChoice { Info: { } info })
+        {
+            return info.Id;
+        }
+
+        return string.IsNullOrWhiteSpace(AnthropicModel.Text) ? current : AnthropicModel.Text.Trim();
+    }
+
+    private void OnModelPicked(object sender, SelectionChangedEventArgs e)
+    {
+        var info = (ModelBox.SelectedItem as ModelChoice)?.Info;
+        AnthropicModel.Visibility = info is null ? Visibility.Visible : Visibility.Collapsed;
+        ModelDescription.Text = info?.Description ?? "Type the id of any Anthropic model, for example one with a date suffix.";
+        ModelCost.Text = info is null
+            ? string.Empty
+            : $"Rough estimate: about {Dollars(info.EstimatedStepCost)} per guided step "
+                + $"(~{AnthropicModels.EstimateInputTokens:N0} input and {AnthropicModels.EstimateOutputTokens} output tokens "
+                + $"at ${info.InputPerMillion:0.##} / ${info.OutputPerMillion:0.##} per million).";
     }
 
     private void OnKeyChanged(object sender, EventArgs e) => Status.Text = "Key updated. It applies to the next session.";
