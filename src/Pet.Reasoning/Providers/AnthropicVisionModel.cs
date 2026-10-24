@@ -54,7 +54,7 @@ public sealed record AnthropicOptions
 /// validation or hits the token limit gets one repair call. Rate limits are retried twice with back-off, server errors once.
 /// Nothing is logged: not the key, not the image, not the reply.
 /// </summary>
-public sealed class AnthropicVisionModel : IVisionModel
+public sealed class AnthropicVisionModel : IVisionModel, IConnectionTest
 {
     /// <summary>Provider name.</summary>
     public const string ProviderName = "Anthropic";
@@ -183,6 +183,45 @@ public sealed class AnthropicVisionModel : IVisionModel
         return parsed.Ok
             ? parsed.Value!
             : throw new VisionModelException(VisionModelError.Malformed, $"The model's answer did not fit the clarify format ({parsed.Error}).");
+    }
+
+    /// <inheritdoc />
+    public async Task<string> TestConnectionAsync(CancellationToken cancellationToken)
+    {
+        var client = _client ?? throw new VisionModelException(VisionModelError.NotConfigured, SetupProblem!);
+        try
+        {
+            var response = await client.Beta.Messages.Create(
+                new MessageCreateParams
+                {
+                    Model = _options.Model,
+                    MaxTokens = 16,
+                    OutputConfig = new BetaOutputConfig { Effort = Effort.Low },
+                    Messages = [new BetaUserMessageParam { Content = "Reply with the word OK." }],
+                },
+                cancellationToken).ConfigureAwait(false);
+            return $"Connected: {response.Model.Raw()} answered.";
+        }
+        catch (AnthropicUnauthorizedException ex)
+        {
+            throw new VisionModelException(VisionModelError.NotConfigured, "Anthropic rejected the API key.", ex);
+        }
+        catch (AnthropicForbiddenException ex)
+        {
+            throw new VisionModelException(VisionModelError.NotConfigured, "This API key may not use the configured model.", ex);
+        }
+        catch (AnthropicRateLimitException ex)
+        {
+            throw new VisionModelException(VisionModelError.RateLimited, "Anthropic is rate limiting requests right now.", ex);
+        }
+        catch (Exception ex) when (IsTransient(ex))
+        {
+            throw new VisionModelException(VisionModelError.Unavailable, "I can't reach Anthropic right now.", ex);
+        }
+        catch (AnthropicApiException ex)
+        {
+            throw new VisionModelException(VisionModelError.Failed, $"The test call failed: {Shorten(ex.Message)}", ex);
+        }
     }
 
     private async Task<Reply> SendAsync(

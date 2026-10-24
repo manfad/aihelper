@@ -11,7 +11,17 @@ namespace Pet.Reasoning;
 public static class VisionModelRegistry
 {
     /// <summary>Provider names accepted in settings, the default first.</summary>
-    public static IReadOnlyList<string> Providers { get; } = [AnthropicVisionModel.ProviderName, ReplayVisionModel.ProviderName];
+    public static IReadOnlyList<string> Providers { get; } =
+        [AnthropicVisionModel.ProviderName, OpenAiCompatibleVisionModel.ProviderName, ReplayVisionModel.ProviderName];
+
+    /// <summary>What each provider is called in the settings window.</summary>
+    public static string DisplayName(string provider) => provider switch
+    {
+        AnthropicVisionModel.ProviderName => "Anthropic (cloud)",
+        OpenAiCompatibleVisionModel.ProviderName => "OpenAI-compatible (cloud or local: LM Studio, Ollama)",
+        ReplayVisionModel.ProviderName => "Replay (offline demo)",
+        _ => provider,
+    };
 
     /// <summary>The provider used when settings name none.</summary>
     public static string Default => AnthropicVisionModel.ProviderName;
@@ -37,6 +47,11 @@ public static class VisionModelRegistry
             return new AnthropicVisionModel(AnthropicOptions.FromSettings(settings));
         }
 
+        if (Is(name, OpenAiCompatibleVisionModel.ProviderName))
+        {
+            return new OpenAiCompatibleVisionModel(OpenAiCompatibleOptions.FromSettings(settings));
+        }
+
         if (Is(name, ReplayVisionModel.ProviderName))
         {
             return new ReplayVisionModel(ReplayVisionModel.ResolveFolder(settings.ReplayFolder, settings.ReplayScenario));
@@ -56,6 +71,10 @@ public static class VisionModelRegistry
         s.AnthropicModel,
         s.AnthropicEndpoint,
         s.AnthropicApiKeyProtected,
+        s.OpenAiEndpoint,
+        s.OpenAiModel,
+        s.OpenAiApiKeyProtected,
+        s.OpenAiSupportsJsonSchema,
         s.ReplayScenario,
         s.ReplayFolder);
 
