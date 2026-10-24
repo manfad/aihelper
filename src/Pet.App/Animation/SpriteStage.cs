@@ -26,6 +26,9 @@ public sealed class SpriteStage : ISpriteSource
     private static readonly TimeSpan SquashLength = TimeSpan.FromSeconds(0.7);
     private static readonly TimeSpan SettleLength = TimeSpan.FromSeconds(0.8);
 
+    /// <summary>How long <see cref="Depart"/> takes: the hop, then the shrink into the floor and the fade.</summary>
+    public static readonly TimeSpan DepartLength = TimeSpan.FromSeconds(0.75);
+
     private readonly Grid _root = new() { Width = DesignSize, Height = DesignSize, Background = Brushes.Transparent };
     private readonly ContentPresenter _pose = new();
     private readonly ScaleTransform _mirror = new() { CenterX = DesignSize / 2, CenterY = DesignSize / 2 };
@@ -38,6 +41,7 @@ public sealed class SpriteStage : ISpriteSource
     private bool _facingLeft;
     private TimeSpan? _squashedAt;
     private TimeSpan? _settledAt;
+    private TimeSpan? _departedAt;
     private double _velocity;
     private TimeSpan _velocityAt;
 
@@ -101,6 +105,12 @@ public sealed class SpriteStage : ISpriteSource
     /// <summary>A drop: a smaller settling bounce over 0.8 s.</summary>
     public void Settle() => _settledAt = _clock.Elapsed;
 
+    /// <summary>
+    /// Leaving (quit): a little hop, then the character shrinks into the floor and fades, over <see cref="DepartLength"/>.
+    /// It stays gone afterwards; the pack is not consulted, so every character leaves the same way.
+    /// </summary>
+    public void Depart() => _departedAt ??= _clock.Elapsed;
+
     /// <summary>The pack's anchors for <paramref name="state"/>, mirrored when the pet faces left (the stage's own coordinates).</summary>
     public SpriteAnchors AnchorsFor(AnimationState state)
     {
@@ -140,8 +150,31 @@ public sealed class SpriteStage : ISpriteSource
             sy -= 0.08 * s;
         }
 
+        // Leaving: a stretch-up hop for the first third, then an ease-in shrink to nothing (the scale is centred on the
+        // feet, so the body sinks into the floor) while the whole stage, effects included, fades.
+        var opacity = 1.0;
+        if (_departedAt is { } departed)
+        {
+            var t = Math.Clamp((now - departed) / DepartLength, 0, 1);
+            if (t < 0.3)
+            {
+                var u = Math.Sin(Math.PI * t / 0.3);
+                sx *= 1 - 0.06 * u;
+                sy *= 1 + 0.12 * u;
+            }
+            else
+            {
+                var v = (t - 0.3) / 0.7;
+                var shrink = 1 - v * v;
+                sx *= shrink;
+                sy *= shrink;
+                opacity = 1 - v;
+            }
+        }
+
         _react.ScaleX = sx;
         _react.ScaleY = sy;
+        _root.Opacity = opacity;
 
         // Lean against the drag (as claude-musume does). The speed arrives smoothed; when the hand rests or lets go the
         // lean fades within a third of a second, so it never snaps.

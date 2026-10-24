@@ -334,8 +334,9 @@ Voice, never chatty:
 - [ ] During a whole session no line appears that was not caused by an event above; no idle lines.
 - [ ] Idle chatter is off by default. Turned on (Settings â†’ Pet), at most one line per 20 minutes, only at rest with
       the bubble closed; the bubble shows without taking focus from the app you are typing in.
-- [ ] Quit: "Bye for now!" / "See you soon!" shows for about a second, then the app exits. Quit while hidden exits
-      at once.
+- [ ] Quit: "Bye for now!" / "See you soon!" shows for about a second with the happy look; then the pet hops, shrinks
+      into the floor and fades out with a heart while the bubble fades, and the app exits (about two seconds in all).
+      Quit while hidden exits at once.
 
 ## M5: trust and settings
 

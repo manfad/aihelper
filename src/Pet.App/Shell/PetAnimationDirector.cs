@@ -199,12 +199,15 @@ internal sealed class PetAnimationDirector
     /// <summary>Clicked too often: a two-second pout, then whatever the state calls for.</summary>
     public void Pout() => Flash(AnimationState.Annoyed, PoutFor);
 
-    /// <summary>Quitting: a one-line goodbye with a happy look. Returns how long to let it show.</summary>
-    public TimeSpan Goodbye()
+    /// <summary>
+    /// Quitting: a one-line goodbye with a happy look. Returns how long to let the line show before the character leaves;
+    /// the happy look is held for <paramref name="thenLeaveFor"/> longer, so the pose never changes while it goes.
+    /// </summary>
+    public TimeSpan Goodbye(TimeSpan thenLeaveFor)
     {
         _idleCheck.Stop();
         _vm.ShowLine(_voice.Pick(Voice.Goodbye));
-        Flash(AnimationState.Listening, GoodbyeFor);
+        Flash(AnimationState.Listening, GoodbyeFor + thenLeaveFor);
         return GoodbyeFor;
     }
 
