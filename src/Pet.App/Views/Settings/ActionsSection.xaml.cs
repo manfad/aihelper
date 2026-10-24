@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Pet.Actions;
 using Pet.Common.Settings;
 using Pet.Privacy;
@@ -51,6 +52,9 @@ public partial class ActionsSection : UserControl, ISettingsSection
 
     /// <inheritdoc />
     public string Applies => "Applies to the next proposal.";
+
+    /// <inheritdoc />
+    public Geometry Icon => SectionIcons.Actions;
 
     /// <inheritdoc />
     public void Refresh()

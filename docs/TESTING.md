@@ -121,7 +121,8 @@ visual and every box in the checklist is unverified until you work through it.
   purple. The tray icon's "P" and the capture pill's dot are orange.
 - [ ] Settings â†’ Appearance lists musume, musume-dark, purple, ocean, graphite, high-contrast. Picking each recolours
   at once, without reopening anything: the bubble (background, border, corner radius, shadow), step card status and
-  badge, Done / Skip and other buttons, the prompt box, the settings window (background, section list, text boxes,
+  badge, Done / Skip and other buttons, the prompt box, the settings window (background, section nav
+  and its icons, cards, check boxes, scroll bars, text boxes,
   drop-downs and their lists), the consent window (Privacy â†’ Reviewâ€¦), the capture pill, the tray icon.
 - [ ] Start a Replay session on each of two themes: the ring, its fill and the arrow use the theme's ring and arrow
   colours; Pick windowâ€¦ / Draw regionâ€¦ use the accent for the outline and readout.

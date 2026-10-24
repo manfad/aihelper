@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Pet.Common.Settings;
 using Pet.Privacy;
 using Pet.Reasoning;
@@ -34,6 +35,9 @@ public partial class PrivacySection : UserControl, ISettingsSection
 
     /// <inheritdoc />
     public string Applies => "Applies at once (from the next look at the screen).";
+
+    /// <inheritdoc />
+    public Geometry Icon => SectionIcons.Privacy;
 
     /// <inheritdoc />
     public void Refresh()

@@ -3,41 +3,59 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Pet.App.Views.Settings">
     <StackPanel>
-        <TextBlock Style="{StaticResource SettingsLabel}" Text="Provider" />
-        <ComboBox x:Name="ProviderBox" Style="{StaticResource SettingsCombo}" DisplayMemberPath="Label" SelectedValuePath="Name" />
-        <TextBlock Style="{StaticResource SettingsNote}"
-                   Text="Cloud providers get screenshots only after you agree in the consent window, which opens when you switch to one or change its endpoint." />
+        <Border Style="{StaticResource SettingsCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingsHeading}" Text="Provider" />
+                <ComboBox x:Name="ProviderBox" Style="{StaticResource SettingsCombo}" DisplayMemberPath="Label" SelectedValuePath="Name"
+                          AutomationProperties.Name="Provider" />
+                <TextBlock Style="{StaticResource SettingsNote}"
+                           Text="Cloud providers get screenshots only after you agree in the consent window, which opens when you switch to one or change its endpoint." />
+            </StackPanel>
+        </Border>
 
-        <TextBlock Style="{StaticResource SettingsHeading}" Text="Anthropic" />
-        <TextBlock Style="{StaticResource SettingsLabel}" Text="Model" />
-        <ComboBox x:Name="ModelBox" Style="{StaticResource SettingsCombo}" MinWidth="320" HorizontalAlignment="Stretch"
-                  DisplayMemberPath="Label" AutomationProperties.Name="Anthropic model" SelectionChanged="OnModelPicked" />
-        <TextBlock x:Name="ModelDescription" Style="{StaticResource SettingsNote}" />
-        <TextBox x:Name="AnthropicModel" Style="{StaticResource SettingsField}" MinWidth="320" HorizontalAlignment="Stretch"
-                 Visibility="Collapsed" AutomationProperties.Name="Anthropic model id" />
-        <TextBlock x:Name="ModelCost" Style="{StaticResource SettingsNote}" />
-        <TextBlock x:Name="ModelNote" Style="{StaticResource SettingsNote}" />
-        <TextBlock Style="{StaticResource SettingsLabel}" Text="Endpoint (leave empty for the default)" />
-        <TextBox x:Name="AnthropicEndpoint" Style="{StaticResource SettingsField}" />
-        <TextBlock Style="{StaticResource SettingsLabel}" Text="API key" />
-        <local:ApiKeyField x:Name="AnthropicKey" KeyChanged="OnKeyChanged" />
+        <Border Style="{StaticResource SettingsCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingsHeading}" Text="Anthropic" />
+                <TextBlock Style="{StaticResource SettingsLabel}" Margin="0,0,0,4" Text="Model" />
+                <ComboBox x:Name="ModelBox" Style="{StaticResource SettingsCombo}" MinWidth="320" HorizontalAlignment="Stretch"
+                          DisplayMemberPath="Label" AutomationProperties.Name="Anthropic model" SelectionChanged="OnModelPicked" />
+                <TextBlock x:Name="ModelDescription" Style="{StaticResource SettingsNote}" />
+                <TextBox x:Name="AnthropicModel" Style="{StaticResource SettingsField}" MinWidth="320" HorizontalAlignment="Stretch"
+                         Visibility="Collapsed" AutomationProperties.Name="Anthropic model id" />
+                <TextBlock x:Name="ModelCost" Style="{StaticResource SettingsNote}" />
+                <TextBlock x:Name="ModelNote" Style="{StaticResource SettingsNote}" />
+                <TextBlock Style="{StaticResource SettingsLabel}" Text="Endpoint (leave empty for the default)" />
+                <TextBox x:Name="AnthropicEndpoint" Style="{StaticResource SettingsField}" />
+                <TextBlock Style="{StaticResource SettingsLabel}" Text="API key" />
+                <local:ApiKeyField x:Name="AnthropicKey" KeyChanged="OnKeyChanged" />
+            </StackPanel>
+        </Border>
 
-        <TextBlock Style="{StaticResource SettingsHeading}" Text="OpenAI-compatible (cloud or local)" />
-        <TextBlock Style="{StaticResource SettingsLabel}" Text="Endpoint" />
-        <TextBox x:Name="OpenAiEndpoint" Style="{StaticResource SettingsField}" />
-        <TextBlock Style="{StaticResource SettingsNote}"
-                   Text="LM Studio: http://localhost:1234 · Ollama: http://localhost:11434. A localhost endpoint keeps every frame on this computer." />
-        <TextBlock Style="{StaticResource SettingsLabel}" Text="Model id (a vision model)" />
-        <TextBox x:Name="OpenAiModel" Style="{StaticResource SettingsField}" />
-        <CheckBox x:Name="OpenAiJsonSchema" Style="{StaticResource SettingsCheck}" Content="Server supports JSON-schema output (response_format)" />
-        <TextBlock Style="{StaticResource SettingsLabel}" Text="API key (optional for local servers)" />
-        <local:ApiKeyField x:Name="OpenAiKey" KeyChanged="OnKeyChanged" />
+        <Border Style="{StaticResource SettingsCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingsHeading}" Text="OpenAI-compatible (cloud or local)" />
+                <TextBlock Style="{StaticResource SettingsLabel}" Margin="0,0,0,4" Text="Endpoint" />
+                <TextBox x:Name="OpenAiEndpoint" Style="{StaticResource SettingsField}" />
+                <TextBlock Style="{StaticResource SettingsNote}"
+                           Text="LM Studio: http://localhost:1234 · Ollama: http://localhost:11434. A localhost endpoint keeps every frame on this computer." />
+                <TextBlock Style="{StaticResource SettingsLabel}" Text="Model id (a vision model)" />
+                <TextBox x:Name="OpenAiModel" Style="{StaticResource SettingsField}" />
+                <CheckBox x:Name="OpenAiJsonSchema" Style="{StaticResource SettingsCheck}" Content="Server supports JSON-schema output (response_format)" />
+                <TextBlock Style="{StaticResource SettingsLabel}" Text="API key (optional for local servers)" />
+                <local:ApiKeyField x:Name="OpenAiKey" KeyChanged="OnKeyChanged" />
+            </StackPanel>
+        </Border>
 
-        <TextBlock Style="{StaticResource SettingsHeading}" Text="Replay (offline)" />
-        <TextBlock Style="{StaticResource SettingsLabel}" Text="Scenario" />
-        <TextBox x:Name="ReplayScenario" Style="{StaticResource SettingsField}" />
+        <Border Style="{StaticResource SettingsCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingsHeading}" Text="Replay (offline)" />
+                <TextBlock Style="{StaticResource SettingsLabel}" Margin="0,0,0,4" Text="Scenario" />
+                <TextBox x:Name="ReplayScenario" Style="{StaticResource SettingsField}" />
+            </StackPanel>
+        </Border>
 
-        <StackPanel Margin="0,16,0,0" Orientation="Horizontal">
+        <!-- Apply and Test cover every card above, so they sit under the cards rather than in one of them. -->
+        <StackPanel Orientation="Horizontal">
             <Button Style="{StaticResource AccentButton}" Margin="0,0,6,0" Content="Apply" Click="OnApply" />
             <Button x:Name="TestButton" Style="{StaticResource ShellButton}" Content="Test connection" Click="OnTest"
                     ToolTip="Sends one tiny text-only request (no screenshot) with the applied settings" />

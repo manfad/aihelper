@@ -2,59 +2,94 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
-        <TextBlock Style="{StaticResource SettingsHeading}" Margin="0,0,0,6" Text="Consent" />
-        <TextBlock x:Name="ConsentStatus" Style="{StaticResource SettingsNote}" FontSize="{DynamicResource ThemeFontSize}" />
-        <StackPanel Orientation="Horizontal">
-            <Button Style="{StaticResource ShellButton}" Content="Review…" Click="OnReview" ToolTip="Show what is sent, where and when, and answer again" />
-            <Button Style="{StaticResource ShellButton}" Content="Withdraw all consent" Click="OnWithdraw" />
-        </StackPanel>
+        <Border Style="{StaticResource SettingsCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingsHeading}" Text="Consent" />
+                <TextBlock x:Name="ConsentStatus" Style="{StaticResource SettingsNote}" FontSize="{DynamicResource ThemeFontSize}" />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button Style="{StaticResource ShellButton}" Content="Review…" Click="OnReview" ToolTip="Show what is sent, where and when, and answer again" />
+                    <Button Style="{StaticResource ShellButton}" Content="Withdraw all consent" Click="OnWithdraw" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
 
-        <TextBlock Style="{StaticResource SettingsHeading}" Text="What a new task watches" />
-        <ComboBox x:Name="ScopeBox" Style="{StaticResource SettingsCombo}" SelectionChanged="OnScopeChanged" />
+        <Border Style="{StaticResource SettingsCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingsHeading}" Text="What a new task watches" />
+                <ComboBox x:Name="ScopeBox" Style="{StaticResource SettingsCombo}" AutomationProperties.Name="What a new task watches"
+                          SelectionChanged="OnScopeChanged" />
+            </StackPanel>
+        </Border>
 
-        <TextBlock Style="{StaticResource SettingsHeading}" Text="Exclusion list" />
-        <TextBlock Style="{StaticResource SettingsNote}"
-                   Text="Matching windows are blacked out before anything sees the frame, left out of the control list, and pause the pet when they come to the front. One pattern per line; * and ? are wildcards, otherwise a pattern matches anywhere in the text." />
-        <TextBlock Style="{StaticResource SettingsLabel}" Text="Process names" />
-        <TextBox x:Name="ProcessNames" Style="{StaticResource SettingsField}" AcceptsReturn="True" Height="90" VerticalScrollBarVisibility="Auto" />
-        <TextBlock Style="{StaticResource SettingsLabel}" Text="Window titles" />
-        <TextBox x:Name="TitlePatterns" Style="{StaticResource SettingsField}" AcceptsReturn="True" Height="70" VerticalScrollBarVisibility="Auto" />
-        <StackPanel Orientation="Horizontal">
-            <Button Style="{StaticResource ShellButton}" Content="Save list" Click="OnSaveExclusions" />
-            <Button Style="{StaticResource ShellButton}" Content="Restore suggestions" Click="OnRestoreExclusions" />
-        </StackPanel>
+        <Border Style="{StaticResource SettingsCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingsHeading}" Text="Exclusion list" />
+                <TextBlock Style="{StaticResource SettingsNote}"
+                           Text="Matching windows are blacked out before anything sees the frame, left out of the control list, and pause the pet when they come to the front. One pattern per line; * and ? are wildcards, otherwise a pattern matches anywhere in the text." />
+                <TextBlock Style="{StaticResource SettingsLabel}" Text="Process names" />
+                <TextBox x:Name="ProcessNames" Style="{StaticResource SettingsField}" AcceptsReturn="True" Height="90" VerticalScrollBarVisibility="Auto" />
+                <TextBlock Style="{StaticResource SettingsLabel}" Text="Window titles" />
+                <TextBox x:Name="TitlePatterns" Style="{StaticResource SettingsField}" AcceptsReturn="True" Height="70" VerticalScrollBarVisibility="Auto" />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button Style="{StaticResource ShellButton}" Content="Save list" Click="OnSaveExclusions" />
+                    <Button Style="{StaticResource ShellButton}" Content="Restore suggestions" Click="OnRestoreExclusions" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
 
-        <TextBlock Style="{StaticResource SettingsHeading}" Text="Redaction (before upload)" />
-        <CheckBox x:Name="RedactEdits" Style="{StaticResource SettingsCheck}" Content="Blur the contents of edit boxes (except the one I ask you to type into)" Click="OnRedactionChanged" />
-        <CheckBox x:Name="RedactPii" Style="{StaticResource SettingsCheck}" Content="Blur e-mail addresses, phone numbers and card numbers read on screen" Click="OnRedactionChanged" />
-        <TextBlock Style="{StaticResource SettingsNote}" Text="Applies from the next look at the screen. Pet.ScanCli --redact shows what the blur does." />
+        <Border Style="{StaticResource SettingsCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingsHeading}" Text="Redaction (before upload)" />
+                <CheckBox x:Name="RedactEdits" Style="{StaticResource SettingsCheck}" Content="Blur the contents of edit boxes (except the one I ask you to type into)" Click="OnRedactionChanged" />
+                <CheckBox x:Name="RedactPii" Style="{StaticResource SettingsCheck}" Content="Blur e-mail addresses, phone numbers and card numbers read on screen" Click="OnRedactionChanged" />
+                <TextBlock Style="{StaticResource SettingsNote}" Text="Applies from the next look at the screen. Pet.ScanCli --redact shows what the blur does." />
+            </StackPanel>
+        </Border>
 
-        <TextBlock Style="{StaticResource SettingsHeading}" Text="Screenshots and recordings of your screen" />
-        <CheckBox x:Name="HidePet" Style="{StaticResource SettingsCheck}" Content="Hide the pet from screenshots and screen recordings" Click="OnHidePetChanged" />
-        <TextBlock Style="{StaticResource SettingsNote}"
-                   Text="Off by default, so you can show the pet in demos. This is cosmetic: the pet's own windows are always blacked out of the frames sent to a model, whatever this says. Applies at once." />
+        <Border Style="{StaticResource SettingsCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingsHeading}" Text="Screenshots and recordings of your screen" />
+                <CheckBox x:Name="HidePet" Style="{StaticResource SettingsCheck}" Content="Hide the pet from screenshots and screen recordings" Click="OnHidePetChanged" />
+                <TextBlock Style="{StaticResource SettingsNote}"
+                           Text="Off by default, so you can show the pet in demos. This is cosmetic: the pet's own windows are always blacked out of the frames sent to a model, whatever this says. Applies at once." />
+            </StackPanel>
+        </Border>
 
-        <TextBlock Style="{StaticResource SettingsHeading}" Text="Storage" />
-        <CheckBox x:Name="SaveFrames" Style="{StaticResource SettingsCheck}" Content="Save session frames and transcripts for debugging" Click="OnSaveFramesChanged" />
-        <TextBlock x:Name="FramesFolder" Style="{StaticResource SettingsNote}" />
-        <StackPanel Orientation="Horizontal">
-            <Button Style="{StaticResource ShellButton}" Content="Open frames folder" Click="OnOpenFrames" />
-            <Button Style="{StaticResource ShellButton}" Content="Delete all frames…" Click="OnDeleteFrames" />
-            <Button Style="{StaticResource ShellButton}" Content="Open sessions folder" Click="OnOpenSessions" />
-        </StackPanel>
+        <Border Style="{StaticResource SettingsCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingsHeading}" Text="Storage" />
+                <CheckBox x:Name="SaveFrames" Style="{StaticResource SettingsCheck}" Content="Save session frames and transcripts for debugging" Click="OnSaveFramesChanged" />
+                <TextBlock x:Name="FramesFolder" Style="{StaticResource SettingsNote}" />
+                <WrapPanel Margin="0,10,0,0">
+                    <Button Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Open frames folder" Click="OnOpenFrames" />
+                    <Button Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Delete all frames…" Click="OnDeleteFrames" />
+                    <Button Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Open sessions folder" Click="OnOpenSessions" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
 
-        <TextBlock Style="{StaticResource SettingsHeading}" Text="Audit log" />
-        <TextBlock x:Name="AuditStatus" Style="{StaticResource SettingsNote}" />
-        <StackPanel Orientation="Horizontal">
-            <Button Style="{StaticResource ShellButton}" Content="Open audit log" Click="OnOpenAudit" />
-            <Button Style="{StaticResource ShellButton}" Content="Clear audit log…" Click="OnClearAudit" />
-        </StackPanel>
+        <Border Style="{StaticResource SettingsCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingsHeading}" Text="Audit log" />
+                <TextBlock x:Name="AuditStatus" Style="{StaticResource SettingsNote}" />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button Style="{StaticResource ShellButton}" Content="Open audit log" Click="OnOpenAudit" />
+                    <Button Style="{StaticResource ShellButton}" Content="Clear audit log…" Click="OnClearAudit" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
 
-        <TextBlock Style="{StaticResource SettingsHeading}" Text="App log" />
-        <TextBlock Style="{StaticResource SettingsNote}" Text="Window diagnostics and errors for troubleshooting. Never any screen content." />
-        <StackPanel Orientation="Horizontal">
-            <Button Style="{StaticResource ShellButton}" Content="Open app log" Click="OnOpenAppLog" />
-        </StackPanel>
-        <TextBlock x:Name="Status" Style="{StaticResource SettingsNote}" Margin="0,8,0,0" />
+        <Border Style="{StaticResource SettingsCard}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SettingsHeading}" Text="App log" />
+                <TextBlock Style="{StaticResource SettingsNote}" Text="Window diagnostics and errors for troubleshooting. Never any screen content." />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button Style="{StaticResource ShellButton}" Content="Open app log" Click="OnOpenAppLog" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- The page's status line (results of the buttons on any card). -->
+        <TextBlock x:Name="Status" Style="{StaticResource SettingsNote}" Margin="0" />
     </StackPanel>
 </UserControl>

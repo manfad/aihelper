@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Pet.Common.Reasoning;
 using Pet.Privacy;
 using Pet.Reasoning;
@@ -43,6 +44,9 @@ public partial class ProviderSection : UserControl, ISettingsSection
 
     /// <inheritdoc />
     public string Applies => "Applies to the next session (a running session keeps its provider).";
+
+    /// <inheritdoc />
+    public Geometry Icon => SectionIcons.Provider;
 
     /// <inheritdoc />
     public void Refresh()
