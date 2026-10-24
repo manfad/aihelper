@@ -165,6 +165,6 @@ internal sealed class ScreenEvents : IScreenEvents
         }
 
         var (title, process) = TopLevelWindows.Describe(hwnd);
-        handler(this, new ScreenWindowEventArgs(hwnd, _excluded(process, title) ? string.Empty : title, process));
+        handler(this, new ScreenWindowEventArgs(hwnd, _excluded(process, title) ? string.Empty : title, process, TopLevelWindows.FrameOf(hwnd)));
     }
 }

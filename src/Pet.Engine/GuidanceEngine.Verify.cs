@@ -55,7 +55,7 @@ public sealed partial class GuidanceEngine
     {
         _events.ForegroundChanged += (_, e) =>
         {
-            if (!TryRestore(e) && !TryResumeScreen(e))
+            if (!TryRestore(e) && !TryResumeScreen(e) && !TryAskAboutWindow(e))
             {
                 OnWindowEvent("foreground changed", e);
             }

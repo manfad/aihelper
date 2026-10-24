@@ -6,8 +6,13 @@ namespace Pet.Engine;
 /// <param name="hwnd">The window.</param>
 /// <param name="title">Its title (empty when unknown, for example after it was destroyed).</param>
 /// <param name="process">Its process name (empty when unknown).</param>
-public sealed class ScreenWindowEventArgs(nint hwnd, string title = "", string process = "") : EventArgs
+/// <param name="rect">Its visible frame, physical pixels (empty when unknown).</param>
+public sealed class ScreenWindowEventArgs(nint hwnd, string title = "", string process = "", PixelRect rect = default) : EventArgs
 {
+    /// <summary>Its visible frame, physical pixels (empty when unknown, for example after it was destroyed).</summary>
+    public PixelRect Rect { get; } = rect;
+
+
     /// <summary>The window.</summary>
     public nint Hwnd { get; } = hwnd;
 

@@ -78,7 +78,7 @@ public sealed partial class ShellViewModel
 
     private bool CanSayNotThere => SessionState is SessionState.Waiting or SessionState.Verifying or SessionState.Clarifying or SessionState.Confused;
 
-    private bool CanChoose => SessionState == SessionState.Clarifying;
+    private bool CanChoose => SessionState == SessionState.Clarifying || HasLocalChoices;
 
     /// <summary>Subscribes to the engine's guidance events (raised on the UI thread).</summary>
     private void AttachGuidance()
@@ -108,6 +108,7 @@ public sealed partial class ShellViewModel
 
         // One-off notes (an elevated window) read like a reroute message: shown for a while, the step stays.
         _engine.Notice += (_, e) => ShowFeedback(e.Message, RerouteShownFor);
+        AttachChoices();
     }
 
     /// <summary>Shows <paramref name="message"/> as the heading for <paramref name="duration"/>, or until the state moves on.</summary>
@@ -242,10 +243,12 @@ public sealed partial class ShellViewModel
     [RelayCommand(CanExecute = nameof(CanChoose))]
     private void ChooseOption(string? option)
     {
-        if (!string.IsNullOrWhiteSpace(option))
+        if (string.IsNullOrWhiteSpace(option) || TryRunLocalChoice(option))
         {
-            _engine.Answer(option);
+            return;
         }
+
+        _engine.Answer(option);
     }
 
     private void ShowStep(StepResponse step)
@@ -271,6 +274,8 @@ public sealed partial class ShellViewModel
 
     private void SetOptions(IReadOnlyList<string> options)
     {
+        // Chips from the engine replace any choice the bubble asked about itself.
+        ClearLocalChoices();
         ClarifyOptions.Clear();
         foreach (var option in options)
         {

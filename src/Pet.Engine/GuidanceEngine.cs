@@ -233,7 +233,8 @@ public sealed partial class GuidanceEngine
                     return;
                 }
 
-                _notes.Add($"Asked \"{_question?.Question}\"; the user answered: {answer}");
+                _notes.Add($"Asked \"{_scopeAsk?.Question ?? _question?.Question}\"; the user answered: {answer}");
+                _scopeAsk = null;
                 StartPlanning();
                 break;
             case SessionState.Confused:
@@ -283,6 +284,10 @@ public sealed partial class GuidanceEngine
                 StepReady?.Invoke(this, ready);
                 OnTrigger("resumed after a pause");
                 break;
+            case SessionState.Clarifying when _scopeAsk is { } scopeAsk:
+                TransitionTo(SessionState.Clarifying);
+                ScopeQuestion?.Invoke(this, new ScopeQuestionEventArgs(scopeAsk.Question));
+                break;
             case SessionState.Clarifying when _question is { } question:
                 TransitionTo(SessionState.Clarifying);
                 ClarificationNeeded?.Invoke(this, question);
@@ -315,6 +320,7 @@ public sealed partial class GuidanceEngine
         {
             _ready = null;
             _question = null;
+            _scopeAsk = null;
             _candidates = null;
             _interrupted = null;
             TransitionTo(SessionState.Planning);
@@ -374,7 +380,11 @@ public sealed partial class GuidanceEngine
                 await ClarifyAsync(step, ambiguous, located, work);
                 break;
             case TargetResolution.Missing missing:
-                EnterConfused(missing.Reason);
+                if (!TryAskAboutMissing(missing, located.Screen))
+                {
+                    EnterConfused(missing.Reason);
+                }
+
                 break;
             default:
                 EnterConfused("The control I meant is not on screen any more.");
@@ -586,6 +596,7 @@ public sealed partial class GuidanceEngine
         ResetVerification();
         ResetWatching();
         ResetResilience();
+        ResetScope();
     }
 
     /// <summary>
