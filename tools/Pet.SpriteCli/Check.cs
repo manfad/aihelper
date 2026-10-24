@@ -1,5 +1,6 @@
 using System.Text;
 using Pet.App.Animation;
+using Pet.Common.Themes;
 
 namespace Pet.SpriteCli;
 
@@ -7,7 +8,8 @@ namespace Pet.SpriteCli;
 /// Validates a character and prints a report: for a pack folder, that <c>idle.png</c> exists, every image decodes with an
 /// alpha channel and transparent pixels, the pose images share one square size, blink images pair with idle images,
 /// <c>weights.json</c> and <c>anchors.json</c> parse and name real images and known anchors, and every anchor lies within
-/// 0–100; then how each state is drawn (after the fall-backs) and its anchors. For the placeholder, the anchors and that
+/// 0–100, and the optional <c>pack.json</c> and <c>theme.json</c> read (<see cref="SpritePackCheck.ManifestAndTheme"/>); then
+/// how each state is drawn (after the fall-backs) and its anchors. For the placeholder, the anchors and that
 /// every state draws. Errors fail the check (exit code 1); warnings do not.
 /// </summary>
 internal static class Check
@@ -81,7 +83,9 @@ internal static class Check
         }
 
         report.Ok("idle.png present");
-        foreach (var problem in files.Problems)
+
+        // pack.json problems are reported with theme.json below.
+        foreach (var problem in files.Problems.Except(files.Manifest.Problems))
         {
             report.Error(problem);
         }
@@ -185,6 +189,10 @@ internal static class Check
 
         CheckAnchors(report, files.HasAnchorsFile ? "anchors.json (over the defaults)" : "default anchors", files.Anchors);
 
+        // Optional pack.json (suggested theme, default options) and theme.json (the pack's own theme).
+        report.Line();
+        CheckManifestAndTheme(folder, files.Manifest, report);
+
         // How each state is drawn.
         report.Line();
         report.Line("States (as PngSpritePack draws them, after the fall-backs):");
@@ -210,6 +218,52 @@ internal static class Check
         report.Line();
         var bytes = Directory.EnumerateFiles(folder).Sum(f => new FileInfo(f).Length);
         report.Line($"Folder size: {bytes / 1024.0 / 1024.0:0.00} MB in {Directory.EnumerateFiles(folder).Count()} files");
+    }
+
+    private static void CheckManifestAndTheme(string folder, PackManifest manifest, Report report)
+    {
+        var hasManifest = File.Exists(Path.Combine(folder, PackManifest.FileName));
+        var themePath = Path.Combine(folder, ThemeRegistry.PackThemeFile);
+        var hasTheme = File.Exists(themePath);
+        report.Line(hasManifest || hasTheme ? "Pack options and theme (pack.json, theme.json):" : "Pack options and theme: no pack.json or theme.json (both optional)");
+        if (hasManifest && !manifest.Unusable)
+        {
+            var d = manifest.Defaults;
+            var set = d is null ? "no defaults" : string.Join(
+                ", ",
+                new (string Key, object? Value)[]
+                {
+                    ("blinkRate", d.BlinkRate), ("variantSeconds", d.VariantSeconds), ("heartsOnClick", d.HeartsOnClick),
+                    ("poutOnClicks", d.PoutOnClicks), ("hoverReaction", d.HoverReaction), ("idleChatter", d.IdleChatter),
+                    ("chatterMinutes", d.ChatterMinutes), ("pointingHand", d.PointingHand),
+                }.Where(p => p.Value is not null).Select(p => $"{p.Key} {p.Value}"));
+            report.Ok($"pack.json: theme {manifest.Theme ?? "(none)"}; {(set.Length == 0 ? "no defaults" : set)}");
+            if (manifest.Theme is { } theme)
+            {
+                var themes = new ThemeRegistry(ThemeRegistry.DefaultBuiltInFolder, ThemeRegistry.DefaultUserFolder, SpritePacks.Folders);
+                if (themes.Find(theme) is null && !(hasTheme && theme.Equals(Path.GetFileName(folder) + ThemeRegistry.PackSuffix, StringComparison.OrdinalIgnoreCase)))
+                {
+                    report.Warn($"pack.json suggests the theme \"{theme}\", which is not in the theme list (the app would show musume)");
+                }
+            }
+        }
+
+        if (hasTheme && ThemeFile.Read(themePath) is { Tokens: { } tokens })
+        {
+            report.Ok($"theme.json reads ({tokens.Scheme.ToString().ToLowerInvariant()}); listed as \"{Path.GetFileName(folder)}{ThemeRegistry.PackSuffix}\"");
+        }
+
+        foreach (var finding in SpritePackCheck.ManifestAndTheme(folder))
+        {
+            if (finding.IsError)
+            {
+                report.Error(finding.Text);
+            }
+            else
+            {
+                report.Warn(finding.Text);
+            }
+        }
     }
 
     private static void CheckImage(Report report, string label, string path, out (int, int)? size)

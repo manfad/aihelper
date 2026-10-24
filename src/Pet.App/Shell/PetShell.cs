@@ -77,6 +77,7 @@ internal sealed class PetShell : IDisposable
     private bool _providerStale;
     private PixelRect? _typingTarget;
     private string? _packName;
+    private PackBehaviour _behaviour = PackBehaviour.Default;
 
     /// <summary>Builds the engine, the view model and every surface; nothing is shown until <see cref="Start"/>.</summary>
     /// <param name="settings">Persisted settings.</param>
@@ -164,7 +165,7 @@ internal sealed class PetShell : IDisposable
             ui);
         var vm = new ShellViewModel(_engine, settings, gate, services);
         _vm = vm;
-        _director = new PetAnimationDirector(_sprite, _engine, vm, () => settings.Current);
+        _director = new PetAnimationDirector(_sprite, _engine, vm, () => _behaviour);
         _director.Chatted += (_, _) => PeekBubble();
         _themes.Notice += (_, message) => vm.ShowNotice(message);
         if (themeProblem is not null)
@@ -172,7 +173,7 @@ internal sealed class PetShell : IDisposable
             vm.ShowNotice(themeProblem);
         }
 
-        _reactions = new PetReactions(_pet, _stage, _director);
+        _reactions = new PetReactions(_pet, _stage, _director, () => _behaviour);
 
         _pet.DataContext = vm;
         _pet.ContextMenu = PetMenu.Compose(vm, PetMenu.SessionItems(vm));
@@ -360,16 +361,24 @@ internal sealed class PetShell : IDisposable
         return tray;
     }
 
-    /// <summary>Shows the character named in settings, live; one that cannot be loaded shows the placeholder and says why.</summary>
-    private void ApplySpritePack(string name)
+    /// <summary>
+    /// Shows the character named in settings with its options, live; one that cannot be loaded shows the placeholder and
+    /// says why. Reactions and chatter read the options as they happen; the pack is loaded again only when its name or an
+    /// option it draws with (blink rate, variant interval, pointing hand) changes.
+    /// </summary>
+    private void ApplySpritePack(PetSettings settings)
     {
-        if (string.Equals(name, _packName, StringComparison.OrdinalIgnoreCase) && _packName is not null)
+        var name = settings.SpritePack;
+        var previous = _behaviour;
+        _behaviour = SpritePacks.BehaviourFor(name, settings);
+        var drawnTheSame = (previous.BlinkRate, previous.VariantSeconds, previous.PointingHand) == (_behaviour.BlinkRate, _behaviour.VariantSeconds, _behaviour.PointingHand);
+        if (string.Equals(name, _packName, StringComparison.OrdinalIgnoreCase) && _packName is not null && drawnTheSame)
         {
             return;
         }
 
         _packName = name;
-        var load = SpritePacks.Load(name);
+        var load = SpritePacks.Load(name, behaviour: _behaviour);
         _stage.Source = load.Source;
         _sprite.Refresh();
         if (load.Problem is { } problem)
@@ -411,10 +420,10 @@ internal sealed class PetShell : IDisposable
         }
     }
 
-    /// <summary>Character, size, always-on-top and hiding from screenshots, live. (Speed and preferred side are read by the mover on every trip.)</summary>
+    /// <summary>Character (with its options), size, always-on-top and hiding from screenshots, live. (Speed and preferred side are read by the mover on every trip.)</summary>
     private void ApplyPetSettings(PetSettings settings)
     {
-        ApplySpritePack(settings.SpritePack);
+        ApplySpritePack(settings);
         _pet.Edge = PetMetrics.EdgeDips(settings.PetSize);
         _pet.Topmost = settings.AlwaysOnTop;
         _bubble.Topmost = settings.AlwaysOnTop;

@@ -8,6 +8,18 @@
         <TextBlock x:Name="PackNote" Style="{StaticResource SettingsNote}" />
         <!-- Live preview of the selected character in every state; decorative, so it takes no focus. -->
         <controls:SpritePreviewStrip x:Name="PreviewStrip" Margin="0,6,0,4" />
+        <WrapPanel>
+            <Button Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Open packs folder" Click="OnOpenPacks"
+                    ToolTip="Your own characters live here, one folder each" />
+            <Button Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Import pack…" Click="OnImportPack"
+                    ToolTip="Check a character folder and copy it into your packs folder" />
+            <Button x:Name="RemoveButton" Style="{StaticResource ShellButton}" Margin="0,0,6,6" Content="Remove" Click="OnRemovePack"
+                    ToolTip="Remove this character (your imported ones only)" />
+            <Button x:Name="UseThemeButton" Style="{StaticResource ShellButton}" Margin="0,0,6,6" Click="OnUseTheme" Visibility="Collapsed"
+                    ToolTip="This character's pack.json suggests a colour theme" />
+        </WrapPanel>
+        <TextBlock x:Name="PackStatus" Style="{StaticResource SettingsNote}" />
+
         <TextBlock Style="{StaticResource SettingsLabel}" Text="Size" />
         <ComboBox x:Name="SizeBox" Style="{StaticResource SettingsCombo}" SelectionChanged="OnChanged" />
         <TextBlock Style="{StaticResource SettingsLabel}" Text="Movement speed" />
@@ -17,7 +29,28 @@
         <TextBlock Style="{StaticResource SettingsNote}" Text="A preference only: the pet still never covers the target or the obvious next control." />
         <CheckBox x:Name="TopmostBox" Style="{StaticResource SettingsCheck}" Content="Always on top" Click="OnChanged" />
         <CheckBox x:Name="ClickThroughBox" Style="{StaticResource SettingsCheck}" Content="Click-through (hold Ctrl to grab the pet)" Click="OnChanged" />
-        <CheckBox x:Name="ChatterBox" Style="{StaticResource SettingsCheck}" Content="Say something now and then while resting" Click="OnChanged" />
-        <TextBlock Style="{StaticResource SettingsNote}" Text="At most one short line every 20 minutes, only when no task is running. Off by default." />
+
+        <!-- Options of the selected character, kept per character; unset ones come from its pack.json, then the defaults. -->
+        <TextBlock x:Name="OptionsHeading" Style="{StaticResource SettingsHeading}" Text="This character" />
+        <TextBlock Style="{StaticResource SettingsNote}" Text="Kept for each character separately. What you leave alone follows the pack's own pack.json, or the defaults." />
+        <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
+            <TextBlock Width="150" VerticalAlignment="Center" Text="Blinking" />
+            <ComboBox x:Name="BlinkBox" Style="{StaticResource SettingsCombo}" Margin="0" MinWidth="140"
+                      AutomationProperties.Name="Blinking" SelectionChanged="OnOptionChanged" />
+        </StackPanel>
+        <controls:NumberField x:Name="VariantField" Label="Change pose variant every" Unit="s" />
+        <CheckBox x:Name="HeartsBox" Style="{StaticResource SettingsCheck}" Content="A heart when clicked" Click="OnOptionChanged" />
+        <CheckBox x:Name="PoutBox" Style="{StaticResource SettingsCheck}" Content="Pout after five quick clicks" Click="OnOptionChanged" />
+        <CheckBox x:Name="HoverBox" Style="{StaticResource SettingsCheck}" Content="Look up happily when the pointer is over it (at rest)" Click="OnOptionChanged" />
+        <CheckBox x:Name="ChatterBox" Style="{StaticResource SettingsCheck}" Content="Say something now and then while resting" Click="OnOptionChanged" />
+        <controls:NumberField x:Name="ChatterField" Label="At most one line every" Unit="min" />
+        <TextBlock Style="{StaticResource SettingsNote}" Text="Only when no task is running and the bubble is closed. Off by default." />
+        <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
+            <TextBlock Width="150" VerticalAlignment="Center" Text="Hand in the pointing art" />
+            <ComboBox x:Name="HandBox" Style="{StaticResource SettingsCombo}" Margin="0" MinWidth="140"
+                      AutomationProperties.Name="Hand in the pointing art" SelectionChanged="OnOptionChanged" />
+        </StackPanel>
+        <TextBlock Style="{StaticResource SettingsNote}" Text="Auto reads it from the image name or the hand anchor. Set it when the pet points the wrong way." />
+        <Button Style="{StaticResource ShellButton}" Margin="0,6,0,0" HorizontalAlignment="Left" Content="Use the pack's defaults" Click="OnResetOptions" />
     </StackPanel>
 </UserControl>

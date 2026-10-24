@@ -21,7 +21,13 @@ public sealed class SettingsChangedEventArgs(PetSettings previous, PetSettings c
 /// </summary>
 public sealed class SettingsStore
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+
+        // Enums as names (per-pack options such as "BlinkRate": "Fast"); numbers are still read.
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+    };
 
     /// <summary>Creates a store backed by <paramref name="path"/>. Call <see cref="Load"/> to read it.</summary>
     public SettingsStore(string path) => FilePath = path;
