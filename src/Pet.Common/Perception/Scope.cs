@@ -25,12 +25,20 @@ public abstract record Scope
     [JsonIgnore]
     public abstract string Label { get; }
 
+    /// <summary>The screen rectangle this scope covers on a monitor, or null when it is no longer available.</summary>
+    /// <param name="monitor">Bounds of the monitor being observed.</param>
+    /// <param name="frameOf">Looks up a window's visible frame; null when the window is gone.</param>
+    public abstract PixelRect? Resolve(PixelRect monitor, Func<nint, PixelRect?> frameOf);
+
     /// <summary>The whole primary monitor.</summary>
     public sealed record Screen : Scope
     {
         /// <inheritdoc />
         [JsonIgnore]
         public override string Label => "Screen";
+
+        /// <inheritdoc />
+        public override PixelRect? Resolve(PixelRect monitor, Func<nint, PixelRect?> frameOf) => monitor;
     }
 
     /// <summary>One top-level window, picked by the user.</summary>
@@ -43,6 +51,10 @@ public abstract record Scope
         /// <inheritdoc />
         [JsonIgnore]
         public override string Label => string.IsNullOrWhiteSpace(Title) ? "Window" : $"Window: {Title}";
+
+        /// <inheritdoc />
+        public override PixelRect? Resolve(PixelRect monitor, Func<nint, PixelRect?> frameOf) =>
+            frameOf(Hwnd) is { } frame && frame.Intersect(monitor) is { IsEmpty: false } visible ? visible : null;
     }
 
     /// <summary>A rectangle drawn by the user, in physical pixels.</summary>
@@ -52,5 +64,9 @@ public abstract record Scope
         /// <inheritdoc />
         [JsonIgnore]
         public override string Label => $"Region {Rect.Width}×{Rect.Height}";
+
+        /// <inheritdoc />
+        public override PixelRect? Resolve(PixelRect monitor, Func<nint, PixelRect?> frameOf) =>
+            Rect.Intersect(monitor) is { IsEmpty: false } visible ? visible : null;
     }
 }

@@ -67,7 +67,9 @@ public static class ScopeFilter
 
         blackout.AddRange(ownWindowRects ?? []);
         var clipped = blackout.Select(r => r.Intersect(area)).Where(r => !r.IsEmpty).Distinct().ToList();
-        return new FilteredScreen(model with { Windows = kept }, clipped, excluded);
+        // The foreground summary repeats a title; keep it only when its window survived the filter.
+        var foreground = model.Foreground is { } fg && kept.Any(w => w.Hwnd == fg.Hwnd) ? fg : null;
+        return new FilteredScreen(model with { Windows = kept, Foreground = foreground }, clipped, excluded);
     }
 
     private static bool InScope(WindowInfo window, Scope scope, WindowInfo? scoped, PixelRect area) => scope switch
