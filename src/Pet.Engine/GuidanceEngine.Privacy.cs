@@ -81,7 +81,7 @@ public sealed partial class GuidanceEngine
         }
 
         _trace.Record("auto-pause", new { reason = reason.ToString() });
-        _resumeTo = State == SessionState.Verifying ? SessionState.Waiting : State;
+        _resumeTo = ResumeStateFor(State);
         CancelWork();
         TransitionTo(SessionState.Paused);
         AutoPaused?.Invoke(this, new GuidanceMessageEventArgs(reason == PrivacyPauseReason.PasswordField ? PasswordPauseNotice : ExcludedPauseNotice));

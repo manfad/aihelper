@@ -287,6 +287,7 @@ public sealed partial class GuidanceEngine
                     ScopeLabel = observation.Screen.Scope.Label,
                     Locale = Locale,
                     Trigger = trigger,
+                    ActionOutcome = _actionOutcome,
                 },
                 work);
             work.ThrowIfCancellationRequested();
@@ -375,7 +376,7 @@ public sealed partial class GuidanceEngine
             return;
         }
 
-        _history.Add($"Done: {step.Instruction}");
+        _history.Add(StepLine("Done", step));
         _lastOutcome = null;
         await PlanFromAsync(observation, work);
     }
