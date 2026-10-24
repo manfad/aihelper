@@ -49,7 +49,7 @@ internal static class PetMenu
     /// <summary>A plain command entry.</summary>
     public static MenuItem Item(string header, ICommand command) => new() { Header = header, Command = command };
 
-    /// <summary>M1 debug entries: one-shot scan, overlay toggle, and frame storage (folder entries only while saving).</summary>
+    /// <summary>Debug entries: one-shot scan, overlay toggle, frame storage, and the frames and session folders (only while saving).</summary>
     private static IEnumerable<Control> DebugItems(ShellViewModel vm)
     {
         yield return Item("Scan now (debug)", vm.ScanNowCommand);
@@ -57,6 +57,7 @@ internal static class PetMenu
         yield return CheckItem("Save debug frames", vm.ToggleSaveDebugFramesCommand, vm, nameof(ShellViewModel.SaveDebugFrames));
         yield return VisibleWhen(Item("Open frames folder", vm.OpenFramesFolderCommand), vm, nameof(ShellViewModel.SaveDebugFrames));
         yield return VisibleWhen(Item("Delete all frames", vm.DeleteAllFramesCommand), vm, nameof(ShellViewModel.SaveDebugFrames));
+        yield return VisibleWhen(Item("Open sessions folder", vm.OpenSessionsFolderCommand), vm, nameof(ShellViewModel.SaveDebugFrames));
     }
 
     private static MenuItem CheckItem(string header, ICommand command, ShellViewModel vm, string property)

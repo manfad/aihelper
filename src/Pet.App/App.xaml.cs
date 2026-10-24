@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using Pet.App.Shell;
 using Pet.Common.Settings;
 using Pet.Perception.Capture;
+using Pet.Perception.Change;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Tracking;
 using Pet.Perception.Uia;
@@ -22,6 +23,7 @@ public partial class App : Application
     private PetShell? _shell;
     private UiaScanner? _scanner;
     private WindowTracker? _tracker;
+    private ChangeDetector? _detector;
 
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
@@ -39,15 +41,19 @@ public partial class App : Application
         var settings = new SettingsStore(SettingsStore.DefaultPath);
         settings.Load();
 
-        // The engine opens the gate while it may capture (Planning, Locating); Pause / Stop / Hide close it at once.
+        // The engine opens the gate for the model in Planning, Locating and Verifying and for local sampling in Waiting;
+        // Pause / Stop / Hide close it at once.
         var gate = new CaptureGate();
 
         _scanner = new UiaScanner();
-        _tracker = new WindowTracker(new DispatcherSynchronizationContext(Dispatcher));
-        var reader = new ScreenReader(new ScreenModelBuilder(_scanner, _tracker, _scanner.Limits), new GdiScreenCapture());
+        var ui = new DispatcherSynchronizationContext(Dispatcher);
+        _tracker = new WindowTracker(ui);
+        var capture = new GdiScreenCapture();
+        _detector = new ChangeDetector(gate, capture, ui);
+        var reader = new ScreenReader(new ScreenModelBuilder(_scanner, _tracker, _scanner.Limits), capture);
         var model = VisionModelRegistry.Create(settings.Current);
 
-        _shell = new PetShell(settings, gate, reader, _scanner, _tracker, model);
+        _shell = new PetShell(settings, gate, reader, _scanner, _tracker, _detector, model);
         _shell.ViewModel.QuitRequested += (_, _) => Shutdown();
         _shell.Start();
         _instance.ListenForShowRequests(Dispatcher, _shell.ShowPet);
@@ -57,6 +63,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _shell?.Dispose();
+        _detector?.Dispose();
         _tracker?.Dispose();
         _scanner?.Dispose();
         _instance?.Dispose();

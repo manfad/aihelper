@@ -17,6 +17,7 @@ using Pet.Common.Reasoning;
 using Pet.Common.Settings;
 using Pet.Engine;
 using Pet.Engine.Targeting;
+using Pet.Perception.Change;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Tracking;
 using Pet.Perception.Uia;
@@ -26,9 +27,9 @@ namespace Pet.App.Shell;
 
 /// <summary>
 /// Composes the shell surfaces (pet, chat bubble, capture indicator, debug overlay, guidance ring overlay, picker
-/// overlays, tray icon), the guidance engine and its pet mover, and
-/// the Win32 behaviours around one <see cref="ShellViewModel"/>, and keeps visibility in sync with it. This is the
-/// only type that knows the full list of windows.
+/// overlays, tray icon), the guidance engine with its pet mover, observer, screen events (WinEvent tracker + change
+/// detector) and session transcript, and the Win32 behaviours around one <see cref="ShellViewModel"/>, and keeps
+/// visibility in sync with it. This is the only type that knows the full list of windows and sensors.
 /// </summary>
 internal sealed class PetShell : IDisposable
 {
@@ -38,6 +39,7 @@ internal sealed class PetShell : IDisposable
 
     private readonly ShellViewModel _vm;
     private readonly WindowTracker _tracker;
+    private readonly ScreenEvents _screenEvents;
     private readonly PetWindow _pet;
     private readonly ChatBubbleWindow _bubble;
     private readonly CaptureIndicatorWindow _indicator;
@@ -64,17 +66,32 @@ internal sealed class PetShell : IDisposable
     /// <param name="reader">The perception pipeline.</param>
     /// <param name="scanner">The UI Automation scanner behind <paramref name="reader"/> (single-element lookups).</param>
     /// <param name="tracker">WinEvent tracker; started only while something needs it (see <see cref="SyncTracking"/>).</param>
+    /// <param name="detector">Local change detector; the engine turns it on while it waits for the user.</param>
     /// <param name="model">The model provider named in settings.</param>
-    public PetShell(SettingsStore settings, CaptureGate gate, ScreenReader reader, IUiTreeScanner scanner, WindowTracker tracker, IVisionModel model)
+    public PetShell(
+        SettingsStore settings,
+        CaptureGate gate,
+        ScreenReader reader,
+        IUiTreeScanner scanner,
+        WindowTracker tracker,
+        ChangeDetector detector,
+        IVisionModel model)
     {
         _tracker = tracker;
         _debugWindow = new OverlayWindow();
         _debugOverlay = new DebugOverlay(_debugWindow);
         var frames = new DebugFrameStore(DebugFrameStore.DefaultFolder);
+        var transcript = new SessionTranscript(SessionTranscript.DefaultFolder, () => settings.Current.SaveDebugFrames);
         var services = new ShellServices(
             new ScopePickers(CreatePickerOverlay, Dispatcher.CurrentDispatcher),
             new DebugScanService(gate, reader, settings, _debugOverlay, frames, OwnWindowRects),
-            frames);
+            frames,
+            transcript);
+        _screenEvents = new ScreenEvents(
+            tracker,
+            detector,
+            () => _vm!.Scope,
+            (process, title) => ExclusionList.From(settings.Current.Exclusions).Excludes(process, title));
 
         var sprite = new VectorPlaceholderSprite();
         _sprite = new SpritePlayer(sprite, TimeSpan.FromMilliseconds(66));
@@ -90,7 +107,14 @@ internal sealed class PetShell : IDisposable
         // The engine runs on this (UI) thread's context, so its events arrive where the view model lives.
         var observer = new ScreenObserver(reader, scanner, settings, () => _vm!.Scope, OwnWindowRects);
         _engine = new GuidanceEngine(
-            new GuidanceServices(new RecordingVisionModel(model, () => settings.Current.SaveDebugFrames, frames), observer, new TargetResolver(), _mover, gate),
+            new GuidanceServices(
+                new RecordingVisionModel(model, () => settings.Current.SaveDebugFrames, frames),
+                observer,
+                new TargetResolver(),
+                _mover,
+                gate,
+                _screenEvents,
+                transcript),
             new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
         var vm = new ShellViewModel(_engine, settings, gate, services);
         _vm = vm;
@@ -127,6 +151,9 @@ internal sealed class PetShell : IDisposable
         };
         vm.PropertyChanged += OnViewModelChanged;
 
+        // The engine starts and stops its sensors; the hooks follow (they may also serve the debug tools).
+        _screenEvents.ActiveChanged += (_, _) => Sync();
+
         // Guidance: the ring follows the engine's step; the pet goes home when a session ends.
         _guidanceOverlay.Changed += (_, _) => Sync();
         _engine.StepReady += (_, e) => ShowTarget(e.Target, withArrow: true);
@@ -162,6 +189,7 @@ internal sealed class PetShell : IDisposable
     public void Dispose()
     {
         _vm.PropertyChanged -= OnViewModelChanged;
+        _screenEvents.Stop();
         _tracker.Stop();
         _sprite.Dispose();
         foreach (var behaviour in _behaviours)
@@ -235,13 +263,14 @@ internal sealed class PetShell : IDisposable
     }
 
     /// <summary>
-    /// WinEvent hooks exist only while something needs them: an active session, a debug scan (including its delay,
-    /// so menus opened meanwhile count as recent), or a visible debug overlay that follows windows. Pause, Stop and
-    /// Hide end all three, which removes the hooks.
+    /// WinEvent hooks exist only while something needs them: the engine's screen events (a running session), a debug
+    /// scan (including its delay, so menus opened meanwhile count as recent), or a visible debug overlay that follows
+    /// windows. Pause, Stop and Hide end all three, which removes the hooks; the change detector stops with the engine's
+    /// screen events in the same call.
     /// </summary>
     private void SyncTracking()
     {
-        var wanted = _vm.SessionState.IsRunning() || _vm.IsScanning || _debugWindow.IsVisible;
+        var wanted = _screenEvents.IsStarted || _vm.IsScanning || _debugWindow.IsVisible;
         if (wanted && !_tracker.IsRunning)
         {
             _tracker.Start();
@@ -281,7 +310,7 @@ internal sealed class PetShell : IDisposable
     private void OnPetDropped()
     {
         _petPlacement.Commit();
-        if (_engine.State == SessionState.Waiting && _guidanceOverlay.Target is { } target)
+        if (_engine.State is SessionState.Waiting or SessionState.Verifying && _guidanceOverlay.Target is { } target)
         {
             _director.CancelPointing();
             ShowTarget(target, withArrow: false);
@@ -290,7 +319,8 @@ internal sealed class PetShell : IDisposable
 
     private void OnSessionStateChanged(SessionState previous, SessionState current)
     {
-        if (current != SessionState.Waiting)
+        // The ring stays while the user works on the step and while the pet checks it.
+        if (current is not (SessionState.Waiting or SessionState.Verifying))
         {
             _guidanceOverlay.Clear();
         }

@@ -19,15 +19,18 @@ internal sealed class ScreenEvents : IScreenEvents
 {
     private readonly ChangeDetector _detector;
     private readonly Func<Scope> _scope;
+    private readonly Func<string, string, bool> _excluded;
 
     /// <summary>Wires the sensors; nothing runs until the engine calls <see cref="Start"/>.</summary>
     /// <param name="tracker">The WinEvent tracker (shared with the debug overlay).</param>
     /// <param name="detector">The change detector (only this adapter starts it).</param>
     /// <param name="scope">The current scope, read on the UI thread when change detection starts.</param>
-    public ScreenEvents(WindowTracker tracker, ChangeDetector detector, Func<Scope> scope)
+    /// <param name="excluded">True for (process, title) on the exclusion list: such windows are reported without a title.</param>
+    public ScreenEvents(WindowTracker tracker, ChangeDetector detector, Func<Scope> scope, Func<string, string, bool> excluded)
     {
         _detector = detector;
         _scope = scope;
+        _excluded = excluded;
         tracker.ForegroundChanged += (_, e) => Forward(ForegroundChanged, e.Hwnd);
         tracker.WindowAppeared += (_, e) => Forward(WindowAppeared, e.Hwnd);
         tracker.WindowGone += (_, e) =>
@@ -154,6 +157,6 @@ internal sealed class ScreenEvents : IScreenEvents
         }
 
         var (title, process) = TopLevelWindows.Describe(hwnd);
-        handler(this, new ScreenWindowEventArgs(hwnd, title, process));
+        handler(this, new ScreenWindowEventArgs(hwnd, _excluded(process, title) ? string.Empty : title, process));
     }
 }
