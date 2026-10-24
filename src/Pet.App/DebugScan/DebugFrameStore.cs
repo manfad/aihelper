@@ -29,6 +29,19 @@ internal sealed class DebugFrameStore(string folder) : IDebugFrames
         return stem;
     }
 
+    /// <summary>
+    /// Writes one model exchange of a guidance step: the JPEG the model saw, the screen model, the request (packed text
+    /// context, no image bytes, no key) and the response, all named <c>&lt;kind&gt;-&lt;stem&gt;</c>.
+    /// </summary>
+    public async Task SaveExchangeAsync(string stem, byte[] jpeg, string modelJson, string requestJson, string responseJson)
+    {
+        Directory.CreateDirectory(folder);
+        await File.WriteAllBytesAsync(Path.Combine(folder, $"frame-{stem}.jpg"), jpeg);
+        await File.WriteAllTextAsync(Path.Combine(folder, $"model-{stem}.json"), modelJson);
+        await File.WriteAllTextAsync(Path.Combine(folder, $"request-{stem}.json"), requestJson);
+        await File.WriteAllTextAsync(Path.Combine(folder, $"response-{stem}.json"), responseJson);
+    }
+
     /// <inheritdoc />
     public void OpenFolder()
     {
@@ -45,7 +58,8 @@ internal sealed class DebugFrameStore(string folder) : IDebugFrames
         }
 
         var removed = 0;
-        foreach (var file in Directory.EnumerateFiles(folder, "frame-*.png").Concat(Directory.EnumerateFiles(folder, "model-*.json")))
+        string[] patterns = ["frame-*.png", "frame-*.jpg", "model-*.json", "request-*.json", "response-*.json"];
+        foreach (var file in patterns.SelectMany(p => Directory.EnumerateFiles(folder, p)).ToList())
         {
             try
             {

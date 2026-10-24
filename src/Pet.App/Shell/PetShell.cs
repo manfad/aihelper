@@ -88,7 +88,7 @@ internal sealed class PetShell : IDisposable
         // The engine runs on this (UI) thread's context, so its events arrive where the view model lives.
         var observer = new ScreenObserver(reader, settings, () => _vm!.Scope, OwnWindowRects);
         _engine = new GuidanceEngine(
-            new GuidanceServices(model, observer, new TargetResolver(), _mover, gate),
+            new GuidanceServices(new RecordingVisionModel(model, () => settings.Current.SaveDebugFrames, frames), observer, new TargetResolver(), _mover, gate),
             new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
         var vm = new ShellViewModel(_engine, settings, gate, services);
         _vm = vm;
