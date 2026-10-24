@@ -30,6 +30,34 @@ public interface ISessionTranscripts
     int DeleteAll();
 }
 
+/// <summary>One global hotkey as the settings window edits it: a label and where its chord lives in settings.</summary>
+/// <param name="Label">What the hotkey does ("Pause / resume").</param>
+/// <param name="Get">Reads its chord from the hotkey settings.</param>
+/// <param name="Set">Writes its chord into the hotkey settings.</param>
+public sealed record HotkeyAction(
+    string Label,
+    Func<Pet.Common.Settings.HotkeySettings, string> Get,
+    Func<Pet.Common.Settings.HotkeySettings, string, Pet.Common.Settings.HotkeySettings> Set);
+
+/// <summary>The global hotkeys and whether each one could be registered. Implemented by the shell.</summary>
+public interface IHotkeyStatus
+{
+    /// <summary>The hotkeys, in the order the settings window lists them.</summary>
+    IReadOnlyList<HotkeyAction> Actions { get; }
+
+    /// <summary>
+    /// True while every hotkey is released, so a chord can be recorded without triggering it (the settings window sets it
+    /// while a recorder has focus).
+    /// </summary>
+    bool Suspended { get; set; }
+
+    /// <summary>"Registered", "Not set", or why it could not be registered (in use by another app, a duplicate).</summary>
+    string Status(HotkeyAction action);
+
+    /// <summary>Raised after the registrations changed.</summary>
+    event EventHandler? Changed;
+}
+
 /// <summary>The local audit log (one line per upload). Implemented by the shell.</summary>
 public interface IAuditFile
 {

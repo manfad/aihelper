@@ -20,4 +20,5 @@ public interface ISettingsSection
 /// <param name="Settings">The settings store (sections write through it).</param>
 /// <param name="Shell">The shell view model (consent review, frames, audit log, sessions).</param>
 /// <param name="Audit">The audit log.</param>
-public sealed record SettingsContext(SettingsStore Settings, ShellViewModel Shell, IAuditFile Audit);
+/// <param name="Hotkeys">The global hotkeys and their registration status.</param>
+public sealed record SettingsContext(SettingsStore Settings, ShellViewModel Shell, IAuditFile Audit, IHotkeyStatus Hotkeys);

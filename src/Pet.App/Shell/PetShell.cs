@@ -65,6 +65,8 @@ internal sealed class PetShell : IDisposable
     private FullscreenWatcher? _fullscreen;
     private readonly FocusEvents _focusEvents;
     private readonly AuditFile _auditFile;
+    private readonly UiaScanner _scanner;
+    private readonly GlobalHotkeys _hotkeys;
     private SettingsWindow? _settingsWindow;
     private TaskbarIcon? _tray;
     private bool _providerStale;
@@ -120,7 +122,8 @@ internal sealed class PetShell : IDisposable
         _bubble = new ChatBubbleWindow();
         _guidanceWindow = new OverlayWindow();
         _guidanceOverlay = new GuidanceOverlay(_guidanceWindow);
-        _mover = new PetMover(_pet, _clickThrough, BubbleSize);
+        _mover = new PetMover(_pet, _clickThrough, BubbleSize, () => settings.Current);
+        _scanner = scanner;
 
         // The engine runs on this (UI) thread's context, so its events arrive where the view model lives.
         var observer = new ScreenObserver(reader, scanner, settings, () => _vm!.Scope, OwnWindowRects, () => _typingTarget);
@@ -229,6 +232,18 @@ internal sealed class PetShell : IDisposable
                 ApplyProviderWhenIdle();
             }
         };
+
+        // Global hotkeys (plan section 3.2): the one place that maps each hotkey to what it does.
+        _hotkeys = new GlobalHotkeys(settings,
+        [
+            (new HotkeyAction("Show / hide the pet and focus the input", h => h.ShowHide, (h, c) => h with { ShowHide = c }), ToggleShowAndFocus),
+            (new HotkeyAction("Pause / resume", h => h.PauseResume, (h, c) => h with { PauseResume = c }), () => Run(vm.TogglePauseCommand)),
+            (new HotkeyAction("Stop the session", h => h.Stop, (h, c) => h with { Stop = c }), () => Run(vm.StopCommand)),
+            (new HotkeyAction("Scan now (debug)", h => h.Scan, (h, c) => h with { Scan = c }), () => Run(vm.ScanNowCommand)),
+        ]);
+
+        ApplyPetSettings(settings.Current);
+        ApplyScanLimits(settings.Current);
     }
 
     /// <summary>The view model shared by every surface.</summary>
@@ -262,6 +277,7 @@ internal sealed class PetShell : IDisposable
     {
         _vm.PropertyChanged -= OnViewModelChanged;
         _settings.Changed -= OnSettingsChanged;
+        _hotkeys.Dispose();
         _screenEvents.Stop();
         _focusEvents.Dispose();
         _tracker.Stop();
@@ -322,7 +338,7 @@ internal sealed class PetShell : IDisposable
             return;
         }
 
-        _settingsWindow = new SettingsWindow(new SettingsContext(_settings, _vm, _auditFile));
+        _settingsWindow = new SettingsWindow(new SettingsContext(_settings, _vm, _auditFile, _hotkeys));
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();
@@ -330,10 +346,54 @@ internal sealed class PetShell : IDisposable
 
     private void OnSettingsChanged(object? sender, SettingsChangedEventArgs e)
     {
-        if (VisionModelRegistry.ProviderSettingsChanged(e.Previous, e.Current))
+        // Cheap changes apply at once; the provider and the scan limits wait for the next session.
+        ApplyPetSettings(e.Current);
+        if (VisionModelRegistry.ProviderSettingsChanged(e.Previous, e.Current) || e.Previous.Scan != e.Current.Scan)
         {
             _providerStale = true;
             ApplyProviderWhenIdle();
+        }
+    }
+
+    /// <summary>Pet size and always-on-top, live. (Speed and preferred side are read by the mover on every trip.)</summary>
+    private void ApplyPetSettings(PetSettings settings)
+    {
+        _pet.Edge = PetMetrics.EdgeDips(settings.PetSize);
+        _pet.Topmost = settings.AlwaysOnTop;
+        _bubble.Topmost = settings.AlwaysOnTop;
+        _bubblePlacement.Refresh();
+    }
+
+    private void ApplyScanLimits(PetSettings settings) => _scanner.Limits = _scanner.Limits with
+    {
+        DeepDepth = settings.Scan.DeepDepth,
+        DeepElementCap = settings.Scan.DeepElementCap,
+        ShallowDepth = settings.Scan.ShallowDepth,
+        ShallowElementCap = settings.Scan.ShallowElementCap,
+    };
+
+    /// <summary>Shows the pet and puts the caret in the bubble's input; when it is already up and focused, hides it.</summary>
+    private void ToggleShowAndFocus()
+    {
+        if (_vm.IsPetVisible && _bubble.IsVisible && _bubble.IsActive)
+        {
+            _vm.HidePetCommand.Execute(null);
+            return;
+        }
+
+        _vm.ShowPetCommand.Execute(null);
+        _vm.IsBubbleOpen = true;
+        if (_bubble.IsVisible)
+        {
+            _bubble.Open();
+        }
+    }
+
+    private static void Run(System.Windows.Input.ICommand command)
+    {
+        if (command.CanExecute(null))
+        {
+            command.Execute(null);
         }
     }
 
@@ -349,6 +409,7 @@ internal sealed class PetShell : IDisposable
         }
 
         _providerStale = false;
+        ApplyScanLimits(_settings.Current);
         _provider.Use(VisionModelRegistry.Create(_settings.Current));
         _ = _vm.ConfirmProviderAsync();
     }

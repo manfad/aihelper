@@ -11,12 +11,13 @@ namespace Pet.App.Views;
 /// </summary>
 public partial class PetWindow : Window
 {
-    private const double FullSize = 128;
-    private const double MiniSize = 64;
+    /// <summary>The size the sprite views are drawn at; other sizes scale them.</summary>
+    private const double DesignSize = 128;
 
     private readonly DragToMove _drag;
     private bool _facingLeft;
     private bool _isMini;
+    private double _edge = DesignSize;
 
     /// <summary>Creates the window. Call <see cref="Window.Show"/> to display it.</summary>
     public PetWindow()
@@ -64,10 +65,33 @@ public partial class PetWindow : Window
             }
 
             _isMini = value;
-            Width = value ? MiniSize : FullSize;
-            Height = value ? MiniSize : FullSize;
-            SpriteHost.LayoutTransform = value ? new ScaleTransform(0.5, 0.5) : Transform.Identity;
+            ApplySize();
         }
+    }
+
+    /// <summary>The full pet's edge in DIPs (the S / M / L setting); mini is half of it.</summary>
+    public double Edge
+    {
+        get => _edge;
+        set
+        {
+            if (Math.Abs(value - _edge) < 0.5 || value <= 0)
+            {
+                return;
+            }
+
+            _edge = value;
+            ApplySize();
+        }
+    }
+
+    private void ApplySize()
+    {
+        var size = _isMini ? _edge / 2 : _edge;
+        Width = size;
+        Height = size;
+        var scale = size / DesignSize;
+        SpriteHost.LayoutTransform = Math.Abs(scale - 1) < 0.001 ? Transform.Identity : new ScaleTransform(scale, scale);
     }
 
     /// <inheritdoc />

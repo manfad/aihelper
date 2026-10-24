@@ -200,6 +200,17 @@ public static class PetMetrics
         _ => 128,
     };
 
+    /// <summary>
+    /// The placement solver's side bias for <paramref name="side"/>: the preferred side (and its diagonals) scores 6 more,
+    /// enough to win a near tie but less than a readable bubble (8) or not covering text (up to 12). Null for Auto.
+    /// </summary>
+    public static Func<PlacementSide, double>? SideBias(PointerSide side) => side switch
+    {
+        PointerSide.Left => s => s is PlacementSide.Left or PlacementSide.BelowLeft or PlacementSide.AboveLeft ? 6 : 0,
+        PointerSide.Right => s => s is PlacementSide.Right or PlacementSide.BelowRight or PlacementSide.AboveRight ? 6 : 0,
+        _ => null,
+    };
+
     /// <summary>Glide duration multiplier for <paramref name="speed"/>.</summary>
     public static double DurationFactor(MovementSpeed speed) => speed switch
     {

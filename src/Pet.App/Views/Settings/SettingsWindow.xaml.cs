@@ -26,6 +26,7 @@ public partial class SettingsWindow : Window
             new ProviderSection(context),
             new PrivacySection(context),
             new PetSection(context),
+            new HotkeysSection(context),
             new AdvancedSection(context),
         ];
         SectionList.ItemsSource = _sections;

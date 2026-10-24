@@ -31,7 +31,8 @@ internal sealed class TopmostGuard : IDisposable
         foreach (var window in _windows)
         {
             var hwnd = NativeWindow.HandleOf(window);
-            if (hwnd != 0 && window.IsVisible && NativeWindow.IsBelowNonTopmostWindow(hwnd))
+            // A window the user took out of the topmost band ("Always on top" off) is left alone.
+            if (hwnd != 0 && window.IsVisible && window.Topmost && NativeWindow.IsBelowNonTopmostWindow(hwnd))
             {
                 NativeWindow.ReassertTopmost(hwnd);
             }
