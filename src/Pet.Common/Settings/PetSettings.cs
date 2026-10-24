@@ -130,6 +130,15 @@ public sealed record PetSettings
 
     /// <summary>Long edge in pixels of the screenshot sent to a model (at most 1568, plan section 5.5).</summary>
     public int ImageLongEdge { get; init; } = 1568;
+
+    /// <summary>
+    /// The colour theme: a name from <c>Pet.Common.Themes.ThemeRegistry</c> (built-in, the user's, or "&lt;pack&gt; (pack)").
+    /// One that cannot be loaded falls back to <c>musume</c> with a notice.
+    /// </summary>
+    public string Theme { get; init; } = "musume";
+
+    /// <summary>When true, the theme follows the Windows app mode: <c>musume</c> when light, <c>musume-dark</c> when dark.</summary>
+    public bool ThemeFollowsSystem { get; init; }
 }
 
 /// <summary>Global hotkey chords (<see cref="KeyChord"/> text such as <c>Ctrl+Alt+P</c>; empty means none).</summary>
