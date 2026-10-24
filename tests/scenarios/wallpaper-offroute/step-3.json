@@ -1,0 +1,18 @@
+{
+  "status": "step",
+  "instruction": "Click Personalization in the left list.",
+  "why": "Wallpaper settings live under Personalization.",
+  "target": { "kind": "text", "element_id": null, "text": "Personalization", "point": null, "window_id": null, "confidence": 0.9 },
+  "action": "click",
+  "action_detail": null,
+  "expected": {
+    "description": "The Personalization page opens showing Background.",
+    "checks": [
+      { "type": "element_selected", "name": "Personalization", "control_type": "ListItem", "text": null },
+      { "type": "element_exists", "name": "Background", "control_type": null, "text": null }
+    ]
+  },
+  "question": null,
+  "options": [],
+  "progress": { "done": 2, "estimated_total": 5 }
+}

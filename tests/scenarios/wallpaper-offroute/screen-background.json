@@ -1,0 +1,54 @@
+{
+  "monitor": {"w":1920,"h":1080,"dpi":96},
+  "scope": {"kind":"screen"},
+  "area": [0,0,1920,1080],
+  "foreground": {"hwnd":"0x30040","title":"Settings","process":"SystemSettings"},
+  "windows": [
+    {"id":"w1","hwnd":"0x30040","title":"Settings","process":"SystemSettings","pid":7312,"class":"ApplicationFrameWindow","rect":[260,80,1660,1000],"z":0,"foreground":true,"deep":true, "elements": [
+      {"id":"e7a00301","type":"Button","name":"Back","rect":[272,92,312,124],"patterns":["Invoke"]},
+      {"id":"e7a00302","type":"Edit","name":"Find a setting","rect":[280,200,580,236],"patterns":["Value"]},
+      {"id":"e7a00310","type":"ListItem","name":"Home","rect":[276,250,584,286],"patterns":["Select"]},
+      {"id":"e7a00311","type":"ListItem","name":"System","rect":[276,290,584,326],"patterns":["Select"]},
+      {"id":"e7a00312","type":"ListItem","name":"Bluetooth & devices","rect":[276,330,584,366],"patterns":["Select"]},
+      {"id":"e7a00313","type":"ListItem","name":"Network & internet","rect":[276,370,584,406],"patterns":["Select"]},
+      {"id":"e7a00314","type":"ListItem","name":"Personalization","rect":[276,410,584,446],"patterns":["Select"],"selected":true},
+      {"id":"e7a00315","type":"ListItem","name":"Apps","rect":[276,450,584,486],"patterns":["Select"]},
+      {"id":"e7a00316","type":"ListItem","name":"Accounts","rect":[276,490,584,526],"patterns":["Select"]},
+      {"id":"e7a00317","type":"ListItem","name":"Time & language","rect":[276,530,584,566],"patterns":["Select"]},
+      {"id":"e7a00318","type":"ListItem","name":"Gaming","rect":[276,570,584,606],"patterns":["Select"]},
+      {"id":"e7a00319","type":"ListItem","name":"Accessibility","rect":[276,610,584,646],"patterns":["Select"]},
+      {"id":"e7a0031a","type":"ListItem","name":"Privacy & security","rect":[276,650,584,686],"patterns":["Select"]},
+      {"id":"e7a0031b","type":"ListItem","name":"Windows Update","rect":[276,690,584,726],"patterns":["Select"]},
+      {"id":"e7a00601","type":"Hyperlink","name":"Personalization","rect":[620,140,860,180],"patterns":["Invoke"]},
+      {"id":"e7a00602","type":"Text","name":"Background","rect":[880,140,1060,180]},
+      {"id":"e7a00610","type":"ListItem","name":"Photo 1","rect":[620,330,760,430],"patterns":["Select","Invoke"]},
+      {"id":"e7a00611","type":"ListItem","name":"Photo 2","rect":[770,330,910,430],"patterns":["Select","Invoke"]},
+      {"id":"e7a00612","type":"ListItem","name":"Photo 3","rect":[920,330,1060,430],"patterns":["Select","Invoke"]},
+      {"id":"e7a00613","type":"ListItem","name":"Photo 4","rect":[1070,330,1210,430],"patterns":["Select","Invoke"]},
+      {"id":"e7a00614","type":"ListItem","name":"Photo 5","rect":[1220,330,1360,430],"patterns":["Select","Invoke"]},
+      {"id":"e7a00603","type":"ComboBox","name":"Personalize your background","rect":[1300,520,1620,560],"patterns":["ExpandCollapse"]},
+      {"id":"e7a00604","type":"Text","name":"Choose a photo","rect":[620,600,820,624]},
+      {"id":"e7a00605","type":"Button","name":"Browse photos","rect":[1440,592,1620,632],"patterns":["Invoke"]}
+    ]},
+    {"id":"w2","hwnd":"0x10010","title":"","process":"explorer","pid":4120,"class":"Shell_TrayWnd","rect":[0,1032,1920,1080],"z":1, "elements": [
+      {"id":"e7a00001","type":"Button","name":"Start","rect":[840,1036,880,1076],"patterns":["Invoke"]},
+      {"id":"e7a00002","type":"Button","name":"Search","rect":[884,1036,924,1076],"patterns":["Invoke"]},
+      {"id":"e7a00003","type":"Button","name":"Task View","rect":[928,1036,968,1076],"patterns":["Invoke"]},
+      {"id":"e7a00004","type":"Button","name":"File Explorer - 1 running window","rect":[972,1036,1012,1076],"patterns":["Invoke"]},
+      {"id":"e7a00005","type":"Button","name":"Microsoft Edge","rect":[1016,1036,1056,1076],"patterns":["Invoke"]},
+      {"id":"e7a00006","type":"Button","name":"Clock 10:42 AM","rect":[1800,1036,1900,1076],"patterns":["Invoke"]}
+    ]},
+    {"id":"w3","hwnd":"0x10020","title":"Program Manager","process":"explorer","pid":4120,"class":"Progman","rect":[0,0,1920,1080],"z":2, "elements": [
+      {"id":"e7a00101","type":"ListItem","name":"Recycle Bin","rect":[10,10,86,96],"patterns":["Select","Invoke"]}
+    ]}
+  ],
+  "ocr": [
+    {"text":"Personalization > Background","rect":[620,148,1056,176],"words":[{"text":"Personalization","rect":[620,148,852,176]},{"text":">","rect":[862,150,874,174]},{"text":"Background","rect":[884,148,1056,176]}]},
+    {"text":"Recent images","rect":[620,300,752,320],"words":[{"text":"Recent","rect":[620,300,684,320]},{"text":"images","rect":[690,300,752,320]}]},
+    {"text":"Personalize your background","rect":[620,530,880,550],"words":[{"text":"Personalize","rect":[620,530,724,550]},{"text":"your","rect":[730,530,768,550]},{"text":"background","rect":[774,530,880,550]}]},
+    {"text":"Choose a photo","rect":[620,604,760,622],"words":[{"text":"Choose","rect":[620,604,686,622]},{"text":"a","rect":[692,604,702,622]},{"text":"photo","rect":[708,604,760,622]}]},
+    {"text":"Browse photos","rect":[1460,602,1600,622],"words":[{"text":"Browse","rect":[1460,602,1528,622]},{"text":"photos","rect":[1534,602,1600,622]}]}
+  ],
+  "capturedAt": "2026-10-24T10:42:00+00:00",
+  "scanMs": 180
+}
