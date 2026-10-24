@@ -13,4 +13,8 @@
     <ProjectReference Include="..\Pet.Common\Pet.Common.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.3.0" />
+  </ItemGroup>
+
 </Project>

@@ -1,0 +1,228 @@
+using System.Text.Json;
+using Anthropic;
+using Anthropic.Exceptions;
+using Anthropic.Models.Messages;
+using Pet.Common.Reasoning;
+
+namespace Pet.Reasoning.Providers;
+
+/// <summary>Settings of the Anthropic provider.</summary>
+public sealed record AnthropicOptions
+{
+    /// <summary>The default model id (no date suffix).</summary>
+    public const string DefaultModel = "claude-opus-5-5";
+
+    /// <summary>The environment variable the key comes from in M2 (DPAPI storage arrives with the settings window in M5).</summary>
+    public const string ApiKeyVariable = "ANTHROPIC_API_KEY";
+
+    /// <summary>The API key; null or blank means "not configured". Never logged.</summary>
+    public string? ApiKey { get; init; }
+
+    /// <summary>Model id.</summary>
+    public string Model { get; init; } = DefaultModel;
+
+    /// <summary>Per-request client timeout.</summary>
+    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>Output token cap per call (thinking included).</summary>
+    public int MaxTokens { get; init; } = 4096;
+
+    /// <summary>Options with the key from <see cref="ApiKeyVariable"/>.</summary>
+    public static AnthropicOptions FromEnvironment(string? model) => new()
+    {
+        ApiKey = Environment.GetEnvironmentVariable(ApiKeyVariable),
+        Model = string.IsNullOrWhiteSpace(model) ? DefaultModel : model.Trim(),
+    };
+}
+
+/// <summary>
+/// <see cref="IVisionModel"/> over the official Anthropic .NET SDK (plan section 6.1). One planning call per step with
+/// structured output (the step schema), low effort, the system prompt cached, and the screenshot as an image block
+/// followed by the packed context. A refusal becomes cannot_help; a reply that fails validation or hits the token limit
+/// gets one repair call. Rate limits are retried twice with back-off, server errors once. Nothing is logged: not the key,
+/// not the image, not the reply.
+/// </summary>
+public sealed class AnthropicVisionModel : IVisionModel
+{
+    /// <summary>Provider name.</summary>
+    public const string ProviderName = "Anthropic";
+
+    private const int MaxRateLimitRetries = 2;
+    private const int MaxServerRetries = 1;
+
+    private readonly AnthropicOptions _options;
+    private readonly AnthropicClient? _client;
+    private readonly PromptBuilder _prompts = new();
+
+    /// <summary>Creates the provider. Without a key it reports <see cref="SetupProblem"/> and never calls the network.</summary>
+    public AnthropicVisionModel(AnthropicOptions options)
+    {
+        _options = options;
+        if (!string.IsNullOrWhiteSpace(options.ApiKey))
+        {
+            // Retries are ours (below), so the SDK's own retry loop is off.
+            _client = new AnthropicClient { ApiKey = options.ApiKey.Trim(), Timeout = options.Timeout, MaxRetries = 0 };
+        }
+    }
+
+    /// <inheritdoc />
+    public string Name => ProviderName;
+
+    /// <inheritdoc />
+    public bool SendsDataOffDevice => true;
+
+    /// <summary>The model id in use.</summary>
+    public string Model => _options.Model;
+
+    /// <inheritdoc />
+    public string? SetupProblem => _client is null
+        ? $"I need an Anthropic API key to see and plan. Set the {AnthropicOptions.ApiKeyVariable} environment variable and restart me, "
+            + "or set \"Provider\": \"Replay\" in %LOCALAPPDATA%\\aihelper\\config.json to try the loop offline."
+        : null;
+
+    /// <inheritdoc />
+    public async Task<StepResponse> PlanNextStepAsync(PlanRequest request, CancellationToken cancellationToken)
+    {
+        var text = _prompts.BuildPlanText(request);
+        var schema = StepSchema.AsDictionary();
+        var first = await SendAsync(PromptBuilder.PlanSystemPrompt, schema, request.Image, [text], cancellationToken);
+        if (first.Refusal is { } refused)
+        {
+            return StepResponse.Declined(refused);
+        }
+
+        var parsed = first.Truncated
+            ? new ParseResult<StepResponse>(null, "the reply was cut off at the token limit; answer with a shorter JSON object")
+            : ResponseParser.ParseStep(first.Text);
+        if (parsed.Ok)
+        {
+            return parsed.Value!;
+        }
+
+        var repairText = PromptBuilder.BuildRepairText(parsed.Error!, first.Text);
+        var second = await SendAsync(PromptBuilder.PlanSystemPrompt, schema, request.Image, [text, repairText], cancellationToken);
+        if (second.Refusal is { } refusedAgain)
+        {
+            return StepResponse.Declined(refusedAgain);
+        }
+
+        var repaired = second.Truncated
+            ? new ParseResult<StepResponse>(null, "the reply was cut off at the token limit")
+            : ResponseParser.ParseStep(second.Text);
+        return repaired.Ok
+            ? repaired.Value!
+            : throw new VisionModelException(VisionModelError.Malformed, $"The model's answer did not fit the step format ({repaired.Error}).");
+    }
+
+    /// <inheritdoc />
+    public async Task<ClarifyResponse> ResolveAmbiguityAsync(ClarifyRequest request, CancellationToken cancellationToken)
+    {
+        var reply = await SendAsync(
+            PromptBuilder.ClarifySystemPrompt,
+            ClarifySchema.AsDictionary(),
+            request.Image,
+            [_prompts.BuildClarifyText(request)],
+            cancellationToken);
+        if (reply.Refusal is not null)
+        {
+            return new ClarifyResponse { Question = request.Instruction, Options = [.. request.Candidates.Select(c => c.Label)] };
+        }
+
+        var parsed = reply.Truncated
+            ? new ParseResult<ClarifyResponse>(null, "the reply was cut off at the token limit")
+            : ResponseParser.ParseClarify(reply.Text);
+        return parsed.Ok
+            ? parsed.Value!
+            : throw new VisionModelException(VisionModelError.Malformed, $"The model's answer did not fit the clarify format ({parsed.Error}).");
+    }
+
+    private async Task<Reply> SendAsync(
+        string system,
+        Dictionary<string, JsonElement> schema,
+        ModelImage image,
+        IReadOnlyList<string> texts,
+        CancellationToken cancellationToken)
+    {
+        var client = _client ?? throw new VisionModelException(VisionModelError.NotConfigured, SetupProblem!);
+        var content = new List<ContentBlockParam>
+        {
+            new ImageBlockParam { Source = new Base64ImageSource { Data = Convert.ToBase64String(image.Bytes), MediaType = image.MediaType } },
+        };
+        content.AddRange(texts.Select(t => (ContentBlockParam)new TextBlockParam { Text = t }));
+
+        var parameters = new MessageCreateParams
+        {
+            Model = _options.Model,
+            MaxTokens = _options.MaxTokens,
+            System = new List<TextBlockParam> { new() { Text = system, CacheControl = new CacheControlEphemeral() } },
+            OutputConfig = new OutputConfig { Effort = Effort.Low, Format = new JsonOutputFormat { Schema = schema } },
+            Messages = [new UserMessageParam { Content = content }],
+        };
+
+        var rateLimited = 0;
+        var serverErrors = 0;
+        while (true)
+        {
+            try
+            {
+                var response = await client.Messages.Create(parameters, cancellationToken).ConfigureAwait(false);
+                return Interpret(response);
+            }
+            catch (AnthropicRateLimitException) when (rateLimited < MaxRateLimitRetries)
+            {
+                rateLimited++;
+                await Task.Delay(TimeSpan.FromSeconds(2 * rateLimited * rateLimited), cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsTransient(ex) && serverErrors < MaxServerRetries)
+            {
+                serverErrors++;
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
+            }
+            catch (AnthropicRateLimitException ex)
+            {
+                throw new VisionModelException(VisionModelError.RateLimited, "Anthropic is rate limiting requests right now. Try again in a minute.", ex);
+            }
+            catch (AnthropicUnauthorizedException ex)
+            {
+                throw new VisionModelException(VisionModelError.NotConfigured, $"Anthropic rejected the API key. Check {AnthropicOptions.ApiKeyVariable}.", ex);
+            }
+            catch (AnthropicForbiddenException ex)
+            {
+                throw new VisionModelException(VisionModelError.NotConfigured, "This API key may not use the configured model.", ex);
+            }
+            catch (Exception ex) when (IsTransient(ex))
+            {
+                throw new VisionModelException(VisionModelError.Unavailable, "I can't reach Anthropic right now. Check the connection and try again.", ex);
+            }
+            catch (AnthropicApiException ex)
+            {
+                throw new VisionModelException(VisionModelError.Failed, $"The model call failed: {Shorten(ex.Message)}", ex);
+            }
+            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new VisionModelException(VisionModelError.Unavailable, "The model took too long to answer.", ex);
+            }
+        }
+    }
+
+    private static bool IsTransient(Exception ex) => ex is Anthropic5xxException or AnthropicIOException;
+
+    private static Reply Interpret(Message response)
+    {
+        var text = string.Concat(response.Content.Select(b => b.TryPickText(out TextBlock? t) ? t.Text : string.Empty));
+        string? stopReason = response.StopReason?.Raw();
+        if (stopReason == "refusal")
+        {
+            var explanation = response.StopDetails?.Explanation;
+            return new Reply(text, Truncated: false, string.IsNullOrWhiteSpace(explanation)
+                ? "I can't help with that one."
+                : $"I can't help with that one: {explanation}");
+        }
+
+        return new Reply(text, Truncated: stopReason == "max_tokens", Refusal: null);
+    }
+
+    private static string Shorten(string message) => message.Length <= 200 ? message : message[..199] + "…";
+
+    private sealed record Reply(string Text, bool Truncated, string? Refusal);
+}
