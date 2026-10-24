@@ -82,6 +82,12 @@ public sealed record PetSettings
     /// <summary>Opt-in: blur text that local OCR reads as an e-mail address, phone number or card number before upload.</summary>
     public bool RedactPiiText { get; init; }
 
+    /// <summary>
+    /// Hide the pet's windows from screenshots and screen recordings (<c>WDA_EXCLUDEFROMCAPTURE</c>). Off by default so the
+    /// pet can be shown in demos; frames sent to a model never rely on it (the pet's windows are blacked out of them).
+    /// </summary>
+    public bool HidePetFromCapture { get; init; }
+
     /// <summary>Global hotkeys.</summary>
     public HotkeySettings Hotkeys { get; init; } = new();
 

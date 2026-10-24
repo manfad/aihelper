@@ -17,8 +17,8 @@ namespace Pet.Perception.Capture;
 /// Whole-screen capture with DXGI Desktop Duplication (plan section 4.1, open decision 2): the primary monitor's output is
 /// duplicated once, every acquire copies the latest desktop image into one CPU-readable texture, and the dirty and move
 /// rectangles DXGI reports are accumulated until the next <see cref="CaptureSample"/>, so change detection can use them
-/// instead of comparing pixels. Windows marked <c>WDA_EXCLUDEFROMCAPTURE</c> (the pet's own) are left out by the OS, as
-/// with GDI. Frames live in memory only.
+/// instead of comparing pixels. Windows marked <c>WDA_EXCLUDEFROMCAPTURE</c> (the pet's own, when the user chose to hide
+/// them) are left out by the OS, as with GDI; otherwise the caller blacks them out. Frames live in memory only.
 /// <para>
 /// When duplication is lost (secure desktop, mode change, another app went exclusive full screen) or cannot start (RDP,
 /// some GPUs, access denied), calls throw <see cref="CaptureSourceLostException"/>; <see cref="FallbackScreenCapture"/>

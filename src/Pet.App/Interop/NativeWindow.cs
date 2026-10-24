@@ -84,13 +84,15 @@ internal static class NativeWindow
     public static void SetClickThrough(nint hwnd, bool on) => SetExStyle(hwnd, WINDOW_EX_STYLE.WS_EX_TRANSPARENT, on);
 
     /// <summary>
-    /// Keeps the window out of screenshots and screen recordings (<c>WDA_EXCLUDEFROMCAPTURE</c>, Windows 10 2004+).
-    /// Falls back to <c>WDA_MONITOR</c> (window shows as black) on older builds.
+    /// Keeps the window out of screenshots and screen recordings (<c>WDA_EXCLUDEFROMCAPTURE</c>, Windows 10 2004+; falls
+    /// back to <c>WDA_MONITOR</c>, where the window shows as black, on older builds), or shows it in them again
+    /// (<c>WDA_NONE</c>). Use it through <see cref="OwnWindows"/>.
     /// </summary>
-    /// <returns>True when either affinity was applied.</returns>
-    public static bool ExcludeFromCapture(nint hwnd) =>
-        PInvoke.SetWindowDisplayAffinity((HWND)hwnd, WINDOW_DISPLAY_AFFINITY.WDA_EXCLUDEFROMCAPTURE)
-        || PInvoke.SetWindowDisplayAffinity((HWND)hwnd, WINDOW_DISPLAY_AFFINITY.WDA_MONITOR);
+    /// <returns>True when the affinity was applied.</returns>
+    public static bool SetHiddenFromCapture(nint hwnd, bool hidden) => hidden
+        ? PInvoke.SetWindowDisplayAffinity((HWND)hwnd, WINDOW_DISPLAY_AFFINITY.WDA_EXCLUDEFROMCAPTURE)
+            || PInvoke.SetWindowDisplayAffinity((HWND)hwnd, WINDOW_DISPLAY_AFFINITY.WDA_MONITOR)
+        : PInvoke.SetWindowDisplayAffinity((HWND)hwnd, WINDOW_DISPLAY_AFFINITY.WDA_NONE);
 
     /// <summary>
     /// True when a visible window without <c>WS_EX_TOPMOST</c> sits above <paramref name="hwnd"/> in the z-order,

@@ -171,10 +171,11 @@ internal sealed class PetShell : IDisposable
         _indicator = new CaptureIndicatorWindow { DataContext = vm, ClickCommand = vm.PauseCommand };
         _indicatorPlacement = new KeepPlaced(_indicator, PlaceIndicator);
 
-        // Screenshots must never contain the pet's own windows (overlays exclude themselves).
+        // The pet's own windows: blacked out of every frame sent anywhere, and left out of screenshots and recordings when
+        // the user asked for that (overlays, settings and consent windows register themselves).
         foreach (var window in Windows)
         {
-            window.SourceInitialized += (_, _) => NativeWindow.ExcludeFromCapture(NativeWindow.HandleOf(window));
+            OwnWindows.Register(window);
         }
 
         // The debug overlay follows moved windows and drops closed or minimized ones without rescanning (seed of 5.4).
@@ -257,7 +258,7 @@ internal sealed class PetShell : IDisposable
     /// <summary>The view model shared by every surface.</summary>
     public ShellViewModel ViewModel => _vm;
 
-    /// <summary>The pet's own surfaces that can show content; blacked out of frames belt-and-braces.</summary>
+    /// <summary>The pet's own surfaces that can show content; <see cref="OwnWindows"/> blacks them out of frames.</summary>
     private IEnumerable<Window> Windows => [_pet, _bubble, _indicator];
 
     /// <summary>Shows the pet, starts animation and behaviours, and creates the tray icon.</summary>
@@ -363,8 +364,7 @@ internal sealed class PetShell : IDisposable
     /// <summary>A fresh interactive overlay for one pick; the picker closes it when done.</summary>
     private static OverlayWindow CreatePickerOverlay() => new(interactive: true);
 
-    private IReadOnlyCollection<PixelRect> OwnWindowRects() =>
-        [.. Windows.Where(w => w.IsVisible).Select(w => NativeWindow.GetRect(NativeWindow.HandleOf(w)))];
+    private static IReadOnlyCollection<PixelRect> OwnWindowRects() => OwnWindows.VisibleRects();
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) => Sync();
 
@@ -394,13 +394,14 @@ internal sealed class PetShell : IDisposable
         }
     }
 
-    /// <summary>Character, size and always-on-top, live. (Speed and preferred side are read by the mover on every trip.)</summary>
+    /// <summary>Character, size, always-on-top and hiding from screenshots, live. (Speed and preferred side are read by the mover on every trip.)</summary>
     private void ApplyPetSettings(PetSettings settings)
     {
         ApplySpritePack(settings.SpritePack);
         _pet.Edge = PetMetrics.EdgeDips(settings.PetSize);
         _pet.Topmost = settings.AlwaysOnTop;
         _bubble.Topmost = settings.AlwaysOnTop;
+        OwnWindows.SetHiddenFromCapture(settings.HidePetFromCapture);
         _bubblePlacement.Refresh();
     }
 

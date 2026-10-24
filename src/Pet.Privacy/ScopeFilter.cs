@@ -20,8 +20,9 @@ public static class ScopeFilter
     /// <param name="exclusions">The user's exclusion list.</param>
     /// <param name="ownProcessId">This app's process id; its windows never reach the model.</param>
     /// <param name="ownWindowRects">
-    /// Rectangles of this app's visible windows (pet, bubble, indicator) to black out as well, belt-and-braces on top
-    /// of their capture exclusion. Pass none for passive overlays that only draw annotations.
+    /// Rectangles of this app's visible windows (pet, bubble, indicator, settings, consent) to black out as well. The
+    /// user may leave the pet visible to screenshots, so this, not the OS exclusion, is what keeps them out of a frame.
+    /// Full-monitor overlays that only draw annotations are not passed (their rectangle is the whole screen).
     /// </param>
     public static FilteredScreen Apply(
         ScreenModel model,

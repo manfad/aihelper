@@ -10,7 +10,7 @@ namespace Pet.App.Views;
 /// <summary>
 /// A full-monitor, transparent, topmost surface that draws the <see cref="Shapes"/> it is given (plan section 3.1).
 /// It knows nothing about what the shapes mean; adopters (debug overlay, pickers, later the guidance ring) compose
-/// them. Always excluded from screen capture and hidden from the taskbar and Alt+Tab.
+/// them. Hidden from the taskbar and Alt+Tab; left out of screen capture when the user chose that (<see cref="OwnWindows"/>).
 /// <para>
 /// Passive (default): click-through (<c>WS_EX_TRANSPARENT</c>) and never activated (<c>WS_EX_NOACTIVATE</c>).
 /// Interactive: hit-testable everywhere and focusable, so an adopter can handle mouse and keyboard input through the
@@ -43,6 +43,9 @@ public sealed class OverlayWindow : Window
         Cursor = interactive ? Cursors.Cross : null;
         Content = _canvas;
         DpiChanged += (_, _) => Cover();
+
+        // Left out of screenshots and recordings when the user asked for that; it covers the monitor, so it cannot be blacked out.
+        OwnWindows.Register(this, coversScreen: true);
     }
 
     /// <summary>Whether the overlay takes input (fixed at construction).</summary>
@@ -70,7 +73,6 @@ public sealed class OverlayWindow : Window
             NativeWindow.SetClickThrough(hwnd, true);
         }
 
-        NativeWindow.ExcludeFromCapture(hwnd);
         Cover();
     }
 
