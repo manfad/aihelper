@@ -1,22 +1,34 @@
 using System.Globalization;
 using System.Text;
+using Pet.App.Animation;
 
 namespace Pet.SpriteCli;
 
 /// <summary>
-/// Sprite pack tools. <c>prepare</c> processes a pack's images once (see <see cref="Prepare"/>). Nothing here opens a
-/// window, captures the screen or calls a model.
+/// Sprite pack tools: <c>prepare</c> processes a pack's images once (<see cref="Prepare"/>), <c>check</c> validates a
+/// character and prints a report (<see cref="Check"/>), <c>sheet</c> renders a contact sheet of every state as the app draws
+/// it (<see cref="Sheet"/>). Nothing here opens a window, captures the screen or calls a model.
 /// </summary>
 internal static class Program
 {
     private const string Usage =
         """
         Usage: Pet.SpriteCli prepare <pack-folder> [--max <px>] [--force]
+               Pet.SpriteCli check <pack-folder | Placeholder> [--out <report.txt>]
+               Pet.SpriteCli sheet <pack-folder | Placeholder> --out <png>
 
           prepare   one-time processing of a pack's PNGs, rewritten in place: white background removed when an image has
                     no transparency, poses cropped to their common box, squared and bottom-aligned, scaled to at most
                     --max pixels (default 640); edge images cropped to their own box at half that size. Skips a
                     pack that is already prepared unless --force.
+          check     validates a character (idle present, images decode with alpha, one square size, blink pairs,
+                    weights and anchors parse, anchors within 0-100) and prints how each state is drawn; exit code 1
+                    on errors. --out also writes the report to a file.
+          sheet     renders every state as the app draws it (pose, mirroring, effects at the anchors, reactions, M
+                    size, plus S / M / L) to a PNG, off-screen through the app's own SpriteStage.
+
+        <pack-folder> is a folder path, or the name of a folder under the app's assets\sprites; Placeholder is the
+        built-in vector figure.
         """;
 
     [STAThread]
@@ -30,9 +42,10 @@ internal static class Program
         }
 
         var command = args[0];
-        var folder = args[1];
+        var target = args[1];
         var max = 640;
         var force = false;
+        string? output = null;
         for (var i = 2; i < args.Length; i++)
         {
             switch (args[i])
@@ -41,21 +54,39 @@ internal static class Program
                     max = m;
                     i++;
                     break;
+                case "--out" when i + 1 < args.Length:
+                    output = args[++i];
+                    break;
                 case "--force":
                     force = true;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown option '{args[i]}'.");
-                    Console.Error.WriteLine(Usage);
-                    return 2;
+                    return Fail($"Unknown option '{args[i]}'.");
             }
         }
 
         return command switch
         {
-            "prepare" => Prepare.Run(folder, max, force),
+            "prepare" => Prepare.Run(target, max, force),
+            "check" => Check.Run(target, output),
+            "sheet" when output is not null => RunSheet(target, output),
+            "sheet" => Fail("sheet needs --out <png>."),
             _ => Fail($"Unknown command '{command}'."),
         };
+    }
+
+    /// <summary>A sheet of the character, loaded the way the app loads it (each cell gets a fresh copy, plain variants).</summary>
+    private static int RunSheet(string target, string output)
+    {
+        var first = SpritePacks.Load(target, fixedVariants: true);
+        if (first.Problem is { } problem)
+        {
+            Console.Error.WriteLine(problem);
+            return 1;
+        }
+
+        var title = first.Name == SpritePacks.Placeholder ? SpritePacks.Placeholder : $"{first.Name} ({Path.GetFullPath(target)})";
+        return Sheet.Run(title, () => SpritePacks.Load(target, fixedVariants: true).Source, output);
     }
 
     private static int Fail(string message)

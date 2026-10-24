@@ -98,6 +98,27 @@ public sealed class PngSpritePack : ISpriteSource
     /// <inheritdoc />
     public UIElement View => _root;
 
+    /// <summary>How <paramref name="state"/> is drawn, for reports: the image (its first variant), mirroring and extra tilt.</summary>
+    public string Describe(AnimationState state)
+    {
+        var pose = Resolve(state);
+        var key = FirstKey(pose.Name);
+        var text = $"{key}.png";
+        if (MirrorFor(pose.Name, key))
+        {
+            text += ", mirrored (its hand is on the left)";
+        }
+
+        if (pose.Tilt != 0)
+        {
+            text += $", tilted {pose.Tilt:0}°";
+        }
+
+        return _files.Variants.TryGetValue(pose.Name, out var variants) && variants.Count > 1
+            ? $"{text} (+{variants.Count - 1} variant(s))"
+            : text;
+    }
+
     /// <inheritdoc />
     public SpriteAnchors AnchorsFor(AnimationState state)
     {
