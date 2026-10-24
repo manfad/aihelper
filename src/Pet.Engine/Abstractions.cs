@@ -18,7 +18,22 @@ public interface IScreenObserver
     /// <param name="cancellationToken">Cancelled when a newer command supersedes this one.</param>
     /// <exception cref="ScreenObservationException">The screen could not be read (scope gone, scan timed out).</exception>
     Task<ScreenObservation> ObserveAsync(CapturePermit permit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Finds one element of the last observation again, cheaply: a single-element lookup by its stable id, no full scan,
+    /// no capture, no model call (plan section 5.4, a moved window). Null when the element is gone.
+    /// </summary>
+    /// <param name="element">The element's stable id.</param>
+    /// <param name="window">The top-level window it lives in.</param>
+    /// <param name="permit">Capture permission (UI Automation reads go through the gate too).</param>
+    /// <param name="cancellationToken">Cancelled when a newer move supersedes this one.</param>
+    Task<ElementLocation?> TryLocateAsync(ElementRef element, nint window, CapturePermit permit, CancellationToken cancellationToken);
 }
+
+/// <summary>Where an element is now.</summary>
+/// <param name="Rect">Its bounding rectangle, physical pixels.</param>
+/// <param name="Offscreen">It is scrolled or clipped out of view.</param>
+public sealed record ElementLocation(PixelRect Rect, bool Offscreen);
 
 /// <summary>The screen could not be read; the message is phrased for the user.</summary>
 public sealed class ScreenObservationException(string message, Exception? inner = null) : Exception(message, inner);

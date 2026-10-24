@@ -31,6 +31,11 @@ public sealed record UiScanRequest
 /// <param name="Elapsed">Time spent scanning.</param>
 public sealed record UiScanResult(IReadOnlyList<WindowInfo> Windows, TimeSpan Elapsed);
 
+/// <summary>Where an element is now.</summary>
+/// <param name="Rect">Its bounding rectangle, physical pixels (empty when it has none).</param>
+/// <param name="Offscreen">UI Automation reports it scrolled or clipped out of view.</param>
+public sealed record UiElementLocation(PixelRect Rect, bool Offscreen);
+
 /// <summary>
 /// Reads the UI Automation tree of the visible windows in a scope. Swappable (managed UIA in M1, COM UIA later).
 /// Implementations never run on the caller's (UI) thread and stop when the permit is revoked.
@@ -41,4 +46,16 @@ public interface IUiTreeScanner
     /// <exception cref="OperationCanceledException">The permit was revoked.</exception>
     /// <exception cref="TimeoutException">The scan exceeded its hard limit.</exception>
     Task<UiScanResult> ScanAsync(UiScanRequest request, CapturePermit permit);
+
+    /// <summary>
+    /// Finds one element of the last scan again, cheaply (plan section 5.4: a moved window re-fetches the target's
+    /// rectangle by its <see cref="ElementRef"/>): its current rectangle and offscreen flag, or null when it is gone. No full
+    /// scan; at most a walk of <paramref name="window"/> when the element is not remembered.
+    /// </summary>
+    /// <param name="element">The element's stable id.</param>
+    /// <param name="window">The top-level window it lives in.</param>
+    /// <param name="permit">Capture permission.</param>
+    /// <exception cref="OperationCanceledException">The permit was revoked.</exception>
+    /// <exception cref="TimeoutException">The lookup exceeded its limit.</exception>
+    Task<UiElementLocation?> LocateAsync(ElementRef element, nint window, CapturePermit permit);
 }

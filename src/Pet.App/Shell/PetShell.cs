@@ -19,6 +19,7 @@ using Pet.Engine;
 using Pet.Engine.Targeting;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Tracking;
+using Pet.Perception.Uia;
 using Pet.Privacy;
 
 namespace Pet.App.Shell;
@@ -61,9 +62,10 @@ internal sealed class PetShell : IDisposable
     /// <param name="settings">Persisted settings.</param>
     /// <param name="gate">The capture gate every read goes through.</param>
     /// <param name="reader">The perception pipeline.</param>
+    /// <param name="scanner">The UI Automation scanner behind <paramref name="reader"/> (single-element lookups).</param>
     /// <param name="tracker">WinEvent tracker; started only while something needs it (see <see cref="SyncTracking"/>).</param>
     /// <param name="model">The model provider named in settings.</param>
-    public PetShell(SettingsStore settings, CaptureGate gate, ScreenReader reader, WindowTracker tracker, IVisionModel model)
+    public PetShell(SettingsStore settings, CaptureGate gate, ScreenReader reader, IUiTreeScanner scanner, WindowTracker tracker, IVisionModel model)
     {
         _tracker = tracker;
         _debugWindow = new OverlayWindow();
@@ -86,7 +88,7 @@ internal sealed class PetShell : IDisposable
         _mover = new PetMover(_pet, _clickThrough, BubbleSize);
 
         // The engine runs on this (UI) thread's context, so its events arrive where the view model lives.
-        var observer = new ScreenObserver(reader, settings, () => _vm!.Scope, OwnWindowRects);
+        var observer = new ScreenObserver(reader, scanner, settings, () => _vm!.Scope, OwnWindowRects);
         _engine = new GuidanceEngine(
             new GuidanceServices(new RecordingVisionModel(model, () => settings.Current.SaveDebugFrames, frames), observer, new TargetResolver(), _mover, gate),
             new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));

@@ -237,6 +237,7 @@ public sealed partial class GuidanceEngine
                 StartPlanning();
                 break;
             case SessionState.Confused:
+                _awaitingRestore = 0;
                 _lastOutcome = $"The user says: {answer}";
                 StartPlanning();
                 break;
@@ -473,6 +474,8 @@ public sealed partial class GuidanceEngine
         _step = step;
         SetBaseline(observation, shownOn: true);
         _target = target is { } pointed ? Track(match, pointed, avoid, observation.Screen) : null;
+        _scrollHint = false;
+        _nudged = false;
         _ready = new StepReadyEventArgs(step, target, avoid);
         _trace.Record("step", new
         {
@@ -569,6 +572,7 @@ public sealed partial class GuidanceEngine
         _confusion = null;
         _lastObservation = null;
         ResetVerification();
+        ResetWatching();
     }
 
     /// <summary>
@@ -644,7 +648,7 @@ public sealed partial class GuidanceEngine
             _eventsStarted = true;
         }
 
-        _events.SetChangeDetection(state == SessionState.Waiting);
+        _events.SetChangeDetection(state == SessionState.Waiting && !_nudged);
     }
 
     private static string Describe(Exception ex) => ex switch

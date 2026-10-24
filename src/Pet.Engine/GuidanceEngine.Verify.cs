@@ -52,13 +52,20 @@ public sealed partial class GuidanceEngine
 
     private void SubscribeToScreenEvents()
     {
-        _events.ForegroundChanged += (_, e) => OnWindowEvent("foreground changed", e);
+        _events.ForegroundChanged += (_, e) =>
+        {
+            if (!TryRestore(e))
+            {
+                OnWindowEvent("foreground changed", e);
+            }
+        };
         _events.WindowAppeared += (_, e) => OnWindowEvent("window appeared", e);
         _events.WindowGone += (_, e) => OnWindowEvent("window gone", e);
         _events.MenuOpened += (_, e) => OnWindowEvent("menu opened", e);
         _events.MenuClosed += (_, e) => OnWindowEvent("menu closed", e);
         _events.DialogOpened += (_, e) => OnWindowEvent("dialog opened", e);
-        _events.WindowMinimized += (_, e) => OnWindowEvent("window minimized", e);
+        _events.WindowMinimized += (_, e) => OnWindowMinimized(e);
+        _events.WindowMoved += (_, e) => OnWindowMoved(e);
         _events.ScreenChanged += (_, e) =>
         {
             if (State.IsRunning())
@@ -94,6 +101,14 @@ public sealed partial class GuidanceEngine
 
                 break;
             case SessionState.Waiting:
+                RestartNudge();
+                if (_scrollHint && _target is { } target)
+                {
+                    // The target was scrolled out of view: first see whether it is back.
+                    ScheduleRelocate(target.WindowRect);
+                    break;
+                }
+
                 Collect(trigger, pixels);
                 ScheduleVerify();
                 break;
@@ -372,6 +387,7 @@ public sealed partial class GuidanceEngine
     private void OnEnteredWaiting()
     {
         _watch ??= new CancellationTokenSource();
+        RestartNudge();
         if (_pendingTriggers.Count > 0)
         {
             foreach (var trigger in _pendingTriggers)
@@ -387,6 +403,7 @@ public sealed partial class GuidanceEngine
     /// <summary>Stops the debounce and every other Waiting-time timer.</summary>
     private void CancelWatch()
     {
+        CancelWatchTimers();
         _debounce?.Cancel();
         _debounce?.Dispose();
         _debounce = null;

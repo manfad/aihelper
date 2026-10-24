@@ -47,7 +47,7 @@ public partial class App : Application
         var reader = new ScreenReader(new ScreenModelBuilder(_scanner, _tracker, _scanner.Limits), new GdiScreenCapture());
         var model = VisionModelRegistry.Create(settings.Current);
 
-        _shell = new PetShell(settings, gate, reader, _tracker, model);
+        _shell = new PetShell(settings, gate, reader, _scanner, _tracker, model);
         _shell.ViewModel.QuitRequested += (_, _) => Shutdown();
         _shell.Start();
         _instance.ListenForShowRequests(Dispatcher, _shell.ShowPet);

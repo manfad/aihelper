@@ -14,6 +14,8 @@ namespace Pet.Perception.Uia;
 /// </summary>
 public sealed class UiaScanner : IUiTreeScanner, IDisposable
 {
+    private static readonly TimeSpan LocateTimeout = TimeSpan.FromSeconds(1.5);
+
     private readonly UiaThread _thread = new();
     private UiaWindowWalker? _walker;
 
@@ -32,12 +34,41 @@ public sealed class UiaScanner : IUiTreeScanner, IDisposable
     }
 
     /// <inheritdoc />
+    public async Task<UiElementLocation?> LocateAsync(ElementRef element, nint window, CapturePermit permit)
+    {
+        permit.ThrowIfRevoked();
+        var lookup = _thread.Run(() => Locate(element, window, permit.Token));
+        return await lookup.WaitAsync(LocateTimeout, permit.Token).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public void Dispose() => _thread.Dispose();
+
+    private UiElementLocation? Locate(ElementRef element, nint window, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        _walker ??= new UiaWindowWalker();
+        if (_walker.Seen.TryGetValue(element, out var remembered) && UiaNode.CurrentLocation(remembered) is { } location)
+        {
+            return location;
+        }
+
+        // Not remembered (or its provider dropped it): walk that one window deeply and look for the id.
+        var target = TopLevelWindows.Enumerate().FirstOrDefault(w => w.Hwnd == window);
+        if (target is null)
+        {
+            return null;
+        }
+
+        var walk = _walker.Walk(target, deep: true, target.Rect, Limits, token);
+        return walk.Elements.FirstOrDefault(e => e.Id == element) is { } found ? new UiElementLocation(found.Rect, found.Offscreen) : null;
+    }
 
     private UiScanResult Scan(UiScanRequest request, CapturePermit permit)
     {
         var clock = Stopwatch.StartNew();
         _walker ??= new UiaWindowWalker();
+        _walker.Seen.Clear();
         var token = permit.Token;
 
         var scoped = request.Scope is Scope.Window picked ? picked.Hwnd : 0;

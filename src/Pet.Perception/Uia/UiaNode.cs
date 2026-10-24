@@ -148,6 +148,20 @@ internal sealed record UiaNode(
         }
     }
 
+    /// <summary>The element's live rectangle and offscreen flag (one fresh round trip); null when it is gone.</summary>
+    public static UiElementLocation? CurrentLocation(AutomationElement element)
+    {
+        try
+        {
+            var current = element.Current;
+            return new UiElementLocation(ToPixels(current.BoundingRectangle), current.IsOffscreen);
+        }
+        catch (Exception ex) when (IsGone(ex))
+        {
+            return null;
+        }
+    }
+
     /// <summary>Exceptions that mean "this element (or its app) is not available", which the walk skips over.</summary>
     public static bool IsGone(Exception ex) =>
         ex is ElementNotAvailableException
