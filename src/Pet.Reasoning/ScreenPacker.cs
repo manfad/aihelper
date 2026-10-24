@@ -13,11 +13,17 @@ public sealed record PackedScreen(string Json, int OmittedElements);
 
 /// <summary>
 /// Packs a <see cref="ScreenModel"/> for a prompt (plan section 6.2): the foreground window first, then the other
-/// windows by z-order; each window's elements in tree order until the byte budget is spent. A window whose list was cut
+/// windows by z-order; elements in tree order within a byte budget, which the foreground cannot monopolise. A window whose list was cut
 /// carries <c>"omitted": n</c>. Handles, process ids, classes and timings are left out; the model does not need them.
 /// </summary>
 public static class ScreenPacker
 {
+    /// <summary>Share of the element budget the foreground window may take before other windows get theirs.</summary>
+    private const double ForegroundShare = 0.6;
+
+    /// <summary>Elements every other window keeps (budget permitting) before the foreground gets the rest.</summary>
+    private const int LeadingElements = 25;
+
     private static readonly JsonSerializerOptions ElementOptions = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -34,26 +40,47 @@ public static class ScreenPacker
         var windows = model.Windows.OrderByDescending(w => w.IsForeground).ThenBy(w => w.Z).ToList();
         var elements = windows.Select(w => w.Elements.Select(e => JsonSerializer.Serialize(e, ElementOptions)).ToList()).ToList();
 
-        // Start from the skeleton (every window, no elements), then spend the remaining budget in priority order.
+        // Start from the skeleton (every window, no elements), then spend the remaining budget in three passes so a busy
+        // foreground window cannot starve the taskbar or a menu: the foreground up to a share of the budget, then the
+        // leading elements of every other window, then whatever is left in priority order. Each window keeps a prefix
+        // of its elements (tree order).
         var kept = windows.Select(_ => 0).ToArray();
         var used = Encoding.UTF8.GetByteCount(Write(model, windows, elements, kept));
+        var foregroundShare = used + (int)((budgetBytes - used) * ForegroundShare);
         for (var w = 0; w < windows.Count; w++)
         {
-            foreach (var json in elements[w])
+            var isForeground = windows[w].IsForeground;
+            Take(w, isForeground ? int.MaxValue : 0, isForeground ? foregroundShare : 0);
+        }
+
+        for (var w = 0; w < windows.Count; w++)
+        {
+            Take(w, LeadingElements, budgetBytes);
+        }
+
+        for (var w = 0; w < windows.Count; w++)
+        {
+            Take(w, int.MaxValue, budgetBytes);
+        }
+
+        var omitted = elements.Select((list, w) => list.Count - kept[w]).Sum();
+        return new PackedScreen(Write(model, windows, elements, kept), omitted);
+
+        void Take(int w, int upTo, int limit)
+        {
+            var list = elements[w];
+            while (kept[w] < Math.Min(upTo, list.Count))
             {
-                var cost = Encoding.UTF8.GetByteCount(json) + 1;
-                if (used + cost > budgetBytes)
+                var cost = Encoding.UTF8.GetByteCount(list[kept[w]]) + 1;
+                if (used + cost > limit)
                 {
-                    break;
+                    return;
                 }
 
                 used += cost;
                 kept[w]++;
             }
         }
-
-        var omitted = elements.Select((list, w) => list.Count - kept[w]).Sum();
-        return new PackedScreen(Write(model, windows, elements, kept), omitted);
     }
 
     private static string Write(ScreenModel model, List<WindowInfo> windows, List<List<string>> elements, int[] kept)

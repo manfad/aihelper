@@ -7,14 +7,16 @@
   <ItemGroup>
     <!-- The prompts are read from the docs themselves, so docs/PROMPTS.md and the code cannot drift. -->
     <EmbeddedResource Include="..\..\docs\PROMPTS.md" LogicalName="Pet.Reasoning.PROMPTS.md" Link="Prompts\PROMPTS.md" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\Pet.Common\Pet.Common.csproj" />
+    <!-- Replay scenarios travel with every app that references this project (scenarios\<name>\step-N.json). -->
+    <None Include="..\..\tests\scenarios\**\*.json" LinkBase="scenarios" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Anthropic" Version="13.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Pet.Common\Pet.Common.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,15 @@
+{
+  "status": "step",
+  "instruction": "Click Background.",
+  "why": "The Background page is where you pick a picture, a colour or a slideshow.",
+  "target": { "kind": "text", "element_id": null, "text": "Background", "point": null, "window_id": null, "confidence": 0.85 },
+  "action": "click",
+  "action_detail": null,
+  "expected": {
+    "description": "The Background page opens with recent images and a Browse photos button.",
+    "checks": [ { "type": "text_visible", "name": null, "control_type": null, "text": "Browse photos" } ]
+  },
+  "question": null,
+  "options": [],
+  "progress": { "done": 3, "estimated_total": 4 }
+}
