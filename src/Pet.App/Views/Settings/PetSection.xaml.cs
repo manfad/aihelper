@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Microsoft.Win32;
 using Pet.App.Animation;
 using Pet.Common.Settings;
@@ -39,6 +40,9 @@ public partial class PetSection : UserControl, ISettingsSection
 
     /// <inheritdoc />
     public string Applies => "Applies at once.";
+
+    /// <inheritdoc />
+    public Geometry Icon => SectionIcons.Pet;
 
     /// <inheritdoc />
     public void Refresh()

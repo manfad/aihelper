@@ -58,6 +58,9 @@ public partial class AppearanceSection : UserControl, ISettingsSection
     /// <inheritdoc />
     public string Applies => "Picking a theme applies at once. Edits show in the preview; Apply shows them in the app; Save keeps them.";
 
+    /// <inheritdoc />
+    public Geometry Icon => SectionIcons.Appearance;
+
     private ThemeController? Themes => _context.Themes;
 
     private bool IsDirty => _edited != _saved;

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Pet.Common.Reasoning;
 using Pet.Common.Settings;
 
@@ -23,6 +24,9 @@ public partial class AdvancedSection : UserControl, ISettingsSection
 
     /// <inheritdoc />
     public string Applies => "Scan limits apply to the next session; the screenshot size and the overlay at once.";
+
+    /// <inheritdoc />
+    public Geometry Icon => SectionIcons.Advanced;
 
     /// <inheritdoc />
     public void Refresh()

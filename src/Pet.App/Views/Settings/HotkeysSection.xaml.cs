@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Pet.App.ViewModels;
 using Pet.Common.Settings;
 
@@ -35,6 +36,9 @@ public partial class HotkeysSection : UserControl, ISettingsSection
 
     /// <inheritdoc />
     public string Applies => "Applies at once.";
+
+    /// <inheritdoc />
+    public Geometry Icon => SectionIcons.Hotkeys;
 
     /// <inheritdoc />
     public void Refresh()
