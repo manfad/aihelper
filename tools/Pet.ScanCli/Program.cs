@@ -10,25 +10,33 @@ using Pet.Perception.Ocr;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Uia;
 using Pet.Privacy;
+using Pet.Reasoning;
 
 namespace Pet.ScanCli;
 
 /// <summary>
 /// Runs the M1 perception pipeline once and writes a repeatable artifact: <c>model.json</c>, <c>frame.png</c>
-/// (after blackout) and <c>summary.txt</c> (one timing line) in the output folder. It captures the screen, so only
-/// run it when you mean to. See docs/TESTING.md.
+/// (after blackout) and <c>summary.txt</c> (one timing line) in the output folder; with <c>--redact</c> (M5) also
+/// <c>frame-redacted.png</c> and <c>model-redacted.json</c> after the full opt-in redaction. It captures the screen, so
+/// only run it when you mean to. <c>--privacy</c> prints the privacy state without capturing. See docs/TESTING.md.
 /// </summary>
 internal static class Program
 {
     private const string Usage =
         """
-        Usage: Pet.ScanCli (--screen | --window <title substring> | --region l,t,r,b) --out <folder> [--delay <seconds>]
+        Usage: Pet.ScanCli (--screen | --window <title substring> | --region l,t,r,b) --out <folder> [--delay <seconds>] [--redact]
+               Pet.ScanCli --privacy
 
           --screen            whole primary monitor (default when no scope is given)
           --window <text>     the top-most visible window whose title contains <text> (case-insensitive)
           --region l,t,r,b    a rectangle in physical pixels (right/bottom exclusive)
           --out <folder>      where model.json, frame.png and summary.txt are written (created if missing)
           --delay <seconds>   wait before scanning, e.g. to open a menu (Ctrl+C cancels)
+          --redact            also apply the full opt-in redaction (blurred edit boxes and e-mail / phone / card
+                              numbers, whatever the settings say) and write frame-redacted.png beside frame.png,
+                              plus model-redacted.json, so you can see what the blur does
+          --privacy           print the current privacy state (the same text as /privacy in the bubble) and exit;
+                              reads settings only: nothing is captured and no model is called
 
         The exclusion list from %LOCALAPPDATA%\aihelper\config.json (or the defaults) is applied and excluded
         windows are blacked out in frame.png. Your terminal window is part of the screen; use --delay and move it
@@ -43,6 +51,13 @@ internal static class Program
             Console.Error.WriteLine(error);
             Console.Error.WriteLine(Usage);
             return 2;
+        }
+
+        if (options.Privacy)
+        {
+            var current = new SettingsStore(SettingsStore.DefaultPath).Load();
+            Console.WriteLine(PrivacyReport.Describe(current, VisionModelRegistry.Create(current), new AuditLog(AuditLog.DefaultPath).Count()));
+            return 0;
         }
 
         var gate = new CaptureGate();
@@ -74,10 +89,21 @@ internal static class Program
             Directory.CreateDirectory(options.Out);
             await File.WriteAllTextAsync(Path.Combine(options.Out, "model.json"), ScreenModelJson.Serialize(observation.Model, indented: true));
             await File.WriteAllBytesAsync(Path.Combine(options.Out, "frame.png"), observation.Frame.Encode(ImageFormat.Png));
+            var written = "model.json, frame.png and summary.txt";
+            if (options.Redact)
+            {
+                // The full redaction after the blackout, exactly as before an upload (both kinds on), on the same frame.
+                var redacted = Redactor.Redact(observation.Frame, observation.Model, new RedactionOptions(EditControls: true, PiiText: true));
+                await File.WriteAllBytesAsync(Path.Combine(options.Out, "frame-redacted.png"), observation.Frame.Encode(ImageFormat.Png));
+                await File.WriteAllTextAsync(Path.Combine(options.Out, "model-redacted.json"), ScreenModelJson.Serialize(redacted.Model, indented: true));
+                summary += $"; redaction blurred {redacted.Blurred.Count} area(s)";
+                written = "model.json, frame.png, frame-redacted.png, model-redacted.json and summary.txt";
+            }
+
             await File.WriteAllTextAsync(Path.Combine(options.Out, "summary.txt"), summary + Environment.NewLine);
 
             Console.WriteLine(summary);
-            Console.WriteLine($"Wrote model.json, frame.png and summary.txt to {Path.GetFullPath(options.Out)}");
+            Console.WriteLine($"Wrote {written} to {Path.GetFullPath(options.Out)}");
             return 0;
         }
         catch (OperationCanceledException)
@@ -148,6 +174,12 @@ internal static class Program
                 case "--out":
                     options = options with { Out = Next() ?? string.Empty };
                     break;
+                case "--redact":
+                    options = options with { Redact = true };
+                    break;
+                case "--privacy":
+                    options = options with { Privacy = true };
+                    break;
                 case "--delay":
                     if (!int.TryParse(Next(), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
                     {
@@ -169,7 +201,7 @@ internal static class Program
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(options.Out))
+        if (string.IsNullOrWhiteSpace(options.Out) && !options.Privacy)
         {
             error = "--out <folder> is required.";
             return false;
@@ -208,5 +240,9 @@ internal static class Program
         public string Out { get; init; } = string.Empty;
 
         public TimeSpan Delay { get; init; }
+
+        public bool Redact { get; init; }
+
+        public bool Privacy { get; init; }
     }
 }

@@ -4,7 +4,7 @@ A Windows desktop pet that guides you through tasks on your actual screen. Click
 
 - Stack: .NET 8, C#, WPF, Windows UI Automation, vision-capable AI model behind a replaceable interface.
 - Plan and architecture: [docs/PLAN.md](docs/PLAN.md).
-- Privacy: the screen is captured only during an active guidance session, a visible indicator shows when capture is on, and nothing is stored to disk by default.
+- Privacy: the screen is captured only during an active guidance session and only after you consent (cloud providers), a visible indicator shows when capture is on, every upload is recorded in a local audit log, and nothing captured is stored to disk by default.
 
 ## Run it
 
@@ -19,16 +19,46 @@ notices, checks it and moves on to the next one (Done still works as a manual ov
 there). The pill at the top of the screen shows when the screen is being read, when the pet is only watching locally,
 and where frames go.
 
-- **With Claude (default):** set your Anthropic API key in the environment before starting the pet, for example
-  `setx ANTHROPIC_API_KEY "<your key>"` and open a new terminal (or set it for the session with
-  `$env:ANTHROPIC_API_KEY = "<your key>"` in PowerShell). The first session asks for consent before any screenshot is
-  sent. The model id is `"AnthropicModel"` in `%LOCALAPPDATA%\aihelper\config.json` (default `claude-opus-5-5`).
-- **Offline, no key:** set `"Provider": "Replay"` in `%LOCALAPPDATA%\aihelper\config.json`. The pet then replays the
-  hand-written `tests/scenarios/wallpaper-replay` steps (Start → Settings → Personalization → Background → pick a
-  picture) and verdicts against your live screen, so you can try the whole loop without a network.
+On first start a consent window explains what would be sent to the provider, when and where; nothing is captured
+until you agree (or pick a provider that keeps everything on your computer).
+
+### Choose a provider
+
+Open **Settings** (right-click the pet, the tray menu, or type `/settings` in the bubble) → **Provider**, pick one,
+fill in its fields and press **Apply**. Provider changes apply to the next session. **Test connection** sends one
+tiny text-only request (no screenshot) so you can check the setup.
+
+- **Claude (default):** paste your Anthropic API key and press **Save key**. It is stored encrypted (Windows DPAPI)
+  for your Windows user only and never shown again. Alternatively set the environment variable before starting the
+  pet, for example `setx ANTHROPIC_API_KEY "<your key>"` and open a new terminal; a saved key takes precedence. The
+  model id defaults to `claude-opus-5-5`. Calls use server-side refusal fallback.
+- **A local model (OpenAI-compatible):** run a vision model in a local server and point the pet at it; frames then
+  never leave your computer and no consent is needed (the pill reads "Local (<model>)").
+  - LM Studio: load a vision model, start the server (Developer tab), then endpoint `http://localhost:1234` and the
+    model id LM Studio shows (for example `qwen2.5-vl-7b-instruct`).
+  - Ollama: `ollama pull qwen2.5vl` (or another vision model), then endpoint `http://localhost:11434` and model id
+    `qwen2.5vl`.
+  - If the server rejects structured output, untick "Server supports JSON-schema output"; the schema is then
+    described in the prompt instead. A key is optional (Save key, or `OPENAI_API_KEY`).
+  - Any other OpenAI-compatible endpoint works too; it counts as a cloud destination and asks for consent first.
+- **Offline demo, no key:** pick **Replay**. The pet replays the hand-written `tests/scenarios/wallpaper-replay` steps
+  (Start → Settings → Personalization → Background → pick a picture) against your live screen.
+
+The same settings live in `%LOCALAPPDATA%\aihelper\config.json` (keys only as encrypted blobs), so
+`"Provider": "Replay"` there still works. `/privacy` in the bubble prints what is sent, where, and what is kept.
+
+### Trust and settings (M5)
+
+- **Privacy controls** (Settings → Privacy): consent review, the exclusion list, opt-in redaction (blur edit boxes and
+  e-mail / phone / card numbers before upload), debug-frame storage and the **audit log**
+  (`%LOCALAPPDATA%\aihelper\audit.jsonl`, one line per upload with sizes, never content). Password fields and
+  excluded apps pause the pet by themselves.
+- **Hotkeys** (Settings → Hotkeys): `Ctrl+Alt+P` show/hide and focus the input, `Ctrl+Alt+Space` pause/resume,
+  `Ctrl+Alt+Esc` stop; all re-assignable, conflicts reported.
+- **Pet** (Settings → Pet): size S / M / L, movement speed, preferred side, always-on-top, click-through.
 
 What is sent, when, and what is stored: [docs/PRIVACY.md](docs/PRIVACY.md). Prompts: [docs/PROMPTS.md](docs/PROMPTS.md).
-Testing (including the `tools/Pet.PlanCli` artifact): [docs/TESTING.md](docs/TESTING.md).
+Testing (including the M5 checklist and the `tools/Pet.PlanCli` artifact): [docs/TESTING.md](docs/TESTING.md).
 
 ## Resilience (M4)
 

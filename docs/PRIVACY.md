@@ -1,177 +1,189 @@
 # Privacy
 
-The full policy (first-run flow, provider switch with re-consent, audit log, redaction, DPAPI key storage) lands
-with M5; see `PLAN.md` section 7. This page describes what the code does today (M4).
+What the pet reads, when, where it goes, what is kept, and how you stay in control, as the code does it today (M5).
+The policy itself is `PLAN.md` section 7. `/privacy` in the chat bubble (or `Pet.ScanCli --privacy`) prints the
+current state of your own settings: provider, cloud or local, consent, storage, redaction, exclusions and hotkeys.
+
+## In one paragraph
+
+Nothing is read unless a guidance session is running or you trigger a one-shot scan. Screenshots leave the computer
+only while the pet **plans a step or checks it** (Planning, Locating, Verifying), only to the provider you chose, and
+only after you agreed in the consent window (cloud providers only). While it waits for you, it watches locally and
+nothing is sent. Excluded windows are blacked out first; optional redaction blurs edit boxes and e-mail / phone /
+card numbers. Nothing captured is stored unless you turn on "Save debug frames". Every upload adds one line (sizes,
+never content) to a local audit log. API keys are stored encrypted for your Windows user.
+
+## Consent (first run, provider switch)
+
+- On first start the **consent window** opens for the provider in use when it sends frames off the device. It says
+  what is captured (the scope's screenshot and the control list, with exclusions blacked out), when (only Planning /
+  Verifying frames leave; Waiting uses local sensors), where it goes (provider, cloud or local, endpoint), that
+  nothing is stored unless debug frames are on, how to pause (hotkey, pill, menu) and how to exclude windows. The text
+  is built from the provider's own description and your settings (`Pet.Privacy.ConsentNotice`).
+- **Allow** stores consent for that destination in `config.json` (`CloudConsent`, keyed by provider name plus its
+  configured endpoint, for example `Anthropic` or `api.example.com @ https://api.example.com/v1`).
+- **Not now** (or closing the window) stores no consent and leaves **no provider chosen** (`"Provider": ""`): the pet
+  says so and captures nothing until you pick one in Settings → Provider.
+- **Re-consent**: switching to a cloud provider or changing its endpoint asks again before anything is sent (the
+  shell rebuilds the provider when no session runs and opens the window if that destination has no consent). Starting
+  a task without consent opens the window first.
+- Replay and an OpenAI-compatible server on `localhost` / `127.0.0.1` / `::1` keep frames on the computer and need no
+  consent.
+- Belt and braces: `ConsentGatedVisionModel` wraps the provider; without consent its setup check fails (the engine
+  then captures nothing) and no call reaches the provider.
+- Settings → Privacy shows the consent state, **Review…** (the window again) and **Withdraw all consent**.
 
 ## When the screen is read
 
-Every screen capture and every UI Automation scan goes through one switch, `Pet.Privacy.CaptureGate`. The engine
+Every screen capture and every UI Automation read goes through one switch, `Pet.Privacy.CaptureGate`. The engine
 holds it in one of three modes, by session state:
 
-- **Open for the model** (destination "Cloud (Anthropic)" or "Local (Replay)") only while it is **Planning**,
-  **Locating** or **Verifying**: one observation per planned step, at most one rescan when the model named an element
-  that is not on screen, and, after you act, a short verification burst (a full observation at most every 300 ms for
-  at most 5 s, checked on the device). Frames from these observations go to the model only for a planning call and for
-  at most one verification call (see below).
-- **Open for local use only** (destination "Local (watching)") while it is **Waiting** for you: the light sensors
-  described in the next section. Switching between this mode and the model mode revokes every permit of the previous
-  mode, so a local sample can never be sent and a model observation never runs while waiting.
-- **Closed** in Moving, Clarifying, Confused, Paused and Idle (`CaptureGate.CloseSession`).
+- **Open for the model** (indicator "Reading screen · Cloud (Anthropic)", "· Local (llava)" …) only while it is
+  **Planning**, **Locating** or **Verifying**: one observation per planned step, at most one rescan when the model
+  named an element that is not on screen, and, after you act, a short verification burst (a full observation at most
+  every 300 ms for at most 5 s, checked on the device). Frames from these observations go to the model only for a
+  planning call, at most one clarifying call and at most one verification call per check (see below).
+- **Open for local use only** ("Watching · Local") while it is **Waiting** for you: the light sensors described in
+  the next section. Switching between this mode and the model mode revokes every permit of the previous mode.
+- **Closed** in Moving, Clarifying, Confused, Paused and Idle.
 
-A step is planned when you ask, after a step is verified, and when you press Done, Skip, Back or "It's not there" or
-answer a question.
-- A **one-shot scan you trigger** also holds a permit (`/scan` in the chat bubble, "Scan now (debug)" in the pet or
-  tray menu, or a run of `Pet.ScanCli` / `Pet.PlanCli`).
-- Capture and scan APIs (`IScreenCapture.Capture`, `IUiTreeScanner.ScanAsync`, `ScreenModelBuilder.BuildAsync`,
-  `ScreenReader.ReadAsync`, the engine's `IScreenObserver`) require a `CapturePermit`, and only the gate can create
-  one. They check it before touching the screen and between steps.
-- **Pause, Stop and Hide close the gate immediately**: every outstanding permit is revoked, which cancels a read in
-  flight (or the countdown of `/scan N`) and discards a frame that was being copied; the model call in flight is
-  cancelled too.
-- If the provider is not set up (for example no API key), the session does not start and nothing is captured.
+A one-shot scan you trigger (`/scan`, "Scan now (debug)", the scan hotkey, `Pet.ScanCli`, `Pet.PlanCli`) holds its own
+permit. Capture and scan APIs require a `CapturePermit`, and only the gate can create one. **Pause, Stop and Hide
+close the gate immediately**: outstanding permits are revoked, a read in flight is cancelled and its frame discarded,
+and the model call in flight is cancelled. If the provider is not set up (no key, no model id, no consent), the session
+does not start and nothing is captured.
 
 ## While the pet waits for you (Waiting)
 
-Between showing a step and noticing that you did it, only two local sensors run:
+Only local sensors run:
 
-- **WinEvent hooks** (foreground changed, window shown / destroyed / moved / minimized, menu opened / closed, dialog
-  opened). They report window handles, rectangles, titles and process names; titles of windows on the exclusion list
-  are dropped before the engine sees them. The hooks are installed while a session runs (and for the debug tools) and
-  removed on Pause, Stop and Hide.
-- **The change detector** (`Pet.Perception.Change.ChangeDetector`): every 300 ms it takes one grey-scale **64 × 36**
-  sample of the scope area (with GDI a single `StretchBlt`; with DXGI an average read from the duplicated desktop
-  image, never a full-resolution copy), hashes it and compares it with the previous reference. With DXGI it also gets
-  the rectangles Windows reports as changed (dirty and moved areas) and prefers those. Each sample is a capture and
-  needs a gate permit like any other, but it **never leaves the device and is never stored**: it is compared in memory
-  and dropped. It runs only in Waiting, and pauses after the 20-second nudge until the next window event.
-- When the target's window moves, the target's rectangle is looked up again by its element id (one UI Automation read
-  on the device, no screenshot, no model call). When the target scrolled away, one more UI Automation read finds its
-  scroll bar.
+- **WinEvent hooks** (foreground, window shown / destroyed / moved / minimized, menus, dialogs). They report handles,
+  rectangles, titles and process names; titles of excluded windows are dropped before the engine sees them.
+- **Focus events** (M5): an out-of-context focus hook, only while a session runs, for the password-field auto-pause.
+  On a focus change one UI Automation read asks whether the focused control is a password field (its value is never
+  read).
+- **The change detector**: every 300 ms one grey-scale 64 × 36 sample of the scope area, hashed and compared in memory,
+  never stored, never sent.
+- When the target's window moves, the target is looked up again by its element id (one UI Automation read, no
+  screenshot, no model call).
 
-The indicator says **"Watching · Local"** during this time. Pause, Stop and Hide stop the hooks and the detector in the
-same call: a sample being copied at that moment is discarded before it is hashed, and no queued event is processed.
+## Auto-pause (M5)
 
-## What you see while it happens
+The session pauses by itself, with a notice in the bubble, when:
 
-- The capture indicator pill is visible whenever a session exists and whenever a one-shot scan holds the gate.
-  Its text comes from the gate: "Reading screen · Cloud (Anthropic)" (or "· Local (Replay)") while the engine plans,
-  locates or verifies; "Watching · Local" while it waits for you with local sensors only; "Reading screen · Local
-  (debug scan)" during a debug scan; "Not reading · Cloud (Anthropic)" while it moves, asks or is confused; "Paused"
-  when paused. Clicking the pill pauses.
-- The guidance ring and arrow show the current step's target until the next step, Pause, Stop or Hide; they stay
-  while the step is being checked.
-- The debug overlay draws the last scan result on screen until the next scan, until "Debug overlay" is
-  unchecked, or until Pause / Stop / Hide.
+- **a password field has keyboard focus**: seen by the focus sensor, or in an observation's screen model (a focused
+  control flagged `IsPassword`), in which case that frame is dropped before it can reach the model;
+- **a window on the exclusion list comes to the foreground** ("Paused: an excluded app is in front");
+- the **secure desktop** (UAC prompt, lock screen) is up, as since M4: nothing is read, and the pet waits for the next
+  foreground change.
+
+Resume is manual (Resume, the pause hotkey, or the pill). If the password field still has focus, the next observation
+pauses again.
 
 ## What is read
 
-- One copy of the scope area of the primary monitor: the whole monitor, one picked window, or a drawn region. In window
-  scope, other windows lying on top of the picked window are blacked out of the crop. The copy comes from **DXGI
-  Desktop Duplication** when the GPU and session allow it, otherwise from GDI (`BitBlt`); only
-  `Pet.Perception.Capture.ScreenCaptures` chooses, and the session transcript records which one ran. Both obey the
-  same gate. A duplication keeps the last desktop image it acquired in memory (never on disk) while it lives; it is
-  released as soon as the gate is closed and no session runs (Idle, Paused, Hidden, after a debug scan). Frames from
-  DXGI never leave the device except the ones already described under "Model providers" below (the same JPEGs as
-  with GDI).
-- **Local OCR** (`Windows.Media.Ocr`, M4) reads the text of each observation's frame **after** the blackout, on the
-  device, with the OCR languages installed in Windows (no download, no network). The text names unlabelled controls,
-  finds a target by its label when UI Automation has none, and decides `text_present` checks. It is not sent to a
-  model as text (the model reads the screenshot itself), it is never put in transcripts (a check only says "read on
-  screen by OCR"), and it is written to disk only inside `model-*.json` while "Save debug frames" is on. Without an
-  OCR language pack it simply does not run.
-- **Edge density** (M4): a grid of how busy each 16 px cell of the frame looks (no pixels, no text), computed on the
-  device so the pet does not sit on text; dropped with the observation.
-- **Secure desktop**: while a UAC prompt or the lock screen is up, nothing is read: the reader checks the input
-  desktop first and refuses an all-black capture, and the pet waits for the next foreground change.
-- **Elevated windows** (running as administrator) are not read by UI Automation at all (this app is not elevated);
-  they appear in the screen model with their title and rectangle only, and in the frame like any other window.
-- UI Automation names, types, rectangles and states (toggled, selected) of controls in visible windows (foreground and
-  newly opened windows deeply, others shallowly). Password fields are flagged; their values are never read.
-- The text of edit boxes and combo boxes (at most 256 characters, never password fields), for the local
-  `value_equals` check only. It is kept in memory with the screen model and is **never serialized**: it is not sent to
-  the model, not written to debug files and not put in transcripts (a check result only says "holds the expected
-  value" or "a different value").
-- WinEvent hooks and change-detection samples, as described above. The hooks are installed only while a session
-  runs, during a debug scan, or while the debug overlay is visible, and removed on Pause / Stop / Hide.
+- One copy of the scope area of the primary monitor (whole monitor, a picked window, or a drawn region), from DXGI
+  Desktop Duplication or GDI. In window scope, windows on top of the picked one are blacked out of the crop. The
+  duplication's last image is held in memory only and released when no session runs.
+- **Local OCR** (`Windows.Media.Ocr`) reads the frame after the blackout, on the device. It names unlabelled controls,
+  finds targets by label, decides `text_present` checks and (M5, opt-in) finds personal data to blur. It is never sent
+  as text and never put in transcripts.
+- UI Automation names, types, rectangles and states of controls. Password fields are flagged; their values are never
+  read. Edit-box values (at most 256 characters) are kept in memory for the local `value_equals` check only and are
+  never serialized; with edit redaction on they are dropped from the model as well, except the box a "type" step asks
+  you to type into.
+- Elevated windows are not read by UI Automation; they appear with title and rectangle only.
 
-## Model providers: what leaves the machine
+## Redaction (opt-in, M5)
 
-The provider is chosen with `"Provider"` in `%LOCALAPPDATA%\aihelper\config.json` (`Anthropic` by default, or
-`Replay`). Only `src/Pet.Reasoning/VisionModelRegistry.cs` knows the list.
+Settings → Privacy has two toggles, off by default:
 
-- **Anthropic (cloud).** For each planned step, one request goes to the Anthropic Messages API with:
-  - one JPEG of the scoped area after blackout (long edge at most 1568 px, quality 80),
-  - the filtered element list (foreground window first, cut to about 12 KB), the task you typed, the completed
-    steps, your answers to the pet's questions, any "It's not there" note, the scope label and your UI locale,
-  - the fixed system prompt from `docs/PROMPTS.md`.
-  A reply that does not fit the step format triggers one repair request with the same content.
-- **Anthropic, verification (M3).** After you act, the engine first checks the step on the device (the expected
-  checks against a fresh screen model). Only if those checks fail or cannot decide **and** the screen differs from
-  the one the step was shown on does it send one verification request: one JPEG of the scoped area after blackout,
-  the filtered element list, the task, the completed steps, the step being verified, what made it look (for example
-  "menu opened"), the scope label and your locale, with the fixed verify prompt from `docs/PROMPTS.md`. At most three
-  per step, and only one for a change seen in pixels alone; text you type while a step is shown is sent with a
-  verification request as its trigger. Pressing Done never sends a verification request (it plans the next step).
-  **Dialog close-up (M4):** when that verification was triggered by a dialog opening and the dialog is on screen,
-  the JPEG is a close-up of the dialog window instead of the whole scoped area (same blackout, at most twice the
-  full screenshot's scale and never above the screen's resolution); everything else in the request is the same.
-- **Anthropic, clarifying (M4).** When the pet is not sure which control a step means (several equal candidates, or a
-  confidence below 0.6), it sends at most one clarifying request per step before asking you: the same full JPEG as
-  the planning call, a second JPEG that is a close-up of the area around the candidates (taken from the screen at
-  that moment, blacked out like any frame, at most twice the full screenshot's scale), the filtered element list,
-  the task, the step's instruction and the candidates' names and rectangles, with the fixed clarify prompt from
-  `docs/PROMPTS.md`. If the call fails or the model is unsure, you get the candidate chips as before.
-- Nothing else is sent: no telemetry, no other endpoint. OCR text, edge-density grids and change-detection samples
-  (including DXGI's dirty rectangles) never leave the device. The API key comes from the `ANTHROPIC_API_KEY` environment variable
-  (M5 moves it to DPAPI storage) and is never logged or written anywhere by the app.
-- **Consent.** Before the first session with a provider that sends data off the device, the bubble says
-  "Screenshots of your screen will be sent to Anthropic while a session is active. Nothing is stored. Continue?".
-  Continue stores `CloudConsent.Anthropic = true` in `config.json`; Cancel captures and sends nothing. Remove that
-  entry to be asked again.
-- **Replay (local).** Replays hand-written steps and verdicts from `scenarios/<name>/step-<N>.json` and
-  `verify-<N>.json` next to the app. The screen is
-  still observed (to resolve targets), but nothing leaves the machine and no consent is needed.
-- What the provider does with requests is governed by the provider's own terms; the app does not store them.
+- **Blur edit boxes**: every `Edit` control (and password field) in the screen model is blurred in the frame, except
+  the target of the current step when its action is `type` (so the step can be checked).
+- **Blur e-mail, phone and card numbers**: OCR lines are matched for e-mail addresses, phone numbers (7–15 digits with
+  the usual separators) and card numbers (13–19 digits, spaces or dashes allowed); the matching words are blurred. It
+  errs on the side of blurring (a date with dashes may count as a phone number).
+
+Redaction runs on the frame **after the exclusion blackout and before any provider sees it**, for every observation
+(close-ups reuse the areas blurred in the last full observation). Blurring shrinks and smooths the area so text cannot
+be read while the box stays recognisable. The screen model handed on drops edit values and replaces blurred OCR words
+with `[redacted]`, so nothing blurred survives in a saved model either. The debug scan and `Pet.PlanCli` apply the same
+toggles; `Pet.ScanCli --redact` writes `frame-redacted.png` beside `frame.png` so you can see what it does.
+
+## What leaves the machine, per provider
+
+The provider is chosen in Settings → Provider (`"Provider"` in `config.json`). Only
+`src/Pet.Reasoning/VisionModelRegistry.cs` knows the list. A provider change applies to the next session.
+
+- **Anthropic (cloud).** Per planned step one request to the Anthropic Messages API (beta path, with server-side
+  refusal fallback: if the model declines for policy reasons, a fallback model answers within the same call) with one
+  JPEG of the scope after blackout and redaction (long edge at most 1568 px, configurable down to 512, quality 80), the
+  filtered element list (about 12 KB), the task, completed steps, your answers and notes, the scope label, your locale
+  and the fixed prompt from `docs/PROMPTS.md`. A reply that does not fit the format gets one repair request with the
+  same content. Verification (only when the on-device checks cannot decide and the screen changed) and clarifying
+  requests carry the same kinds of content, plus a close-up JPEG (a dialog, or the area around candidate controls),
+  blacked out and redacted like any frame. Endpoint: the SDK default, or the one you set.
+- **OpenAI-compatible.** The same content as one `POST {endpoint}/v1/chat/completions` request per call (the image as
+  a data URL). With a `localhost` / `127.0.0.1` / `::1` endpoint (LM Studio, Ollama) the request goes to a server on
+  this computer and **nothing leaves the device**; any other endpoint is a cloud destination and needs consent for that
+  endpoint.
+- **Replay (local).** Replays canned steps from `scenarios/<name>`. The screen is still observed (to resolve targets)
+  but nothing leaves the machine.
+- **Test connection** in Settings sends one tiny text-only request ("Reply with the word OK.", no screenshot, no screen
+  model) to the provider, only when you press it. It is not audited (it carries no frame).
+- Nothing else is sent: no telemetry, no other endpoint. OCR text, edge-density grids, change-detection samples and
+  focus checks never leave the device. What a provider does with requests is governed by its own terms.
+
+## Audit log (M5)
+
+`%LOCALAPPDATA%\aihelper\audit.jsonl`, always on, one JSON line per provider call that carried a frame, written by
+`AuditingVisionModel` right where the request leaves for whichever provider is in use:
+
+```json
+{"t":"2026-10-24T09:44:04Z","provider":"Anthropic","offDevice":true,"model":"claude-opus-5-5","purpose":"plan","scope":"screen","images":1,"imageBytes":183402,"elementBytes":9120,"redacted":false,"requests":1,"outcome":"ok"}
+```
+
+Fields: time, provider, whether it left the device, endpoint (when you set one), the model that actually answered
+(a fallback model when one took over, with `"fallback": true`), purpose (`plan`, `verify`, `clarify`), scope kind
+(`screen`, `window`, `region`; never a title), image count and bytes, packed element-list bytes, whether redaction ran,
+how many HTTP requests carried the frame (a repair or retry sends it again) and how it ended (`ok`, `cancelled`, an
+error kind). Failed calls are logged too, because the frame may have left before the error. **Never content, never
+titles, never keys.** "Open audit log" is in the pet menu and Settings → Privacy; clearing it asks first.
+`Pet.PlanCli` and live `Pet.EvalCli` runs write to it as well.
+
+## API keys (M5)
+
+- Keys typed in Settings → Provider are stored only as **DPAPI blobs** (`ProtectedData`, current Windows user, with an
+  app-specific entropy) in `config.json` (`AnthropicApiKeyProtected`, `OpenAiApiKeyProtected`). Only your Windows
+  account on this computer can decrypt them. `Pet.Privacy.SecretStore` is the only code that knows DPAPI.
+- Precedence: the stored key when present, otherwise the environment variable (`ANTHROPIC_API_KEY`,
+  `OPENAI_API_KEY`).
+- Keys are never logged, never written to transcripts, debug files or the audit log, and never shown again: the
+  settings page shows only where the key comes from and its last four characters. The key box is emptied after Save.
 
 ## Exclusions and blackout
 
-- The exclusion list (`Exclusions` in `config.json`) holds process-name and window-title patterns. Defaults:
-  processes `1Password`, `Bitwarden`, `KeePass`, `LastPass`, `Dashlane`, `Signal`; titles containing
-  `password`, `bank`, `wallet`. A pattern without `*`/`?` matches as a case-insensitive substring; with them it is
-  a case-insensitive glob. A settings editor arrives in M5; until then edit `config.json`.
-- Excluded windows are **never walked by UI Automation**, are dropped from the screen model (including the
-  foreground summary), and their rectangles are **painted black in the frame before anything else sees it** —
-  including the JPEG sent to a model.
-- The pet's own windows (pet, bubble, indicator, debug overlay, guidance ring) are excluded from capture by the OS
-  (`WDA_EXCLUDEFROMCAPTURE`) and skipped by the scanner; belt-and-braces, the pet, bubble and indicator rectangles
-  are blacked out of the frame as well.
+- The exclusion list (Settings → Privacy, or `Exclusions` in `config.json`) holds process-name and window-title
+  patterns. Suggested defaults: processes `1Password`, `Bitwarden`, `KeePass`, `LastPass`, `Dashlane`, `Signal`;
+  titles containing `password`, `bank`, `wallet`. Without `*`/`?` a pattern is a case-insensitive substring; with them
+  a case-insensitive glob.
+- Excluded windows are never walked by UI Automation, are dropped from the screen model, are **painted black in the
+  frame before anything else sees it**, and (M5) pause the session when they come to the foreground.
+- The pet's own windows (pet, bubble, indicator, overlays, consent and settings windows) are excluded from capture by
+  the OS (`WDA_EXCLUDEFROMCAPTURE`); the pet, bubble and indicator are also blacked out of the frame.
 
 ## Storage
 
-- Frames and screen models live in memory and are disposed as soon as the step is planned or the scan is
-  summarised.
-- **Nothing touches disk by default.** "Save debug frames" (off by default, persisted) writes, to
-  `%LOCALAPPDATA%\aihelper\frames\`:
-  - for each debug scan: the blacked-out `frame-<timestamp>.png` and `model-<timestamp>.json`;
-  - for each planned step and each model verification of a session: `frame-<timestamp>.jpg` (the exact JPEG the
-    model saw), `model-<timestamp>.json`, `request-<timestamp>.json` (the packed text context; no image bytes, no key)
-    and `response-<timestamp>.json` (verification files end in `-verify`). Since M4 the `model-*.json` files also hold
-    the lines local OCR read (`"ocr"`); close-up JPEGs (clarifying, dialogs) are not saved.
-  While it is on, the menu offers "Open frames folder" and "Delete all frames" (which removes all of these).
-- The same toggle writes a **session transcript** per session to `%LOCALAPPDATA%\aihelper\sessions\<timestamp>.jsonl`
-  ("Open sessions folder" in the menu): state changes, window events (handles, titles except excluded windows,
-  process names), check results, model outcomes and explanations, step instructions, the task text, timings and
-  rectangles, and (M4) the capture backend in use, close-up rectangles, scope questions and the elevated-window note.
-  No images, no key, no edit-box values, no OCR text. "Delete all frames" does not remove transcripts; delete the
-  folder's files by hand.
-- `Pet.ScanCli` writes `model.json`, `frame.png` and `summary.txt`, and `Pet.PlanCli` writes `request.json`,
-  `response.json`, `resolved.json`, `model.json` and `frame.jpg` (with `--verify`: `verify.json`, `model.json`,
-  `frame.jpg` and, with `--model`, `verify-request.json`), only to the folder you pass with `--out` (default under
-  the git-ignored `frames\`).
-- `Pet.EvalCli` reads scenario files and writes `eval-report.json` and `eval-summary.md` to `--out`; it captures
-  nothing. `Pet.EvalCli record` copies debug recordings (screen models with window titles and OCR text, the model's
-  answers and, only with `--frames`, the real frames) into a scenario folder you name: review it before sharing, and
-  never commit real frames.
-- `%LOCALAPPDATA%\aihelper\config.json` holds the pet position, click-through, the exclusion list, the debug-frames
-  toggle, the provider, the Anthropic model id, the replay scenario and the per-provider cloud consent. The scope
-  is never persisted. No API key is stored in it.
+- Frames and screen models live in memory and are disposed as soon as they have been used.
+- **Nothing captured touches disk by default.** "Save debug frames" (Settings → Privacy or the pet menu, off by
+  default) writes debug scans, each model exchange of a session (the exact JPEG the model saw, the screen model, the
+  packed request text without image bytes or key, the response) to `%LOCALAPPDATA%\aihelper\frames\`, and a session
+  transcript per session to `%LOCALAPPDATA%\aihelper\sessions\` (states, events, checks, outcomes, timings; no images,
+  no key, no edit values, no OCR text). With redaction on, saved frames and models are the redacted ones.
+- "Delete all frames…" (always in the pet menu and in Settings) deletes every saved frame, then asks separately
+  whether to delete the session transcripts and whether to clear the audit log.
+- `Pet.ScanCli`, `Pet.PlanCli` and `Pet.EvalCli` write only to the folder you pass with `--out` (EvalCli also writes
+  `audit.jsonl` there, one line per replayed call).
+- `config.json` holds the pet position and look, hotkeys, the exclusion list, redaction and storage toggles, the
+  provider with its endpoints, models and **protected** keys, consent per destination, scan limits and image size.
+  The scope is never persisted.

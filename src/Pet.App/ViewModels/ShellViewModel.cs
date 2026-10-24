@@ -148,6 +148,15 @@ public sealed partial class ShellViewModel : ObservableObject
             return;
         }
 
+        if (text.Equals("/privacy", StringComparison.OrdinalIgnoreCase))
+        {
+            // The same text as Pet.ScanCli --privacy.
+            Input = string.Empty;
+            LastAsk = text;
+            Reply = Pet.Privacy.PrivacyReport.Describe(_settings.Current, _engine.Model, _audit.Count);
+            return;
+        }
+
         if (TryParseScanCommand(text, out var delay))
         {
             LastAsk = text;

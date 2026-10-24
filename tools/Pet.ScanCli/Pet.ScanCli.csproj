@@ -12,6 +12,8 @@
     <ProjectReference Include="..\..\src\Pet.Common\Pet.Common.csproj" />
     <ProjectReference Include="..\..\src\Pet.Perception\Pet.Perception.csproj" />
     <ProjectReference Include="..\..\src\Pet.Privacy\Pet.Privacy.csproj" />
+    <!-- The provider description for the privacy report (no model is ever called). -->
+    <ProjectReference Include="..\..\src\Pet.Reasoning\Pet.Reasoning.csproj" />
   </ItemGroup>
 
 </Project>

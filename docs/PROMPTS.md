@@ -215,3 +215,15 @@ The second image is a close-up of the screen area {{crop_area}}, where the candi
 ```prompt:clarify-no-crop-note
 There is no close-up this time; use the screenshot and the rectangles.
 ```
+
+## Schema in the prompt (OpenAI-compatible servers without structured output)
+
+When a server does not accept `response_format: json_schema` (the "Server supports JSON-schema output" setting is
+off), the OpenAI-compatible provider appends this block to the system prompt of every call, with the call's schema
+(step, verify or clarify) as `{{schema}}`. The reply then goes through the usual parser and repair turn. With
+structured output on, and for Anthropic, it is not sent.
+
+```prompt:schema-in-prompt
+Answer with one JSON object only (no prose, no code fences) that matches this JSON schema:
+{{schema}}
+```

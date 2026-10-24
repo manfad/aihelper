@@ -209,7 +209,7 @@ public sealed class OpenAiCompatibleVisionModel : IVisionModel, IConnectionTest
 
         var systemText = _options.SupportsJsonSchema
             ? system
-            : $"{system}\n\nAnswer with one JSON object only (no prose, no code fences) that matches this JSON schema:\n{schemaJson}";
+            : system + "\n\n" + Prompts.Fill(Prompts.SchemaInPrompt, new Dictionary<string, string> { ["schema"] = schemaJson });
         var body = new JsonObject
         {
             ["model"] = _options.Model,
