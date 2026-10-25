@@ -46,7 +46,7 @@ internal static class Program
           --verify <file>     a step JSON (for example a response.json or a scenario step): observe once and evaluate
                               its expected checks deterministically; nothing leaves the machine without --model
           --model             also ask the provider to verify the step (VerifyAsync) from that observation
-          --trigger <text>    what made the pet look, passed to the model (default: user pressed Done)
+          --trigger <text>    what made the pet look, passed to the model (default: user pressed Done)
           --actions           tell the model actions are enabled, so a step may carry a proposal (printed, never run)
 
         Keys: the one stored (encrypted) from the settings window, else ANTHROPIC_API_KEY / OPENAI_API_KEY.
