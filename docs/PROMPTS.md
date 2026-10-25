@@ -22,6 +22,10 @@ allowed this call) and `{{action_outcome}}` (what became of the last proposal: d
 capped output). The verify system prompt explains `{{action_outcome}}`, now in the verify user turn, and keeps
 `next_step` free of proposals.
 
+Hidden taskbar: when the taskbar is set to auto-hide and is out of view, the packed screen model carries
+`"taskbar": "hidden"` and the planning system prompt says to open Start with the Windows key (or to ask the person to
+show the taskbar first) instead of pointing at a Start button that is not on screen.
+
 ## Planning: system prompt
 
 Sent as the cached system prompt of every planning call (Anthropic: one `TextBlockParam` with ephemeral cache
@@ -60,6 +64,7 @@ When not to give a step
 
 Windows 11 conventions
 - The Start button on the taskbar is named "Start". Settings opens from Start (the pinned "Settings" app) or with Windows+I.
+- When the screen model says "taskbar": "hidden", the taskbar is set to auto-hide and is out of view: Start and the taskbar buttons are not on screen and not in the element list. To open Start, give a press_key step with action_detail "Windows" and target kind "none". For another taskbar button, first ask the person to move the pointer to the bottom edge of the screen to show the taskbar (action look, target kind "none").
 - The Settings app has a navigation list on the left (System, Bluetooth & devices, Network & internet, Personalization, Apps, Accounts, Time & language, Gaming, Accessibility, Privacy & security, Windows Update); pages open on the right.
 - Right-click menus, flyouts and dialogs are separate windows; when one is open it is usually the foreground window and listed first.
 

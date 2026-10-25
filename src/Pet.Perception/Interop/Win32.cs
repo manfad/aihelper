@@ -227,6 +227,13 @@ internal static class Win32
         }
     }
 
+    /// <summary>True when the taskbar is set to hide automatically (it slides out of view until the pointer reaches it).</summary>
+    public static bool IsTaskbarAutoHide()
+    {
+        var data = new AppBarData { Size = (uint)Marshal.SizeOf<AppBarData>() };
+        return (SHAppBarMessage(AbmGetState, ref data) & AbsAutoHide) != 0;
+    }
+
     /// <summary>The primary monitor: bounds, work area and effective DPI.</summary>
     public static MonitorInfo PrimaryMonitor()
     {
@@ -240,5 +247,23 @@ internal static class Win32
             PixelRect.FromEdges(info.rcMonitor.left, info.rcMonitor.top, info.rcMonitor.right, info.rcMonitor.bottom),
             PixelRect.FromEdges(info.rcWork.left, info.rcWork.top, info.rcWork.right, info.rcWork.bottom),
             dpi);
+    }
+
+    // SHAppBarMessage by hand: CsWin32 generates APPBARDATA only for a fixed CPU architecture, and this project is AnyCPU.
+    private const uint AbmGetState = 0x4;
+    private const nuint AbsAutoHide = 0x1;
+
+    [DllImport("shell32.dll")]
+    private static extern nuint SHAppBarMessage(uint message, ref AppBarData data);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AppBarData
+    {
+        public uint Size;
+        public nint Window;
+        public uint CallbackMessage;
+        public uint Edge;
+        public RECT Rect;
+        public nint Param;
     }
 }

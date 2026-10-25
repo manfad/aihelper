@@ -98,6 +98,12 @@ public static class ScreenPacker
                 writer.WriteString("foreground", foreground.Title);
             }
 
+            if (model.TaskbarHidden)
+            {
+                // Auto-hide: Start and the taskbar buttons are off screen (the prompt says how to reach them).
+                writer.WriteString("taskbar", "hidden");
+            }
+
             writer.WriteStartArray("windows");
             for (var w = 0; w < windows.Count; w++)
             {
