@@ -215,8 +215,12 @@ internal sealed class PetShell : IDisposable
         // The engine starts and stops its sensors; the hooks follow (they may also serve the debug tools).
         _screenEvents.ActiveChanged += (_, _) => Sync();
 
-        // Guidance: the ring follows the engine's step; the pet goes home when a session ends.
-        _guidanceOverlay.Changed += (_, _) => Sync();
+        // Guidance: the ring follows the engine's step (the bubble moves off it); the pet goes home when a session ends.
+        _guidanceOverlay.Changed += (_, _) =>
+        {
+            Sync();
+            _bubblePlacement.Refresh();
+        };
         _engine.StepReady += (_, e) => ShowTarget(e.Target, withArrow: true);
 
         // An offered action needs a decision on the card: show the bubble (without taking focus from the user's app).
@@ -596,6 +600,7 @@ internal sealed class PetShell : IDisposable
 
         var dpi = NativeWindow.MonitorAt(ScreenGeometry.Centre(rect)).Dpi;
         _guidanceOverlay.Show(rect, withArrow ? _mover.HandAnchor() : null, dpi);
+        _bubblePlacement.Refresh();
     }
 
     /// <summary>Dropping the pet remembers the spot; during a step it also drops the pointing pose (the ring stays).</summary>
@@ -655,7 +660,9 @@ internal sealed class PetShell : IDisposable
         var petHwnd = NativeWindow.HandleOf(_pet);
         var monitor = NativeWindow.MonitorOf(petHwnd);
         var gap = ScreenGeometry.ToPixels(BubbleGapDips, monitor.Dpi);
-        return ScreenGeometry.PlaceBeside(NativeWindow.GetRect(petHwnd), size, monitor.WorkArea, gap);
+        // During a step the bubble takes a side of the pet that leaves the ringed target (and its glow) visible.
+        var ring = _guidanceOverlay.Target is { } target ? ScreenGeometry.Inflate(target, gap * 2) : (PixelRect?)null;
+        return ScreenGeometry.PlaceBeside(NativeWindow.GetRect(petHwnd), size, monitor.WorkArea, gap, ring);
     }
 
     private PixelPoint PlaceIndicator(PixelSize size)

@@ -88,10 +88,11 @@ public static class ScreenGeometry
     /// <summary>
     /// Places a rectangle of <paramref name="size"/> beside <paramref name="anchor"/>, trying right, left,
     /// above and below in that order and taking the first that, once clamped into <paramref name="area"/>,
-    /// does not cover the anchor. Side placements align to the anchor's bottom edge, stacked placements to
-    /// its right edge. The result is always inside the area, even when no side fits.
+    /// covers neither the anchor nor <paramref name="keepClear"/> (the ringed target the bubble must not hide); when no
+    /// side manages both, the first that does not cover the anchor. Side placements align to the anchor's bottom edge,
+    /// stacked placements to its right edge. The result is always inside the area, even when no side fits.
     /// </summary>
-    public static PixelPoint PlaceBeside(PixelRect anchor, PixelSize size, PixelRect area, int gap)
+    public static PixelPoint PlaceBeside(PixelRect anchor, PixelSize size, PixelRect area, int gap, PixelRect? keepClear = null)
     {
         var sideY = anchor.Bottom - size.Height;
         var stackX = anchor.Right - size.Width;
@@ -102,6 +103,19 @@ public static class ScreenGeometry
             new(stackX, anchor.Top - gap - size.Height),
             new(stackX, anchor.Bottom + gap),
         ];
+
+        if (keepClear is { } clear)
+        {
+            foreach (var candidate in candidates)
+            {
+                var clamped = ClampInto(PixelRect.At(candidate, size), area);
+                var placed = PixelRect.At(clamped, size);
+                if (!placed.Intersects(anchor) && !placed.Intersects(clear))
+                {
+                    return clamped;
+                }
+            }
+        }
 
         foreach (var candidate in candidates)
         {
