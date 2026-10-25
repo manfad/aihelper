@@ -1,0 +1,6 @@
+# Text files are stored with LF and checked out with CRLF (matches .editorconfig),
+# whatever core.autocrlf says, so Git for Windows and WSL Git agree.
+* text=auto eol=crlf
+
+*.png binary
+*.ico binary
