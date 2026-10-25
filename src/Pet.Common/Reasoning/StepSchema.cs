@@ -4,8 +4,10 @@ namespace Pet.Common.Reasoning;
 
 /// <summary>
 /// JSON schema of <see cref="StepResponse"/> (with its optional <see cref="ActionProposal"/>) for structured output.
-/// Every property is required and optional values are nullable, so a constrained decoder always emits the full
-/// contract. Enum lists come from <see cref="WireEnum{T}"/>, so the schema, the parser and the records share one
+/// Every property is required, so a constrained decoder always emits the full contract. An optional text is a plain
+/// string, empty when absent; only objects, <c>invoke_kind</c> and <c>value</c> (where an empty string is a real value)
+/// are nullable. The API allows at most 16 union-typed parameters per request (<see cref="VerifySchema"/> embeds this
+/// schema, so it counts this one's plus its own), and every <c>anyOf</c> with null is one. Enum lists come from <see cref="WireEnum{T}"/>, so the schema, the parser and the records share one
 /// spelling. Range rules (confidence 0–1, point inside 0–1) and the per-kind rules of a proposal are not expressible in
 /// the structured-output subset; <c>ResponseParser</c> enforces them.
 /// </summary>
@@ -38,15 +40,15 @@ public static class StepSchema
               "properties": {
                 "status": { "type": "string", "enum": {{status}} },
                 "instruction": { "type": "string" },
-                "why": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
+                "why": { "type": "string" },
                 "target": {
                   "type": "object",
                   "additionalProperties": false,
                   "required": ["kind", "element_id", "text", "point", "window_id", "confidence"],
                   "properties": {
                     "kind": { "type": "string", "enum": {{kind}} },
-                    "element_id": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
-                    "text": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
+                    "element_id": { "type": "string" },
+                    "text": { "type": "string" },
                     "point": {
                       "anyOf": [
                         {
@@ -58,14 +60,14 @@ public static class StepSchema
                         { "type": "null" }
                       ]
                     },
-                    "window_id": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
+                    "window_id": { "type": "string" },
                     "confidence": { "type": "number" }
                   }
                 },
                 "action": { "type": "string", "enum": {{action}} },
-                "action_detail": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
+                "action_detail": { "type": "string" },
                 "expected": {{expected}},
-                "question": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
+                "question": { "type": "string" },
                 "options": { "type": "array", "items": { "type": "string" } },
                 "progress": {
                   "anyOf": [
@@ -86,8 +88,8 @@ public static class StepSchema
                       "required": ["kind", "command", "working_directory", "needs_elevation", "why", "expected", "risk", "invoke_kind", "value"],
                       "properties": {
                         "kind": { "type": "string", "enum": {{actionKind}} },
-                        "command": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
-                        "working_directory": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
+                        "command": { "type": "string" },
+                        "working_directory": { "type": "string" },
                         "needs_elevation": { "type": "boolean" },
                         "why": { "type": "string" },
                         "expected": {{expected}},
@@ -123,9 +125,9 @@ public static class StepSchema
                     "required": ["type", "name", "control_type", "text"],
                     "properties": {
                       "type": { "type": "string", "enum": {{checks}} },
-                      "name": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
-                      "control_type": { "anyOf": [ { "type": "string" }, { "type": "null" } ] },
-                      "text": { "anyOf": [ { "type": "string" }, { "type": "null" } ] }
+                      "name": { "type": "string" },
+                      "control_type": { "type": "string" },
+                      "text": { "type": "string" }
                     }
                   }
                 }

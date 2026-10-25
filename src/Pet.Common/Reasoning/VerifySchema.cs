@@ -4,7 +4,7 @@ namespace Pet.Common.Reasoning;
 
 /// <summary>
 /// JSON schema of <see cref="VerifyResponse"/> for structured output, in the style of <see cref="StepSchema"/>: every
-/// property required, optional values nullable through <c>anyOf</c> with null. <c>next_step</c> is the full step schema
+/// property required, optional texts empty and optional objects nullable. <c>next_step</c> is the full step schema
 /// (or null); <c>ResponseParser</c> enforces that it is present for off_route and error_dialog.
 /// </summary>
 public static class VerifySchema
