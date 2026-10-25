@@ -1,3 +1,4 @@
+using Pet.App.Chat;
 using Pet.App.Music;
 using Pet.Common.Perception;
 
@@ -91,6 +92,7 @@ public interface IConsentPrompt
 /// <param name="Consent">The consent window.</param>
 /// <param name="Audit">The audit log.</param>
 /// <param name="Music">The music player (<c>/play</c>).</param>
+/// <param name="Chat">Text chat with the provider in use.</param>
 public sealed record ShellServices(
     IScopePicker ScopePicker,
     IDebugScan DebugScan,
@@ -98,4 +100,5 @@ public sealed record ShellServices(
     ISessionTranscripts Sessions,
     IConsentPrompt Consent,
     IAuditFile Audit,
-    MusicPlayer Music);
+    MusicPlayer Music,
+    ChatService Chat);

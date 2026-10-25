@@ -1,0 +1,93 @@
+<UserControl x:Class="Pet.App.Views.Controls.ChatCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Pet.App.Views.Controls"
+             Focusable="False">
+    <!-- The chat card, composed beside the step card. DataContext: ChatCardViewModel. The person's lines sit right in a
+         tinted bubble; the pet's lines sit left as selectable text with Copy beside them (a sibling, never inside the text).
+         New chat sits in the card's header row. Every colour, size and radius is a theme resource. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+    </UserControl.Resources>
+
+    <DockPanel Margin="0,4,0,0" Visibility="{Binding IsVisible, Converter={StaticResource VisibleWhenTrue}}">
+        <DockPanel DockPanel.Dock="Top" LastChildFill="False">
+            <Button DockPanel.Dock="Right"
+                    Style="{StaticResource QuietButton}"
+                    Content="New chat"
+                    ToolTip="Forget this conversation and start a new one (/new)"
+                    AutomationProperties.Name="New chat"
+                    Command="{Binding NewChatCommand}" />
+        </DockPanel>
+
+        <TextBlock DockPanel.Dock="Bottom"
+                   Margin="0,6,0,0"
+                   FontSize="{DynamicResource ThemeFontSizeSmall}"
+                   Foreground="{DynamicResource MutedInkBrush}"
+                   Text="Thinking…"
+                   Visibility="{Binding IsThinking, Converter={StaticResource VisibleWhenTrue}}" />
+
+        <ScrollViewer x:Name="Scroller"
+                      MaxHeight="340"
+                      Focusable="False"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="LinesList" Focusable="False" ItemsSource="{Binding Lines}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,6,0,0">
+                            <!-- The person: right, tinted. -->
+                            <Border HorizontalAlignment="Right"
+                                    MaxWidth="240"
+                                    Padding="10,6"
+                                    CornerRadius="{DynamicResource ThemeControlCornerRadius}"
+                                    Background="{DynamicResource AccentSoftBrush}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPet}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkBrush}" Text="{Binding Text}" />
+                            </Border>
+
+                            <!-- The pet: left, selectable, Copy beside it. -->
+                            <DockPanel>
+                                <DockPanel.Style>
+                                    <Style TargetType="DockPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPet}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DockPanel.Style>
+                                <Button DockPanel.Dock="Right"
+                                        Margin="4,0,0,0"
+                                        VerticalAlignment="Top"
+                                        Style="{StaticResource IconButton}"
+                                        Content="{x:Static controls:Icons.Copy}"
+                                        ToolTip="Copy"
+                                        AutomationProperties.Name="Copy the answer"
+                                        Command="{Binding CopyCommand}" />
+                                <TextBox IsReadOnly="True"
+                                         TextWrapping="Wrap"
+                                         BorderThickness="0"
+                                         Padding="0"
+                                         Background="Transparent"
+                                         Foreground="{DynamicResource InkBrush}"
+                                         CaretBrush="{DynamicResource InkBrush}"
+                                         SelectionBrush="{DynamicResource AccentBrush}"
+                                         Text="{Binding Text, Mode=OneWay}" />
+                            </DockPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -229,6 +229,16 @@ Known limits:
 - Your own patterns (Settings → Actions, one regular expression per line) extend the list; patterns that are not valid
   regular expressions are shown as not enforced.
 
+## Chat
+
+- With no task running, what you type is a chat with the provider you configured: the recent conversation (up to 20
+  lines) and your new message, as text. No screenshot, screen model or OCR text goes with it, and the capture gate stays
+  closed. Screen capture starts only if the pet hands the chat over to guidance, and then with the usual consent and
+  scope rules.
+- Each chat call is in the audit log (purpose `chat`, no images), like every other upload.
+- The conversation is saved in `%LOCALAPPDATA%\aihelper\chat.json` (your messages and the pet's replies, the last 60
+  lines) so it survives a restart. New chat or `/new` deletes it.
+
 ## Music (`/play`)
 
 - Only what you type after `/play` (or the link you paste) leaves the machine, to YouTube through yt-dlp; nothing about

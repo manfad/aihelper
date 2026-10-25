@@ -87,6 +87,9 @@
                                     <DataTrigger Binding="{Binding IsScanning}" Value="True">
                                         <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsChatting}" Value="True">
+                                        <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+                                    </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Ellipse.Style>
@@ -106,6 +109,9 @@
                                Body="{Binding Reply}"
                                Detail="{Binding StepExpected}"
                                Note="{Binding StepWhy}" />
+
+            <!-- The chat (chat first): composed beside the step card, shown when no session owns the bubble. -->
+            <controls:ChatCard DataContext="{Binding Chat}" />
 
             <!-- The approval card (M7): composed beside the step card, never inside it. -->
             <controls:ActionCard DataContext="{Binding ActionCard}" />

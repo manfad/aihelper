@@ -47,6 +47,12 @@ public static partial class Prompts
     /// <summary>Appended to the system prompt when a server cannot take the schema as structured output.</summary>
     public static string SchemaInPrompt => Get("schema-in-prompt");
 
+    /// <summary>The chat system prompt.</summary>
+    public static string ChatSystem => Get("chat-system");
+
+    /// <summary>The context line sent with each chat message.</summary>
+    public static string ChatContextTemplate => Get("chat-context");
+
     /// <summary>The block tagged <c>prompt:<paramref name="id"/></c>.</summary>
     /// <exception cref="InvalidOperationException">The document has no such block (a build or docs mistake).</exception>
     public static string Get(string id) =>

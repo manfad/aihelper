@@ -98,6 +98,19 @@ theme. She has a real pointing pose, so the arrow starts at her fingertip.
   window). Both accept `Placeholder`. `… draw tinkerbell --out assets/sprites/tinkerbell [--size <px>]` regenerates a
   character whose art is code (its images, `anchors.json` and `weights.json`). See [docs/TESTING.md](docs/TESTING.md).
 
+## Chat
+
+The pet is a companion first. With no task running, what you type in the bubble is a chat: ask anything (a fact, a
+poem, a recipe, some maths, a bit of code) and the answer appears in the chat card, with Copy beside each reply. No
+screenshot is taken for a chat; only the conversation goes to the provider. When you ask for help doing something on
+this computer ("help me uninstall Warp", "how do I change my wallpaper"), the pet says so and starts screen guidance by
+itself, and only then does it look at the screen. "Play some lofi" starts the music (below). `/task <text>` still
+starts guidance directly.
+
+The conversation is kept until you press New chat (or type `/new`): its last 60 lines are saved locally in
+`%LOCALAPPDATA%\aihelper\chat.json`, and the last 20 go with each message so a long chat stays cheap. Chat works with
+the Anthropic and OpenAI-compatible providers; with Replay, typing starts guidance as before.
+
 ## Music
 
 Type `/play <song, artist or link>` in the bubble: the pet finds it on YouTube and plays the audio, with a now-playing

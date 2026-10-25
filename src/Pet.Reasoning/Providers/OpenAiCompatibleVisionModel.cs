@@ -54,7 +54,7 @@ public sealed record OpenAiCompatibleOptions
 /// described in the system prompt. The reply goes through <see cref="ResponseParser"/> with one repair call. Frames stay
 /// on the device when the endpoint is a loopback address (localhost, 127.0.0.1, ::1). Nothing is logged.
 /// </summary>
-public sealed class OpenAiCompatibleVisionModel : IVisionModel, IConnectionTest
+public sealed class OpenAiCompatibleVisionModel : IVisionModel, IChatModel, IConnectionTest
 {
     /// <summary>Provider name in settings.</summary>
     public const string ProviderName = "OpenAiCompatible";
@@ -133,6 +133,61 @@ public sealed class OpenAiCompatibleVisionModel : IVisionModel, IConnectionTest
             request.Crop is { } crop ? [request.Image, crop] : [request.Image],
             _prompts.BuildClarifyText(request),
             cancellationToken);
+
+    /// <summary>
+    /// A text-only chat call: the system prompt (with the schema in it when the server has no structured output), the
+    /// earlier turns as user and assistant messages, then the context block and the new message.
+    /// </summary>
+    public async Task<ChatReply> ChatAsync(ChatRequest request, CancellationToken cancellationToken)
+    {
+        _requests = 0;
+        _usage = new ModelUsage(_options.Model, 0);
+        var uri = Ready();
+        var system = _options.SupportsJsonSchema
+            ? PromptBuilder.ChatSystemPrompt
+            : PromptBuilder.ChatSystemPrompt + "\n\n" + Prompts.Fill(Prompts.SchemaInPrompt, new Dictionary<string, string> { ["schema"] = ChatSchema.Json });
+        var messages = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = system });
+        foreach (var turn in request.History)
+        {
+            messages.Add(new JsonObject { ["role"] = turn.Role == ChatRole.Person ? "user" : "assistant", ["content"] = turn.Text });
+        }
+
+        messages.Add(new JsonObject
+        {
+            ["role"] = "user",
+            ["content"] = PromptBuilder.BuildChatContext(request) + "\n\n" + request.Message,
+        });
+        var body = new JsonObject
+        {
+            ["model"] = _options.Model,
+            ["max_tokens"] = _options.MaxTokens,
+            ["messages"] = messages,
+        };
+        if (_options.SupportsJsonSchema)
+        {
+            body["response_format"] = new JsonObject
+            {
+                ["type"] = "json_schema",
+                ["json_schema"] = new JsonObject { ["name"] = "chat", ["schema"] = JsonNode.Parse(ChatSchema.Json), ["strict"] = true },
+            };
+        }
+
+        var reply = await PostAsync(uri, body, cancellationToken).ConfigureAwait(false);
+        if (reply.Refusal is { } declined)
+        {
+            return new ChatReply { Text = declined };
+        }
+
+        if (reply.Truncated)
+        {
+            return new ChatReply { Text = "That answer got too long for my little bubble. Ask me for a shorter version?" };
+        }
+
+        var parsed = ResponseParser.ParseChat(reply.Text);
+        return parsed.Ok
+            ? parsed.Value!
+            : throw new VisionModelException(VisionModelError.Malformed, $"The model's answer did not fit the chat format ({parsed.Error}).");
+    }
 
     /// <inheritdoc />
     public async Task<string> TestConnectionAsync(CancellationToken cancellationToken)

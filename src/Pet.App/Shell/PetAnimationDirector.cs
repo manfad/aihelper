@@ -176,7 +176,7 @@ internal sealed class PetAnimationDirector
     }
 
     /// <summary>Where the pet settles outside a session.</summary>
-    private AnimationState Rest => _vm.IsScanning
+    private AnimationState Rest => _vm.IsScanning || _vm.IsChatting
         ? AnimationState.Thinking
         : _vm.IsMusicPlaying
             ? AnimationState.Grooving
@@ -293,7 +293,7 @@ internal sealed class PetAnimationDirector
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ShellViewModel.IsBubbleOpen) or nameof(ShellViewModel.IsScanning) or nameof(ShellViewModel.IsMusicPlaying))
+        if (e.PropertyName is nameof(ShellViewModel.IsBubbleOpen) or nameof(ShellViewModel.IsScanning) or nameof(ShellViewModel.IsMusicPlaying) or nameof(ShellViewModel.IsChatting))
         {
             Apply();
         }

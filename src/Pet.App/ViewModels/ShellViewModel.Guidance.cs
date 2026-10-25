@@ -91,7 +91,7 @@ public sealed partial class ShellViewModel
         SessionState.Waiting or SessionState.Verifying => "Tell me how it's going, or /task for something new…",
         SessionState.Proposing => "Type a note to send with Deny, or /task for something new…",
         SessionState.Acting => "Running it… press Stop on the card to end it",
-        _ => "Ask me for help…",
+        _ => "Ask me anything, or how to do something…",
     };
 
     private bool CanAdvance => SessionState is SessionState.Waiting or SessionState.Moving or SessionState.Verifying;
@@ -185,6 +185,7 @@ public sealed partial class ShellViewModel
 
     partial void OnSessionStateChanged(SessionState value)
     {
+        SyncChatCard();
         OnPropertyChanged(nameof(IsSessionRunning));
         OnPropertyChanged(nameof(PromptPlaceholder));
         DoneCommand.NotifyCanExecuteChanged();
@@ -210,8 +211,9 @@ public sealed partial class ShellViewModel
     /// <summary>
     /// "/task &lt;text&gt;" always starts a new task. Otherwise, with a question pending or a step in progress, the text goes
     /// to the engine (an answer, or what the user says about the step), unless it reads like a new request ("help me",
-    /// "how do I", "show me"): then one chip asks "Start a new task?" (Yes / Add as note). With no session it starts a new
-    /// task (after consent, for cloud).
+    /// "how do I", "show me"): then one chip asks "Start a new task?" (Yes / Add as note). With no session it goes to the
+    /// chat, which answers or starts the task itself (<see cref="TryChat"/>); without chat it starts a new task (after
+    /// consent, for cloud).
     /// </summary>
     /// <returns>True when the text was taken.</returns>
     private bool Submit(string text)
@@ -245,7 +247,8 @@ public sealed partial class ShellViewModel
             return false;
         }
 
-        return BeginTask(text);
+        // Chat first: the pet answers, or hands over to guidance itself. Without a chat-capable provider, guide directly.
+        return TryChat(text) || BeginTask(text);
     }
 
     /// <summary>

@@ -47,7 +47,7 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <param name="engine">The guidance engine.</param>
     /// <param name="settings">Persisted settings.</param>
     /// <param name="gate">The capture gate (drives the indicator; closed by Pause, Stop and Hide).</param>
-    /// <param name="services">Shell-provided services: scope pickers, debug scan, debug frames, music.</param>
+    /// <param name="services">Shell-provided services: scope pickers, debug scan, debug frames, music, chat.</param>
     public ShellViewModel(GuidanceEngine engine, SettingsStore settings, CaptureGate gate, ShellServices services)
     {
         _engine = engine;
@@ -80,6 +80,8 @@ public sealed partial class ShellViewModel : ObservableObject
         };
         AttachGuidance();
         AttachMusic(services.Music);
+        AttachChat(services.Chat);
+        SyncChatCard();
     }
 
     /// <summary>Raised when the user chooses Quit.</summary>
@@ -101,6 +103,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public string StateLabel => SessionState switch
     {
         _ when IsScanning => "Debug scan",
+        SessionState.Idle when IsChatting => "Thinking…",
         SessionState.Planning => "Thinking…",
         SessionState.Locating => "Finding it…",
         SessionState.Moving => "On my way",

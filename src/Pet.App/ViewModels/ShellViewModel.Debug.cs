@@ -30,6 +30,8 @@ public sealed partial class ShellViewModel
     [ObservableProperty]
     private bool _isDebugOverlayOn = true;
 
+    partial void OnIsScanningChanged(bool value) => SyncChatCard();
+
     partial void OnIsDebugOverlayOnChanged(bool value) => _settings.Update(s => s with { ShowDebugOverlay = value });
 
     /// <summary>Persisted: also write each scan's redacted frame and model to the frames folder. Off by default.</summary>
