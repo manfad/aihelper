@@ -98,6 +98,21 @@ theme. She has a real pointing pose, so the arrow starts at her fingertip.
   window). Both accept `Placeholder`. `… draw tinkerbell --out assets/sprites/tinkerbell [--size <px>]` regenerates a
   character whose art is code (its images, `anchors.json` and `weights.json`). See [docs/TESTING.md](docs/TESTING.md).
 
+## Music
+
+Type `/play <song, artist or link>` in the bubble: the pet finds it on YouTube and plays the audio, with a now-playing
+card beside the step card (Pause, Next, Open on YouTube, Stop) and a little bob while it plays. A search queues its ten
+results, so Next plays another; a playlist link queues up to 50 tracks; live streams are skipped. `/play` or `/pause`
+alone pauses and carries on, `/next` skips, `/quiet` stops; the pet and tray menus offer Pause and Stop while music is
+on. Music runs beside a guidance session and never touches it.
+
+It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp). The first `/play` asks once, then downloads `yt-dlp.exe` from
+its official GitHub release, checks it against the release's SHA2-256SUMS and keeps it in
+`%LOCALAPPDATA%\aihelper\tools`; it updates itself (`yt-dlp -U`) at most once a week, and once more whenever a lookup
+fails. The audio streams through Windows' own media player (AAC, so no ffmpeg); a track that will not stream is saved
+to `%TEMP%\aihelper-music` and played from there, and that folder is emptied on Stop and on exit. Using yt-dlp with
+YouTube is against YouTube's terms of service: it is meant for personal use.
+
 ## Themes
 
 Every colour, corner radius, font and shadow in the app comes from a **theme**, switched live in Settings →

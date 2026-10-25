@@ -78,6 +78,29 @@ copy errors (none from code). Build into a side folder instead:
 - **Open app log**: the pet menu, the tray menu and Settings â†’ Privacy have "Open app log", which opens
   `%LOCALAPPDATA%\aihelper\logs\app.log` (created empty if it does not exist yet) in the program Windows associates
   with `.log` files, or Notepad.
+## Music (`/play`)
+
+Nothing to automate: it needs YouTube and speakers. In Pet.App:
+
+- [ ] First `/play lofi beats` (no `%LOCALAPPDATA%\aihelper\tools\yt-dlp.exe` yet): the card body asks whether to
+  download yt-dlp, with Download yt-dlp / Not now chips. Not now: nothing is downloaded. Download: the music card shows
+  "Getting yt-dlp…", then "Looking for it…", "Loading…", then the title and a running time; the exe is in the tools
+  folder next to `yt-dlp.exe.updated`.
+- [ ] While it plays the pet bobs and sways at rest (bubble open or closed); hovering or a task still shows their own
+  poses, and the bob comes back afterwards. Settings → Pet's preview strip shows Grooving.
+- [ ] Pause (card, `/pause`, bare `/play`, pet menu "Pause / play music"): the sound stops, the card says Paused and
+  the pet stops bobbing; again carries on from the same point.
+- [ ] Next: another of the search results plays. After the last result the card disappears.
+- [ ] Open on YouTube opens the track's page in the browser.
+- [ ] Stop (card, `/quiet`, pet menu "Stop music"): the sound stops and the card disappears; `%TEMP%\aihelper-music`
+  is gone.
+- [ ] A playlist link (`/play https://www.youtube.com/playlist?list=...`) queues its tracks; Next walks through them.
+- [ ] `/play` something that does not exist (`/play zzqqxxnotasong123`): a line above the card says nothing was found and
+  the card disappears.
+- [ ] Start a guidance task while music plays: the step card works as usual and the music carries on; the capture pill
+  never mentions music. With a task running and no yt-dlp yet, `/play` only says to try again when the task is done.
+- [ ] Quit while music plays: the sound stops with the pet.
+
 ## Settings: API key, model picker, capture toggle
 
 Manual checklist (Pet.App, Settings window). No artifact: these are layout and live-apply checks. Use a throwaway key

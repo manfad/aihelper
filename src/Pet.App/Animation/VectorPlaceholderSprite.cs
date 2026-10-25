@@ -42,6 +42,7 @@ public sealed class VectorPlaceholderSprite : ISpriteSource
         [AnimationState.Confused] = new(Color.FromRgb(0xA9, 0x9B, 0xD6), 1.0, new Vector(-2, -1), 12, null, Wavy, EarsUp: false),
         [AnimationState.Paused] = new(Color.FromRgb(0xA3, 0xA1, 0xB5), 0.12, new Vector(0, 0), 0, null, Flat, EarsUp: false),
         [AnimationState.Annoyed] = new(Color.FromRgb(0xE0, 0x7C, 0xB0), 0.7, new Vector(0, 1), 0, null, Pout, EarsUp: false),
+        [AnimationState.Grooving] = new(Color.FromRgb(0xA0, 0x90, 0xFF), 0.8, new Vector(0, 0), 0, null, Smile, EarsUp: true),
     };
 
     private readonly Canvas _root = new() { Width = 128, Height = 128, Background = Brushes.Transparent };
@@ -152,6 +153,11 @@ public sealed class VectorPlaceholderSprite : ISpriteSource
             case AnimationState.Annoyed:
                 _squash.ScaleX = 1.05;
                 _bob.X = t < 0.4 ? 1.5 * Math.Sin(t * 60) : 0;
+                break;
+            case AnimationState.Grooving:
+                var beat = Math.Abs(Math.Sin(t * Math.PI * 110 / 60));
+                _bob.Y = -beat * 5;
+                _tilt.Angle = 5 * Math.Sin(t * Math.PI * 110 / 120);
                 break;
         }
     }

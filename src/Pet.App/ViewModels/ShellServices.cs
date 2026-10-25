@@ -1,3 +1,4 @@
+using Pet.App.Music;
 using Pet.Common.Perception;
 
 namespace Pet.App.ViewModels;
@@ -89,10 +90,12 @@ public interface IConsentPrompt
 /// <param name="Sessions">The session transcripts folder.</param>
 /// <param name="Consent">The consent window.</param>
 /// <param name="Audit">The audit log.</param>
+/// <param name="Music">The music player (<c>/play</c>).</param>
 public sealed record ShellServices(
     IScopePicker ScopePicker,
     IDebugScan DebugScan,
     IDebugFrames DebugFrames,
     ISessionTranscripts Sessions,
     IConsentPrompt Consent,
-    IAuditFile Audit);
+    IAuditFile Audit,
+    MusicPlayer Music);

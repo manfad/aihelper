@@ -33,6 +33,9 @@ public static class Icons
     /// <summary>Stop: a square.</summary>
     public static Geometry Stop { get; } = Create("M3.5,3.5 H10.5 V10.5 H3.5 Z");
 
+    /// <summary>Next: a triangle against a bar.</summary>
+    public static Geometry Next { get; } = Create("M3.5,3 L9,7 L3.5,11 Z M10.5,3 V11");
+
     /// <summary>Send: an arrow pointing up.</summary>
     public static Geometry Send { get; } = Create("M7,11.5 V2.5 M3,6.5 L7,2.5 L11,6.5");
 

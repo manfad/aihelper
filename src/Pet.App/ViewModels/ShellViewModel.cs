@@ -47,7 +47,7 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <param name="engine">The guidance engine.</param>
     /// <param name="settings">Persisted settings.</param>
     /// <param name="gate">The capture gate (drives the indicator; closed by Pause, Stop and Hide).</param>
-    /// <param name="services">Shell-provided services: scope pickers, debug scan, debug frames.</param>
+    /// <param name="services">Shell-provided services: scope pickers, debug scan, debug frames, music.</param>
     public ShellViewModel(GuidanceEngine engine, SettingsStore settings, CaptureGate gate, ShellServices services)
     {
         _engine = engine;
@@ -79,6 +79,7 @@ public sealed partial class ShellViewModel : ObservableObject
             OnPropertyChanged(nameof(IsIndicatorVisible));
         };
         AttachGuidance();
+        AttachMusic(services.Music);
     }
 
     /// <summary>Raised when the user chooses Quit.</summary>
@@ -160,6 +161,12 @@ public sealed partial class ShellViewModel : ObservableObject
             Input = string.Empty;
             LastAsk = text;
             Reply = Pet.Privacy.PrivacyReport.Describe(_settings.Current, _engine.Model, _audit.Count);
+            return;
+        }
+
+        if (TryMusicCommand(text))
+        {
+            Input = string.Empty;
             return;
         }
 

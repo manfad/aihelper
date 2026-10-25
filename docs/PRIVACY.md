@@ -229,6 +229,17 @@ Known limits:
 - Your own patterns (Settings → Actions, one regular expression per line) extend the list; patterns that are not valid
   regular expressions are shown as not enforced.
 
+## Music (`/play`)
+
+- Only what you type after `/play` (or the link you paste) leaves the machine, to YouTube through yt-dlp; nothing about
+  the screen is involved, the capture gate is never opened, and no model is called. These requests are not in the audit
+  log, which records uploads to the model provider.
+- yt-dlp is downloaded only after you agree in the bubble, from its official GitHub release, and kept only when its
+  SHA-256 matches the release's checksum list. It runs hidden, with an argument list and no shell; the search text is
+  passed after `--`, so it can never become an option.
+- Audio streams from YouTube and is not stored, except a track that will not stream, which is saved to
+  `%TEMP%\aihelper-music` while it plays; that folder is deleted on Stop and on exit.
+
 ## Storage
 
 - Frames and screen models live in memory and are disposed as soon as they have been used.
