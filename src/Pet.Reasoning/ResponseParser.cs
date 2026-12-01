@@ -118,7 +118,7 @@ public static class ResponseParser
         var kind = v.Enum<ActionKind>(proposal, "kind", path, required: true) ?? ActionKind.Run;
         var command = v.String(proposal, "command", path, required: kind != ActionKind.Invoke)?.Trim();
         var invokeKind = v.Enum<InvokeKind>(proposal, "invoke_kind", path, required: kind == ActionKind.Invoke);
-        var value = v.String(proposal, "value", path, required: false);
+        var value = v.ValueString(proposal, "value", path);
         var why = v.String(proposal, "why", path, required: true) ?? string.Empty;
         if (kind != ActionKind.Invoke)
         {
@@ -346,8 +346,14 @@ public static class ResponseParser
                 return null;
             }
 
-            return value.GetString();
+            // The schema has no nullable strings (see StepSchema), so an optional text that is absent arrives as "".
+            var text = value.GetString();
+            return !required && string.IsNullOrEmpty(text) ? null : text;
         }
+
+        /// <summary>A string where "" is a real value (set_value clearing a field), so it stays nullable in the schema.</summary>
+        public string? ValueString(JsonElement obj, string name, string path) =>
+            obj.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : String(obj, name, path, required: false);
 
         public T? Enum<T>(JsonElement obj, string name, string path, bool required)
             where T : struct, System.Enum
