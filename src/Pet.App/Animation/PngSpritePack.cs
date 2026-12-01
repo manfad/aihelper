@@ -19,6 +19,7 @@ namespace Pet.App.Animation;
 /// suffix, else from the <c>hand</c> anchor; the view's hand anchor is always on the right.</item>
 /// <item><c>Celebrate</c>: cheer with a two-hop bounce, then still.</item>
 /// <item><c>Annoyed</c>: pout, with a short shake.</item>
+/// <item><c>Grooving</c>: happy, bobbing on a steady beat and swaying every other one.</item>
 /// </list>
 /// A missing pose falls back the way claude-musume does: drag → idle tilted, sleep → blink → idle, wave / cheer → happy,
 /// pout → worried, anything else → idle. When a pose has variants, one is picked by weight on each entry and re-picked
@@ -193,7 +194,7 @@ public sealed class PngSpritePack : ISpriteSource
     /// <summary>The pose (and extra tilt) a state is drawn with, after the fall-backs.</summary>
     private Pose Resolve(AnimationState state) => state switch
     {
-        AnimationState.Listening => new(First("happy")),
+        AnimationState.Listening or AnimationState.Grooving => new(First("happy")),
         AnimationState.Thinking => new(First("working")),
         AnimationState.Moving => _files.Has("drag") ? new("drag") : new("idle", Tilt: 8),
         AnimationState.Pointing => new(First("pointing", "wave", "happy")),
@@ -321,6 +322,14 @@ public sealed class PngSpritePack : ISpriteSource
                 break;
             case AnimationState.Annoyed when t < 0.4:
                 dx = 1.5 * Math.Sin(t * 60) * (1 - (t / 0.4));
+                break;
+            case AnimationState.Grooving:
+                // A bob on every beat (about 110 a minute), squashing a little at the bottom, and a sway every other one.
+                var beat = Math.Abs(Math.Sin(t * Math.PI * 110 / 60));
+                dy = -4 * beat;
+                sx = 1 + (0.025 * (1 - beat));
+                sy = 1 - (0.025 * (1 - beat));
+                tilt = 3 * Math.Sin(t * Math.PI * 110 / 120);
                 break;
         }
 

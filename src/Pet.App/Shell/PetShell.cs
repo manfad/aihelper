@@ -9,6 +9,7 @@ using Pet.App.Behaviors;
 using Pet.App.DebugScan;
 using Pet.App.Guidance;
 using Pet.App.Interop;
+using Pet.App.Music;
 using Pet.App.Pickers;
 using Pet.App.Theming;
 using Pet.App.ViewModels;
@@ -63,6 +64,7 @@ internal sealed class PetShell : IDisposable
     private readonly PetMover _mover;
     private readonly GuidanceEngine _engine;
     private readonly PetAnimationDirector _director;
+    private readonly MusicPlayer _music;
     private readonly PetReactions _reactions;
     private readonly List<IDisposable> _behaviours = [];
     private CancellationTokenSource? _homeTrip;
@@ -114,13 +116,15 @@ internal sealed class PetShell : IDisposable
         var transcript = new SessionTranscript(SessionTranscript.DefaultFolder, () => settings.Current.SaveDebugFrames);
         var audit = new AuditLog(AuditLog.DefaultPath);
         _auditFile = new AuditFile(audit);
+        _music = new MusicPlayer(new YtDlp(YtDlp.DefaultPath), MusicPlayer.DefaultCacheFolder);
         var services = new ShellServices(
             new ScopePickers(CreatePickerOverlay, Dispatcher.CurrentDispatcher),
             new DebugScanService(gate, reader, settings, _debugOverlay, frames, OwnWindowRects),
             frames,
             transcript,
             new ConsentPrompt(settings, () => _provider),
-            _auditFile);
+            _auditFile,
+            _music);
         _screenEvents = new ScreenEvents(
             tracker,
             detector,
@@ -343,6 +347,7 @@ internal sealed class PetShell : IDisposable
         _focusEvents.Dispose();
         _tracker.Stop();
         _sprite.Dispose();
+        _music.Dispose();
         foreach (var behaviour in _behaviours)
         {
             behaviour.Dispose();

@@ -27,6 +27,7 @@ public sealed class SpritePreviewStrip : WrapPanel
         (AnimationState.Confused, "Confused", 0),
         (AnimationState.Paused, "Paused", 0),
         (AnimationState.Annoyed, "Annoyed", 2.5),
+        (AnimationState.Grooving, "Grooving", 0),
     ];
 
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(50) };

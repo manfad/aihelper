@@ -20,6 +20,8 @@ internal static class PetMenu
         yield return Item("Pause", vm.PauseCommand);
         yield return Item("Resume", vm.ResumeCommand);
         yield return Item("Stop session", vm.StopCommand);
+        yield return VisibleWhen(Item("Pause / play music", vm.Music.TogglePauseCommand), vm, nameof(ShellViewModel.IsMusicOn));
+        yield return VisibleWhen(Item("Stop music", vm.Music.StopCommand), vm, nameof(ShellViewModel.IsMusicOn));
         yield return new Separator();
         foreach (var item in DebugItems(vm))
         {

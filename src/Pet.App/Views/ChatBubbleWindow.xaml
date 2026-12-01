@@ -110,6 +110,9 @@
             <!-- The approval card (M7): composed beside the step card, never inside it. -->
             <controls:ActionCard DataContext="{Binding ActionCard}" />
 
+            <!-- The now-playing card (/play): beside the step card too, shown while music is queued. -->
+            <controls:MusicCard DataContext="{Binding Music}" />
+
             <!-- Snippet blocks: a code block per link, command, path or text to type, beside the card (never inside it).
                  The icon buttons fill the block's Actions slot; they are siblings of its text, never inside it. -->
             <ItemsControl Margin="0,12,0,0"

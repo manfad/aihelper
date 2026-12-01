@@ -29,4 +29,7 @@ public enum AnimationState
 
     /// <summary>Clicked too often (five times in three seconds): a short pout, then back.</summary>
     Annoyed,
+
+    /// <summary>Music playing and nothing else going on: a happy bob and sway.</summary>
+    Grooving,
 }

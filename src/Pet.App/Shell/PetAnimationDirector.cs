@@ -16,7 +16,8 @@ namespace Pet.App.Shell;
 /// <item>States: Planning / Locating / Acting = Thinking, Moving = Moving, Waiting, Verifying and Proposing = Pointing (the
 /// pet keeps still while the user works, while it checks, and while it offers an action), Clarifying / Confused =
 /// Confused, Paused = Paused. An action that failed, timed out or was stopped flashes Confused. Outside a session:
-/// thinking while a debug scan runs, otherwise listening (bubble open or pointer over the pet) or idle. Being carried
+/// thinking while a debug scan runs, grooving while music plays (<c>/play</c>), otherwise listening (bubble open or
+/// pointer over the pet) or idle. Being carried
 /// shows the drag pose whatever else is going on.</item>
 /// <item>Flashes on top, each with its line: Celebrate when a step is verified ("Nice.") or the task is done ("All
 /// done!"), Confused when the route changed ("Different route, that's fine — from here…") or a task cannot start, a
@@ -177,7 +178,9 @@ internal sealed class PetAnimationDirector
     /// <summary>Where the pet settles outside a session.</summary>
     private AnimationState Rest => _vm.IsScanning
         ? AnimationState.Thinking
-        : _vm.IsBubbleOpen || _hovered ? AnimationState.Listening : AnimationState.Idle;
+        : _vm.IsMusicPlaying
+            ? AnimationState.Grooving
+            : _vm.IsBubbleOpen || _hovered ? AnimationState.Listening : AnimationState.Idle;
 
     private AnimationState Current => _dragging ? AnimationState.Moving : _engine.State switch
     {
@@ -290,7 +293,7 @@ internal sealed class PetAnimationDirector
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ShellViewModel.IsBubbleOpen) or nameof(ShellViewModel.IsScanning))
+        if (e.PropertyName is nameof(ShellViewModel.IsBubbleOpen) or nameof(ShellViewModel.IsScanning) or nameof(ShellViewModel.IsMusicPlaying))
         {
             Apply();
         }

@@ -1,0 +1,78 @@
+<UserControl x:Class="Pet.App.Views.Controls.MusicCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Pet.App.Views.Controls">
+    <!-- The now-playing card, composed beside the step card. DataContext: MusicCardViewModel. The text and the buttons are
+         siblings (the buttons fill their own row, never the title). Every colour, size and radius is a theme resource, so
+         a theme change applies live. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+        <Style x:Key="HideWhenEmpty" TargetType="TextBlock">
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Border Margin="0,10,0,0"
+            Padding="12,10"
+            CornerRadius="{DynamicResource ThemeControlCornerRadius}"
+            BorderThickness="3,1,1,1"
+            BorderBrush="{DynamicResource AccentBrush}"
+            Background="{DynamicResource FieldBrush}"
+            Visibility="{Binding IsVisible, Converter={StaticResource VisibleWhenTrue}}">
+        <DockPanel LastChildFill="True">
+            <StackPanel DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center" Orientation="Horizontal">
+                <Button ToolTip="{Binding PauseLabel}"
+                        AutomationProperties.Name="{Binding PauseLabel}"
+                        Command="{Binding TogglePauseCommand}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                            <Setter Property="Content" Value="{x:Static controls:Icons.Pause}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding PauseLabel}" Value="Play">
+                                    <Setter Property="Content" Value="{x:Static controls:Icons.Play}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Style="{StaticResource IconButton}"
+                        Content="{x:Static controls:Icons.Next}"
+                        ToolTip="Next"
+                        AutomationProperties.Name="Next"
+                        Command="{Binding NextCommand}" />
+                <Button Style="{StaticResource IconButton}"
+                        Content="{x:Static controls:Icons.Open}"
+                        ToolTip="Open on YouTube"
+                        AutomationProperties.Name="Open on YouTube"
+                        Command="{Binding OpenPageCommand}" />
+                <Button Style="{StaticResource IconButton}"
+                        Content="{x:Static controls:Icons.Stop}"
+                        ToolTip="Stop the music"
+                        AutomationProperties.Name="Stop the music"
+                        Command="{Binding StopCommand}" />
+            </StackPanel>
+
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock FontWeight="SemiBold"
+                           Foreground="{DynamicResource InkBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Title}"
+                           Text="{Binding Title}" />
+                <TextBlock Margin="0,2,0,0"
+                           FontSize="{DynamicResource ThemeFontSizeSmall}"
+                           Foreground="{DynamicResource MutedInkBrush}"
+                           Style="{StaticResource HideWhenEmpty}"
+                           Text="{Binding Status}" />
+                <TextBlock Margin="0,2,0,0"
+                           FontSize="{DynamicResource ThemeFontSizeSmall}"
+                           Foreground="{DynamicResource MutedInkBrush}"
+                           Style="{StaticResource HideWhenEmpty}"
+                           Text="{Binding Time}" />
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</UserControl>
