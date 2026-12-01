@@ -6,6 +6,7 @@ using Pet.App.Views;
 using Pet.Common.Geometry;
 using Pet.Common.Settings;
 using Pet.Engine;
+using Pet.Perception.Desktop;
 
 namespace Pet.App.Guidance;
 
@@ -14,7 +15,8 @@ namespace Pet.App.Guidance;
 /// pixels, gaps and sizes scaled by its DPI), then glides the pet window there with ease-in-out over 400–700 ms (longer
 /// for longer trips, capped) using <see cref="NativeWindow.MoveTo"/> on a render-priority timer. The pet is click-through
 /// while it moves, faces its direction of travel, and on arrival faces the target; it shrinks to mini size when the
-/// solver says nothing else fits.
+/// solver says nothing else fits. Open Start / Search panels are drawn above the pet, so the solver keeps it off them
+/// (<see cref="ShellPanels"/>), and <see cref="RefreshAsync"/> moves it again when one opens or closes during a step.
 /// </summary>
 /// <param name="pet">The pet window (its <see cref="PetWindow.Edge"/> is the full size).</param>
 /// <param name="clickThrough">Forced on while moving.</param>
@@ -29,17 +31,88 @@ internal sealed class PetMover(PetWindow pet, ClickThrough clickThrough, Func<Pi
     private static readonly TimeSpan MaxDuration = TimeSpan.FromMilliseconds(700);
     private static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(15);
 
+    /// <summary>The engine's last request, re-solved by <see cref="RefreshAsync"/>; null outside a step.</summary>
+    private Trip? _trip;
+
+    /// <summary>The shell panels the last placement was solved against.</summary>
+    private IReadOnlyList<PixelRect> _panels = [];
+
+    /// <summary>The running <see cref="RefreshAsync"/> glide, cancelled by any engine trip.</summary>
+    private CancellationTokenSource? _refresh;
+
+    private bool _engineMoving;
+
     /// <summary>Where the last trip ended (null before the first one).</summary>
     public Placement? Last { get; private set; }
 
     /// <inheritdoc />
     public async Task MoveBesideAsync(PixelRect target, IReadOnlyList<PixelRect> avoid, Func<PixelRect, double>? clutter, CancellationToken cancellationToken)
     {
+        CancelRefresh();
+        _trip = new Trip(target, avoid, clutter);
+        _engineMoving = true;
+        try
+        {
+            await TravelAsync(_trip, cancellationToken);
+        }
+        finally
+        {
+            _engineMoving = false;
+        }
+    }
+
+    /// <summary>
+    /// Re-solves the last trip when the open shell panels changed since it (Start or Search opened over the pet, or
+    /// closed again), and glides there. Does nothing outside a step or while the engine is moving the pet; an engine
+    /// trip cancels it. True when the pet moved.
+    /// </summary>
+    public async Task<bool> RefreshAsync(CancellationToken cancellationToken)
+    {
+        if (_engineMoving || _trip is not { } trip || Last is null || ShellPanels.Open().SequenceEqual(_panels))
+        {
+            return false;
+        }
+
+        CancelRefresh();
+        var refresh = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _refresh = refresh;
+        try
+        {
+            await TravelAsync(trip, refresh.Token);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        finally
+        {
+            if (_refresh == refresh)
+            {
+                _refresh = null;
+            }
+
+            refresh.Dispose();
+        }
+    }
+
+    private void CancelRefresh()
+    {
+        _refresh?.Cancel();
+        _refresh = null;
+    }
+
+    private async Task TravelAsync(Trip trip, CancellationToken cancellationToken)
+    {
+        var (target, avoid, clutter) = trip;
         var hwnd = NativeWindow.HandleOf(pet);
         if (hwnd == 0)
         {
             return;
         }
+
+        var panels = ShellPanels.Open();
+        _panels = panels;
 
         var monitor = NativeWindow.MonitorAt(ScreenGeometry.Centre(target));
         var dpi = monitor.Dpi;
@@ -56,7 +129,8 @@ internal sealed class PetMover(PetWindow pet, ClickThrough clickThrough, Func<Pi
             ScreenGeometry.ToPixels(GapMinDips, dpi),
             ScreenGeometry.ToPixels(GapMaxDips, dpi),
             clutter,
-            PetMetrics.SideBias(settings().PointerSide)));
+            PetMetrics.SideBias(settings().PointerSide),
+            panels));
 
         pet.IsMini = placement.Mini;
         await GlideAsync(hwnd, current.Location, placement.Pet.Location, cancellationToken);
@@ -73,6 +147,8 @@ internal sealed class PetMover(PetWindow pet, ClickThrough clickThrough, Func<Pi
             return;
         }
 
+        CancelRefresh();
+        _trip = null;
         Last = null;
         pet.IsMini = false;
         await GlideAsync(hwnd, NativeWindow.GetRect(hwnd).Location, home, cancellationToken);
@@ -86,6 +162,8 @@ internal sealed class PetMover(PetWindow pet, ClickThrough clickThrough, Func<Pi
         var at = hand();
         return new PixelPoint(rect.Left + (int)Math.Round(rect.Width * at.X / 100), rect.Top + (int)Math.Round(rect.Height * at.Y / 100));
     }
+
+    private sealed record Trip(PixelRect Target, IReadOnlyList<PixelRect> Avoid, Func<PixelRect, double>? Clutter);
 
     private async Task GlideAsync(nint hwnd, PixelPoint from, PixelPoint to, CancellationToken cancellationToken)
     {
