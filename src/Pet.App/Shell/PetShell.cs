@@ -24,6 +24,7 @@ using Pet.Engine;
 using Pet.Engine.Targeting;
 using Pet.Perception.Capture;
 using Pet.Perception.Change;
+using Pet.Perception.Desktop;
 using Pet.Perception.Pipeline;
 using Pet.Perception.Tracking;
 using Pet.Perception.Uia;
@@ -43,6 +44,7 @@ internal sealed class PetShell : IDisposable
     private const double BubbleGapDips = 8;
     private const double IndicatorMarginDips = 8;
     private static readonly TimeSpan WatchInterval = TimeSpan.FromSeconds(1.5);
+    private static readonly TimeSpan ShellPanelSettle = TimeSpan.FromMilliseconds(250);
 
     private readonly ShellViewModel _vm;
     private readonly SettingsStore _settings;
@@ -224,6 +226,7 @@ internal sealed class PetShell : IDisposable
             _bubblePlacement.Refresh();
         };
         _engine.StepReady += (_, e) => ShowTarget(e.Target, withArrow: true);
+        _tracker.ForegroundChanged += (_, _) => _ = AvoidShellPanelsAsync();
 
         // An offered action needs a decision on the card: show the bubble (without taking focus from the user's app).
         _engine.ActionProposed += (_, _) => PeekBubble();
@@ -605,6 +608,27 @@ internal sealed class PetShell : IDisposable
         _bubblePlacement.Refresh();
     }
 
+    /// <summary>
+    /// Start, Search and the other shell panels open and close as foreground changes, and they are drawn above the pet:
+    /// during a step the pet moves off an open panel (or back beside the target once it closes) and the arrow follows.
+    /// A pet the user dropped elsewhere (no arrow) stays where it was put.
+    /// </summary>
+    private async Task AvoidShellPanelsAsync()
+    {
+        if (!_engine.State.ShowsStep() || !_guidanceOverlay.HasArrow)
+        {
+            return;
+        }
+
+        // The panel's frame settles during its opening animation.
+        await Task.Delay(ShellPanelSettle);
+        if (_engine.State.ShowsStep() && _guidanceOverlay.HasArrow && _guidanceOverlay.Target is { } target
+            && await _mover.RefreshAsync(CancellationToken.None))
+        {
+            ShowTarget(target, withArrow: true);
+        }
+    }
+
     /// <summary>Dropping the pet remembers the spot; during a step it also drops the pointing pose (the ring stays).</summary>
     private void OnPetDropped()
     {
@@ -664,6 +688,17 @@ internal sealed class PetShell : IDisposable
         var gap = ScreenGeometry.ToPixels(BubbleGapDips, monitor.Dpi);
         // During a step the bubble takes a side of the pet that leaves the ringed target (and its glow) visible.
         var ring = _guidanceOverlay.Target is { } target ? ScreenGeometry.Inflate(target, gap * 2) : (PixelRect?)null;
+        if (ring is { } clear)
+        {
+            // A target inside an open Start / Search panel: the panel is drawn above the bubble, so keep the whole panel clear.
+            foreach (var panel in ShellPanels.Open().Where(p => p.Intersects(clear)))
+            {
+                clear = PixelRect.FromEdges(Math.Min(clear.Left, panel.Left), Math.Min(clear.Top, panel.Top), Math.Max(clear.Right, panel.Right), Math.Max(clear.Bottom, panel.Bottom));
+            }
+
+            ring = clear;
+        }
+
         return ScreenGeometry.PlaceBeside(NativeWindow.GetRect(petHwnd), size, monitor.WorkArea, gap, ring);
     }
 

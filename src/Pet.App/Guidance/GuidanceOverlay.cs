@@ -28,6 +28,9 @@ internal sealed class GuidanceOverlay(OverlayWindow window)
     /// <summary>The highlighted target, if any.</summary>
     public PixelRect? Target => _target;
 
+    /// <summary>True when the ring was last shown with the arrow from the pet's hand.</summary>
+    public bool HasArrow { get; private set; }
+
     /// <summary>Highlights <paramref name="target"/>; draws the arrow from <paramref name="hand"/> when given.</summary>
     /// <param name="target">Target rectangle, physical pixels.</param>
     /// <param name="hand">The pet's hand anchor, or null for the ring alone.</param>
@@ -36,6 +39,7 @@ internal sealed class GuidanceOverlay(OverlayWindow window)
     {
         var hadContent = HasContent;
         _target = target;
+        HasArrow = hand is not null;
         var ring = ScreenGeometry.Inflate(target, ScreenGeometry.ToPixels(PaddingDips, dpi));
 
         // Colours and corner radius come from the theme applied when the step is shown.
@@ -78,6 +82,7 @@ internal sealed class GuidanceOverlay(OverlayWindow window)
         }
 
         _target = null;
+        HasArrow = false;
         window.Shapes = [];
         Changed?.Invoke(this, EventArgs.Empty);
     }

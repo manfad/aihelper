@@ -25,6 +25,10 @@
 //     would cover it; without a scorer every spot counts as empty.                                         [Score]
 // 14. The user prefers one side (settings): the injected SideBias raises that side's candidates; it only reorders valid
 //     candidates, so a preferred side that does not fit is still rejected.                                  [Score]
+// 15. A shell panel (Start, Search) is open: it is drawn above the pet, so a pet there is invisible. Hidden rectangles
+//     are rejected in every pass, mini and last-resort included, and the fallback corner avoids them first. A target
+//     inside one is stood beside from outside the panel: the panel itself becomes the rectangle to stand beside, and
+//     the arrow from the hand still points in.                                                  [Solve, Fits, Fallback]
 
 namespace Pet.Common.Geometry;
 
@@ -74,6 +78,10 @@ public enum PlacementSide
 /// Optional score added per side (the user's preferred side of a target). A preference only: it never makes a rejected
 /// candidate valid. Null adds nothing.
 /// </param>
+/// <param name="Hidden">
+/// Areas drawn above the pet (open Start or Search panels): a pet there could not be seen, so no candidate may touch
+/// one (case 15). Null or empty: none.
+/// </param>
 public sealed record PlacementRequest(
     PixelRect Target,
     PixelRect WorkArea,
@@ -85,7 +93,8 @@ public sealed record PlacementRequest(
     int GapMin,
     int GapMax,
     Func<PixelRect, double>? Clutter = null,
-    Func<PlacementSide, double>? SideBias = null);
+    Func<PlacementSide, double>? SideBias = null,
+    IReadOnlyList<PixelRect>? Hidden = null);
 
 /// <summary>The solver's answer.</summary>
 /// <param name="Pet">Where the pet window goes (its size is the full or the mini size).</param>
@@ -128,7 +137,15 @@ public static class PlacementSolver
         var target = Normalize(request.Target);
         var gapMin = Math.Max(0, request.GapMin);
         var gapMax = Math.Max(gapMin, request.GapMax);
-        var r = request with { Target = target, GapMin = gapMin, GapMax = gapMax };
+        IReadOnlyList<PixelRect> hidden = [.. (request.Hidden ?? []).Where(h => !h.IsEmpty)];
+
+        // Case 15: a target inside an open panel is stood beside from outside it.
+        foreach (var panel in hidden.Where(h => h.Intersects(target)))
+        {
+            target = Union(target, panel);
+        }
+
+        var r = request with { Target = target, GapMin = gapMin, GapMax = gapMax, Hidden = hidden };
 
         return Best(r, r.Pet, r.Avoid, mini: false)
             ?? Best(r, r.MiniPet, r.Avoid, mini: true)
@@ -136,12 +153,17 @@ public static class PlacementSolver
             ?? Fallback(r);
     }
 
+    private static PixelRect Union(PixelRect a, PixelRect b) =>
+        PixelRect.FromEdges(Math.Min(a.Left, b.Left), Math.Min(a.Top, b.Top), Math.Max(a.Right, b.Right), Math.Max(a.Bottom, b.Bottom));
+
     /// <summary>Case 5: an empty rectangle becomes at least 1 × 1 at its location.</summary>
     private static PixelRect Normalize(PixelRect target) =>
         new(target.Left, target.Top, Math.Max(1, target.Width), Math.Max(1, target.Height));
 
     private static Placement? Best(PlacementRequest r, PixelSize size, IReadOnlyList<PixelRect> avoid, bool mini)
     {
+        // Hidden areas (case 15) block like avoid rectangles, but no pass ever drops them.
+        avoid = [.. avoid, .. r.Hidden ?? []];
         Placement? best = null;
         var bestScore = double.NegativeInfinity;
         foreach (var gap in r.GapMin == r.GapMax ? new[] { r.GapMin } : new[] { r.GapMin, r.GapMax })
@@ -247,7 +269,7 @@ public static class PlacementSolver
 
         var at = ScreenGeometry.PlaceBeside(pet, r.Bubble, r.WorkArea, r.GapMin, keepClear: r.Target);
         var bubble = PixelRect.At(at, r.Bubble);
-        return !bubble.Intersects(r.Target) && !bubble.Intersects(pet);
+        return !bubble.Intersects(r.Target) && !bubble.Intersects(pet) && !(r.Hidden ?? []).Any(h => h.Intersects(bubble));
     }
 
     /// <summary>
@@ -311,7 +333,8 @@ public static class PlacementSolver
 
         var best = corners
             .Select(c => (c.Side, Rect: PixelRect.At(ScreenGeometry.ClampInto(PixelRect.At(c.At, s), a), s)))
-            .OrderBy(c => Area(c.Rect.Intersect(r.Target)))
+            .OrderBy(c => (r.Hidden ?? []).Sum(h => Area(c.Rect.Intersect(h))))
+            .ThenBy(c => Area(c.Rect.Intersect(r.Target)))
             .First();
         return new Placement(best.Rect, best.Side, Mini: true, BubbleFits: false, CoversTarget: best.Rect.Intersects(r.Target));
     }
