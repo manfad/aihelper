@@ -14,7 +14,8 @@ namespace Pet.App.DebugScan;
 /// <c>{"t": "&lt;ISO time&gt;", "ms": &lt;since the session started&gt;, "kind": "...", "data": {...}}</c>. Kinds include session,
 /// state, event, plan, step, verify-start, sample, checks, verify, verified, waiting, target-moved, scroll-hint,
 /// target-lost, restored, resume, nudge, clarify, confused, complete, and since M4 capture, screen-unavailable,
-/// screen-back, notice, clarify-model, dialog-closeup, scope-question, scope-answer and the *-error fallbacks. Entries hold
+/// screen-back, notice, clarify-model, dialog-closeup, scope-question, scope-answer, user (Done, Skip, Back and
+/// It's-not-there presses) and the *-error fallbacks. Entries hold
 /// texts, timings and rectangles only: never images, never keys, never edit-box values, never OCR text; windows on the
 /// exclusion list arrive without titles. Off, nothing is written. Writing is best effort and never breaks a session.
 /// </summary>

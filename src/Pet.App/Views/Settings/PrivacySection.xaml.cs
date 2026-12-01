@@ -62,6 +62,11 @@ public partial class PrivacySection : UserControl, ISettingsSection
         FramesFolder.Text = s.SaveDebugFrames
             ? $"Frames, screen models and transcripts are written to {DebugScan.DebugFrameStore.DefaultFolder} and the sessions folder next to it."
             : "Nothing captured is written to disk.";
+        SaveTraining.IsChecked = s.SaveTrainingShots;
+        TrainingFolder.Text = s.SaveTrainingShots
+            ? $"Each step the pet points at is saved to {Training.TrainingShots.DefaultFolder} with a JSON of the step and how it ended. Excluded apps stay blacked out; nothing is uploaded."
+            : string.Empty;
+        TrainingFolder.Visibility = s.SaveTrainingShots ? Visibility.Visible : Visibility.Collapsed;
         var lines = _context.Audit.Count;
         AuditStatus.Text = $"{lines} upload(s) recorded in %LOCALAPPDATA%\\aihelper\\audit.jsonl: time, provider, sizes, never content.";
         _refreshing = false;
@@ -121,6 +126,14 @@ public partial class PrivacySection : UserControl, ISettingsSection
     }
 
     private void OnOpenFrames(object sender, RoutedEventArgs e) => _context.Shell.OpenFramesFolderCommand.Execute(null);
+
+    private void OnSaveTrainingChanged(object sender, RoutedEventArgs e)
+    {
+        _context.Settings.Update(s => s with { SaveTrainingShots = SaveTraining.IsChecked == true });
+        Refresh();
+    }
+
+    private void OnOpenTraining(object sender, RoutedEventArgs e) => Training.TrainingShots.OpenFolder();
 
     private void OnDeleteFrames(object sender, RoutedEventArgs e)
     {

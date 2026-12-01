@@ -15,6 +15,9 @@ public sealed record NoticeSection(string Heading, string Body);
 /// </summary>
 public static class ConsentNotice
 {
+    private const string TrainingStored = " \"Save training screenshots\" is on: each step I point at is saved with me in it "
+        + "to %LOCALAPPDATA%\\aihelper\\training. It never leaves this computer.";
+
     /// <summary>The window's title for <paramref name="model"/>.</summary>
     public static string Title(IVisionModel model) =>
         model.SendsDataOffDevice ? $"Before I send your screen to {model.Name}" : "Before I look at your screen";
@@ -44,11 +47,15 @@ public static class ConsentNotice
                 + "Paused, stopped or hidden, I don't look at all. The pill at the top of the screen shows when I'm reading."),
             new("Where it goes", where),
             new("What is stored",
-                settings.SaveDebugFrames
-                    ? "\"Save debug frames\" is on: frames, screen models and session transcripts are written to "
+                (settings.SaveDebugFrames, settings.SaveTrainingShots) switch
+                {
+                    (true, var training) => "\"Save debug frames\" is on: frames, screen models and session transcripts are written to "
                         + "%LOCALAPPDATA%\\aihelper. Turn it off in Settings → Privacy to store nothing."
-                    : "Nothing captured is stored on this computer. Each upload only adds one line (time, provider, sizes, never "
-                        + "content) to the local audit log, %LOCALAPPDATA%\\aihelper\\audit.jsonl, so you can review what left."),
+                        + (training ? TrainingStored : string.Empty),
+                    (false, true) => TrainingStored.TrimStart(),
+                    _ => "Nothing captured is stored on this computer. Each upload only adds one line (time, provider, sizes, never "
+                        + "content) to the local audit log, %LOCALAPPDATA%\\aihelper\\audit.jsonl, so you can review what left.",
+                }),
             new("You stay in control",
                 $"To pause, {pause}click the pill, or use the pet's menu. Your exclusion list has {exclusions} "
                 + "pattern(s); add apps or window titles in Settings → Privacy. Password fields and excluded apps pause me "

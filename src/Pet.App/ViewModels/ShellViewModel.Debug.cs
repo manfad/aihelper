@@ -93,7 +93,7 @@ public sealed partial class ShellViewModel
     [RelayCommand]
     private void DeleteAllFrames()
     {
-        var removed = _debugFrames.DeleteAll();
+        var removed = _debugFrames.DeleteAll() + Training.TrainingShots.DeleteAll();
         LastAsk = "Delete all frames";
         ClearStep();
         Reply = (removed == 1 ? "Deleted 1 file." : $"Deleted {removed} files.") + " Delete the session transcripts too?";

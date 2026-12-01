@@ -24,11 +24,16 @@ public static class ScopeFilter
     /// user may leave the pet visible to screenshots, so this, not the OS exclusion, is what keeps them out of a frame.
     /// Full-monitor overlays that only draw annotations are not passed (their rectangle is the whole screen).
     /// </param>
+    /// <param name="keepOwnInFrame">
+    /// True only for an opt-in training screenshot, which never leaves the computer: this app's windows are still dropped
+    /// from the model but stay visible in the frame (<paramref name="ownWindowRects"/> is ignored). Exclusions still apply.
+    /// </param>
     public static FilteredScreen Apply(
         ScreenModel model,
         ExclusionList exclusions,
         int ownProcessId,
-        IEnumerable<PixelRect>? ownWindowRects = null)
+        IEnumerable<PixelRect>? ownWindowRects = null,
+        bool keepOwnInFrame = false)
     {
         var area = model.Area;
         var scoped = model.Scope is Scope.Window picked ? model.Windows.FirstOrDefault(w => w.Hwnd == picked.Hwnd) : null;
@@ -40,7 +45,11 @@ public static class ScopeFilter
         {
             if (window.ProcessId == ownProcessId)
             {
-                blackout.Add(window.Rect);
+                if (!keepOwnInFrame)
+                {
+                    blackout.Add(window.Rect);
+                }
+
                 continue;
             }
 
@@ -66,7 +75,10 @@ public static class ScopeFilter
             kept.Add(window with { Elements = [.. window.Elements.Where(e => e.Rect.Intersects(bounds))] });
         }
 
-        blackout.AddRange(ownWindowRects ?? []);
+        if (!keepOwnInFrame)
+        {
+            blackout.AddRange(ownWindowRects ?? []);
+        }
         var clipped = blackout.Select(r => r.Intersect(area)).Where(r => !r.IsEmpty).Distinct().ToList();
         // The foreground summary repeats a title; keep it only when its window survived the filter.
         var foreground = model.Foreground is { } fg && kept.Any(w => w.Hwnd == fg.Hwnd) ? fg : null;

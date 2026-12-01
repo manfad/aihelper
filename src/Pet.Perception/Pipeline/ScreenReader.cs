@@ -83,16 +83,21 @@ public sealed class ScreenReader(ScreenModelBuilder builder, IScreenCapture capt
     /// <param name="exclusions">The user's exclusion list.</param>
     /// <param name="permit">Capture permission; revoking it cancels the read and discards the frame.</param>
     /// <param name="ownWindowRects">This app's visible windows, blacked out belt-and-braces.</param>
+    /// <param name="showOwnWindows">
+    /// Leave this app's windows visible (an opt-in training screenshot that stays on this computer); exclusions still
+    /// apply. Never for a frame that goes to a model.
+    /// </param>
     public async Task<Frame?> ReadAreaAsync(
         Scope scope,
         PixelRect area,
         ExclusionList exclusions,
         CapturePermit permit,
-        IReadOnlyCollection<PixelRect>? ownWindowRects = null)
+        IReadOnlyCollection<PixelRect>? ownWindowRects = null,
+        bool showOwnWindows = false)
     {
         permit.ThrowIfRevoked();
         ThrowIfSecureDesktop();
-        var filtered = ScopeFilter.Apply(ScreenModelBuilder.BuildWindows(scope), exclusions, Environment.ProcessId, ownWindowRects);
+        var filtered = ScopeFilter.Apply(ScreenModelBuilder.BuildWindows(scope), exclusions, Environment.ProcessId, ownWindowRects, showOwnWindows);
         var clipped = area.Intersect(filtered.Model.Area);
         if (clipped.IsEmpty)
         {

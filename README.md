@@ -60,6 +60,10 @@ The same settings live in `%LOCALAPPDATA%\aihelper\config.json` (keys only as en
   e-mail / phone / card numbers before upload), debug-frame storage and the **audit log**
   (`%LOCALAPPDATA%\aihelper\audit.jsonl`, one line per upload with sizes, never content). Password fields and
   excluded apps pause the pet by themselves.
+- **Training screenshots** (Settings → Privacy, off by default): each step the pet points at is saved with her, the
+  ring and the arrow in the picture to `%LOCALAPPDATA%\aihelper\training\<session>\step-NN.png`, beside
+  `step-NN.json` (task, step, target and pet rectangles, and whether it was verified, skipped, "not there" or
+  replaced). Excluded apps stay blacked out; nothing is uploaded.
 - **Hotkeys** (Settings → Hotkeys): `Ctrl+Alt+P` show/hide and focus the input, `Ctrl+Alt+Space` pause/resume,
   `Ctrl+Alt+Esc` stop; all re-assignable, conflicts reported.
 - **Pet** (Settings → Pet): character, size S / M / L (96 / 128 / 176 DIP), movement speed, preferred side,

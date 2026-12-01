@@ -258,6 +258,11 @@ Known limits:
   packed request text without image bytes or key, the response) to `%LOCALAPPDATA%\aihelper\frames\`, and a session
   transcript per session to `%LOCALAPPDATA%\aihelper\sessions\` (states, events, checks, outcomes, timings; no images,
   no key, no edit values, no OCR text). With redaction on, saved frames and models are the redacted ones.
+- **Training screenshots** (Settings → Privacy, "Save training screenshots", off by default): once the pet points at a
+  step, the scope is captured as you see it, with the pet, ring, arrow and bubble left in (unless "Hide the pet from
+  screenshots" is on) and excluded windows still blacked out (blurred too, with redaction on), and written as
+  `%LOCALAPPDATA%\aihelper\training\<session>\step-NN.png` with `step-NN.json` (the task, the step, the target and
+  pet rectangles, and how the step ended). Never uploaded. "Delete all frames…" deletes them too.
 - "Delete all frames…" (always in the pet menu and in Settings) deletes every saved frame, then asks separately
   whether to delete the session transcripts and whether to clear the audit log.
 - `Pet.ScanCli`, `Pet.PlanCli` and `Pet.EvalCli` write only to the folder you pass with `--out` (EvalCli also writes

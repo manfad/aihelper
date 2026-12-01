@@ -160,6 +160,7 @@ public sealed partial class GuidanceEngine
             return;
         }
 
+        _trace.Record("user", new { action = "done" });
         var work = NewWork();
         _ = GuardAsync(() => DoneAsync(work), work);
     });
@@ -172,6 +173,7 @@ public sealed partial class GuidanceEngine
             return;
         }
 
+        _trace.Record("user", new { action = "skip" });
         var work = NewWork();
         if (_interrupted is { } resume)
         {
@@ -194,6 +196,7 @@ public sealed partial class GuidanceEngine
             return;
         }
 
+        _trace.Record("user", new { action = "back" });
         if (_history.Count > 0)
         {
             _history.RemoveAt(_history.Count - 1);
@@ -212,6 +215,7 @@ public sealed partial class GuidanceEngine
             return;
         }
 
+        _trace.Record("user", new { action = "not_there", note = !string.IsNullOrWhiteSpace(note) });
         var instruction = _step?.Instruction is { Length: > 0 } text ? $" (\"{text}\")" : string.Empty;
         _lastOutcome = $"The user could not find the target of the last step{instruction}."
             + (string.IsNullOrWhiteSpace(note) ? string.Empty : $" They said: {note.Trim()}");

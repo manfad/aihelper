@@ -13,6 +13,7 @@ using Pet.App.Interop;
 using Pet.App.Music;
 using Pet.App.Pickers;
 using Pet.App.Theming;
+using Pet.App.Training;
 using Pet.App.ViewModels;
 using Pet.App.Views;
 using Pet.App.Views.Settings;
@@ -64,6 +65,7 @@ internal sealed class PetShell : IDisposable
     private readonly ClickThrough _clickThrough;
     private readonly OverlayWindow _guidanceWindow;
     private readonly GuidanceOverlay _guidanceOverlay;
+    private readonly TrainingShots _training;
     private readonly PetMover _mover;
     private readonly GuidanceEngine _engine;
     private readonly PetAnimationDirector _director;
@@ -152,6 +154,7 @@ internal sealed class PetShell : IDisposable
 
         // The engine runs on this (UI) thread's context, so its events arrive where the view model lives.
         var observer = new ScreenObserver(reader, scanner, settings, () => _vm!.Scope, OwnWindowRects, () => _typingTarget);
+        _training = new TrainingShots(observer, gate, _mover, _pet, _guidanceOverlay, () => settings.Current, () => _provider.ModelLabel, TrainingShots.DefaultFolder);
         var ui = new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher);
         _focusEvents = new FocusEvents(ui);
         var privacy = new PrivacySensor(tracker, _focusEvents, scanner, gate, () => ExclusionList.From(settings.Current.Exclusions));
@@ -168,7 +171,7 @@ internal sealed class PetShell : IDisposable
                 _mover,
                 gate,
                 _screenEvents,
-                transcript,
+                new TrainingTrace(transcript, _training),
                 Privacy: privacy,
                 Actions: new ActionsHost(settings, scanner, audit).Current),
             ui);
@@ -226,6 +229,7 @@ internal sealed class PetShell : IDisposable
             _bubblePlacement.Refresh();
         };
         _engine.StepReady += (_, e) => ShowTarget(e.Target, withArrow: true);
+        _engine.StepReady += (_, e) => _training.OnStepReady(e);
         _tracker.ForegroundChanged += (_, _) => _ = AvoidShellPanelsAsync();
 
         // An offered action needs a decision on the card: show the bubble (without taking focus from the user's app).
@@ -653,6 +657,8 @@ internal sealed class PetShell : IDisposable
         _homeTrip = null;
         if (current == SessionState.Idle && previous != SessionState.Idle)
         {
+            _training.End();
+
             // The session is over: glide back to the resting spot at full size.
             _pet.IsMini = false;
             _homeTrip = new CancellationTokenSource();

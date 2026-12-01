@@ -1,3 +1,4 @@
+using System.Drawing.Imaging;
 using Pet.Common.Geometry;
 using Pet.Common.Perception;
 using Pet.Common.Reasoning;
@@ -33,7 +34,54 @@ internal sealed class ScreenObserver(
     Func<IReadOnlyCollection<PixelRect>> ownWindowRects,
     Func<PixelRect?> keepVisible) : IScreenObserver
 {
+    /// <summary>Wider than any desktop: a training shot asks for everything, and the reader clips it to the scope.</summary>
+    private static readonly PixelRect Everywhere = PixelRect.FromEdges(-100_000, -100_000, 100_000, 100_000);
+
     private IReadOnlyList<PixelRect> _lastBlurred = [];
+
+    /// <summary>
+    /// A training screenshot (opt-in, written to disk, never sent): the scope as the user sees it, this app's windows
+    /// left in (the pet, its ring and arrow, the bubble, unless "Hide the pet from screenshots" is on), excluded windows
+    /// blacked out, and with redaction on, what the last observation blurred blurred again. PNG at full resolution; null
+    /// when the scope is not visible.
+    /// </summary>
+    public async Task<(byte[] Png, PixelRect Area, bool Redacted)?> CaptureTrainingShotAsync(CapturePermit permit, CancellationToken cancellationToken)
+    {
+        var currentScope = scope();
+        var exclusions = ExclusionList.From(settings.Current.Exclusions);
+        var redaction = RedactionOptions.From(settings.Current);
+        var blurred = _lastBlurred;
+        try
+        {
+            using var frame = await reader.ReadAreaAsync(currentScope, Everywhere, exclusions, permit, showOwnWindows: true).ConfigureAwait(false);
+            if (frame is null)
+            {
+                return null;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var png = await Task.Run(
+                () =>
+                {
+                    foreach (var rect in redaction.Any ? blurred : [])
+                    {
+                        if (rect.Intersect(frame.Rect) is { IsEmpty: false } inside)
+                        {
+                            frame.Blur(inside);
+                        }
+                    }
+
+                    return frame.Encode(ImageFormat.Png);
+                },
+                cancellationToken).ConfigureAwait(false);
+            permit.ThrowIfRevoked();
+            return (png, frame.Rect, redaction.Any);
+        }
+        catch (Exception ex) when (Translate(ex) is { } translated)
+        {
+            throw translated;
+        }
+    }
 
     /// <inheritdoc />
     public async Task<ScreenObservation> ObserveAsync(CapturePermit permit, CancellationToken cancellationToken)
