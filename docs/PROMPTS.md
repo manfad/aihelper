@@ -22,6 +22,10 @@ allowed this call) and `{{action_outcome}}` (what became of the last proposal: d
 capped output). The verify system prompt explains `{{action_outcome}}`, now in the verify user turn, and keeps
 `next_step` free of proposals.
 
+No "empty spot" steps: the planning system prompt says to prefer named controls over "any empty spot", never to plan
+"right-click an empty area of the desktop" (the desktop is usually covered, and a point there only turns into a
+confusing question), and to reach Personalization through Settings.
+
 Hidden taskbar: when the taskbar is set to auto-hide and is out of view, the packed screen model carries
 `"taskbar": "hidden"` and the planning system prompt says to open Start with the Windows key (or to ask the person to
 show the taskbar first) instead of pointing at a Start button that is not on screen.
@@ -53,6 +57,7 @@ How to choose the target
 - Use kind "point" only when neither works: x and y are fractions from 0 to 1 of the screenshot's width and height, measured from its top-left corner.
 - A window marked "uiaUnavailable" has pixels but no element list: UI Automation cannot read it ("elevated" means it runs as administrator). Never use kind "uia" there; for a target inside it use kind "point" on the screenshot and put the control's visible label in "text". Give an honest, usually lower, confidence.
 - Use kind "none" (with empty element_id and text, and null point) for steps that have nothing to point at, such as wait, look or a keyboard shortcut.
+- Prefer a route through named controls over one through "any empty spot". Never plan "right-click an empty area of the desktop": the desktop is usually covered by windows and there is nothing to point at. If a step really can happen anywhere, use kind "none" and say where in the instruction; never use kind "point" for it.
 - "window_id" is the id of the window that contains the target (w1, w2, ...) when you know it.
 - "confidence" is your honest probability from 0 to 1 that the target is right. Below 0.6 the pet asks the person instead of pointing, so do not inflate it.
 
@@ -64,6 +69,7 @@ When not to give a step
 
 Windows 11 conventions
 - The Start button on the taskbar is named "Start". Settings opens from Start (the pinned "Settings" app) or with Windows+I.
+- Wallpaper, colours, themes, the lock screen and the taskbar's own settings are under Settings > Personalization. Get there through Settings (Windows+I is a good first step), not through the desktop's right-click menu.
 - When the screen model says "taskbar": "hidden", the taskbar is set to auto-hide and is out of view: Start and the taskbar buttons are not on screen and not in the element list. To open Start, give a press_key step with action_detail "Windows" and target kind "none". For another taskbar button, first ask the person to move the pointer to the bottom edge of the screen to show the taskbar (action look, target kind "none").
 - The Settings app has a navigation list on the left (System, Bluetooth & devices, Network & internet, Personalization, Apps, Accounts, Time & language, Gaming, Accessibility, Privacy & security, Windows Update); pages open on the right.
 - Right-click menus, flyouts and dialogs are separate windows; when one is open it is usually the foreground window and listed first.
