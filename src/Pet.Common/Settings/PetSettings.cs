@@ -25,6 +25,13 @@ public sealed record PetSettings
     public bool SaveDebugFrames { get; init; }
 
     /// <summary>
+    /// Opt-in: once the pet points at a step, a screenshot of the scope with the pet, ring and arrow visible (exclusions
+    /// still blacked out) and a JSON file describing the step and how it ended are written to the training folder. Never
+    /// uploaded. Off by default.
+    /// </summary>
+    public bool SaveTrainingShots { get; init; }
+
+    /// <summary>
     /// Model provider: <c>Anthropic</c> (default), <c>OpenAiCompatible</c> or <c>Replay</c> (offline, canned steps). Empty
     /// means "not chosen" (the user declined consent): nothing is captured until one is picked in Settings.
     /// </summary>

@@ -29,9 +29,15 @@ public static class PrivacyReport
             ? "not needed (frames stay on this computer)."
             : ConsentPolicy.HasConsent(settings, model) ? "given for this provider and endpoint." : "not given yet; asked before the first session."));
         text.AppendLine("When: only Planning and Verifying send a frame; Waiting watches locally; Paused, Stopped and Hidden read nothing.");
-        text.AppendLine("Storage: " + (settings.SaveDebugFrames
-            ? "\"Save debug frames\" is on: frames, models and transcripts go to %LOCALAPPDATA%\\aihelper\\frames and \\sessions."
-            : "nothing captured is written to disk."));
+        var training = "\"Save training screenshots\" is on: each step the pet points at is saved, pet included, to "
+            + "%LOCALAPPDATA%\\aihelper\\training (never uploaded).";
+        text.AppendLine("Storage: " + ((settings.SaveDebugFrames, settings.SaveTrainingShots) switch
+        {
+            (true, var both) => "\"Save debug frames\" is on: frames, models and transcripts go to %LOCALAPPDATA%\\aihelper\\frames and \\sessions."
+                + (both ? " " + training : string.Empty),
+            (false, true) => training,
+            _ => "nothing captured is written to disk.",
+        }));
         var redaction = new List<string>();
         if (settings.RedactEditControls)
         {
