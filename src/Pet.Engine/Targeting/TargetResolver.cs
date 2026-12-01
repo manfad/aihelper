@@ -109,7 +109,9 @@ public sealed class TargetResolver : ITargetResolver
         var read = MatchOcr(context, text);
         return read.Count > 0
             ? Decide(context, read, confidence * FallbackFactor, $"{howPrefix}ocr \"{text}\"")
-            : new TargetResolution.Missing($"I couldn't find \"{text}\" on the screen.");
+            : new TargetResolution.Missing(context.TaskbarHidden
+                ? $"I couldn't find \"{text}\". Your taskbar is hidden: move the pointer to the bottom of the screen to show it, or press the Windows key to open Start."
+                : $"I couldn't find \"{text}\" on the screen.");
     }
 
     /// <summary>Applies the confidence gate and the on-screen rules to ranked candidates.</summary>
@@ -338,6 +340,9 @@ public sealed class TargetResolver : ITargetResolver
 
         public IReadOnlyList<(WindowInfo Window, UiElementInfo Element)> Elements { get; } =
             [.. screen.Windows.OrderBy(w => w.Z).SelectMany(w => w.Elements.Select(e => (w, e)))];
+
+        /// <summary>The taskbar auto-hides and is out of view, so a target on it cannot be found.</summary>
+        public bool TaskbarHidden { get; } = screen.TaskbarHidden;
 
         /// <summary>The OCR lines of the observation (null when OCR did not run).</summary>
         public IReadOnlyList<TextLine>? Text { get; } = screen.Text;

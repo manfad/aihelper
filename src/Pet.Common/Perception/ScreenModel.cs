@@ -31,6 +31,14 @@ public sealed record ScreenModel
     public IReadOnlyList<WindowInfo> Windows { get; init; } = [];
 
     /// <summary>
+    /// The taskbar is set to auto-hide and is out of view, so Start and the taskbar buttons are not on screen until the
+    /// pointer reaches the screen edge (or the Windows key opens Start).
+    /// </summary>
+    [JsonPropertyName("taskbarHidden")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TaskbarHidden { get; init; }
+
+    /// <summary>
     /// Lines of text local OCR read from the (already redacted) frame of this observation, or null when OCR did not run
     /// (no OCR language installed, or no frame). Never sent to a model as such: the model reads the screenshot itself.
     /// </summary>

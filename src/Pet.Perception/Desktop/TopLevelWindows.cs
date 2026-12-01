@@ -148,6 +148,24 @@ public static class TopLevelWindows
     public static (string Title, string Process) Describe(nint hwnd) =>
         Win32.IsWindow(hwnd) ? (Win32.GetTitle(hwnd), Win32.GetProcessName(Win32.GetProcessId(hwnd))) : (string.Empty, string.Empty);
 
+    /// <summary>
+    /// True when the taskbar is set to auto-hide and is out of view on <paramref name="monitor"/>: its window is missing
+    /// from <paramref name="windows"/> or shows less than half its 48 px height (a hidden taskbar leaves a strip of a few
+    /// pixels at the screen edge). Start and the taskbar buttons are then not on screen.
+    /// </summary>
+    /// <param name="windows">Windows from <see cref="Enumerate"/>.</param>
+    /// <param name="monitor">The monitor the taskbar belongs to.</param>
+    public static bool TaskbarHidden(IReadOnlyList<TopLevelWindow> windows, MonitorInfo monitor)
+    {
+        if (!Win32.IsTaskbarAutoHide())
+        {
+            return false;
+        }
+
+        var shown = windows.FirstOrDefault(w => w.ClassName == "Shell_TrayWnd")?.Rect.Intersect(monitor.Bounds) ?? default;
+        return Math.Min(shown.Width, shown.Height) < ScreenGeometry.ToPixels(24, monitor.Dpi);
+    }
+
     /// <summary>The primary monitor (bounds, work area, DPI).</summary>
     public static MonitorInfo PrimaryMonitor() => Win32.PrimaryMonitor();
 }

@@ -55,6 +55,7 @@ public sealed class ScreenModelBuilder(IUiTreeScanner scanner, WindowTracker? tr
             Area = area,
             Foreground = foreground is null ? null : new ForegroundInfo(foreground.Hwnd, foreground.Title, foreground.ProcessName),
             Windows = scan.Windows,
+            TaskbarHidden = TopLevelWindows.TaskbarHidden(visible, monitor),
             CapturedAt = startedAt,
             ScanElapsed = clock.Elapsed,
         };
