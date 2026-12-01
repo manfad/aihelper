@@ -23,6 +23,17 @@ public sealed class PromptBuilder(int screenBudgetBytes = PromptBuilder.DefaultS
     /// <summary>The verification system prompt.</summary>
     public static string VerifySystemPrompt => Prompts.VerifySystem;
 
+    /// <summary>The chat system prompt.</summary>
+    public static string ChatSystemPrompt => Prompts.ChatSystem;
+
+    /// <summary>The context sent before the person's new message: their local time and locale.</summary>
+    public static string BuildChatContext(ChatRequest request) =>
+        Prompts.Fill(Prompts.ChatContextTemplate, new Dictionary<string, string>
+        {
+            ["now"] = request.Now.ToString("dddd yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture),
+            ["locale"] = request.Locale,
+        });
+
     /// <summary>The user-turn text of a planning call, in plan section 6.2 order.</summary>
     public string BuildPlanText(PlanRequest request)
     {

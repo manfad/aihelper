@@ -184,6 +184,31 @@ public static class ResponseParser
         });
     }
 
+    /// <summary>Validates a chat reply: a non-empty reply, a known action, and an argument when the action needs one.</summary>
+    public static ParseResult<ChatReply> ParseChat(string? text)
+    {
+        if (!TryParseObject(text, out var root, out var error))
+        {
+            return new ParseResult<ChatReply>(null, error);
+        }
+
+        var v = new Validator();
+        var reply = v.String(root, "reply", "$", required: true) ?? string.Empty;
+        var action = v.Enum<ChatAction>(root, "action", "$", required: true) ?? ChatAction.None;
+        var argument = v.String(root, "argument", "$", required: false) ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(reply))
+        {
+            v.Add("$.reply", "must not be empty");
+        }
+
+        if (action != ChatAction.None && string.IsNullOrWhiteSpace(argument))
+        {
+            v.Add("$.argument", $"must say what to {(action == ChatAction.Guide ? "guide" : "play")}");
+        }
+
+        return v.Result(new ChatReply { Text = reply.Trim(), Action = action, Argument = action == ChatAction.None ? string.Empty : argument.Trim() });
+    }
+
     private static TargetSpec? ParseTarget(Validator v, JsonElement root, string parent, bool required)
     {
         if (v.Object(root, "target", parent, required) is not { } target)

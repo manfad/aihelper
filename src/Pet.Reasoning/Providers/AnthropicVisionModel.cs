@@ -56,7 +56,7 @@ public sealed record AnthropicOptions
 /// validation or hits the token limit gets one repair call. Rate limits are retried twice with back-off, server errors once.
 /// Nothing is logged: not the key, not the image, not the reply.
 /// </summary>
-public sealed class AnthropicVisionModel : IVisionModel, IConnectionTest
+public sealed class AnthropicVisionModel : IVisionModel, IChatModel, IConnectionTest
 {
     /// <summary>Provider name.</summary>
     public const string ProviderName = "Anthropic";
@@ -190,6 +190,47 @@ public sealed class AnthropicVisionModel : IVisionModel, IConnectionTest
             : throw new VisionModelException(VisionModelError.Malformed, $"The model's answer did not fit the clarify format ({parsed.Error}).");
     }
 
+    /// <summary>
+    /// A text-only chat call (no image): the earlier turns as user and assistant messages, then the context block and the
+    /// new message, with the chat schema. A refusal becomes the reply; a reply cut off at the token limit asks for a
+    /// shorter one.
+    /// </summary>
+    public async Task<ChatReply> ChatAsync(ChatRequest request, CancellationToken cancellationToken)
+    {
+        _meter = new UsageMeter(_options.Model);
+        var messages = new List<BetaMessageParam>(request.History.Count + 1);
+        foreach (var turn in request.History)
+        {
+            messages.Add(turn.Role == ChatRole.Person
+                ? new BetaUserMessageParam { Content = turn.Text }
+                : new BetaAssistantMessageParam { Content = turn.Text });
+        }
+
+        messages.Add(new BetaUserMessageParam
+        {
+            Content = new List<BetaContentBlockParam>
+            {
+                new BetaTextBlockParam { Text = PromptBuilder.BuildChatContext(request) },
+                new BetaTextBlockParam { Text = request.Message },
+            },
+        });
+        var reply = await SendAsync(PromptBuilder.ChatSystemPrompt, ChatSchema.AsDictionary(), messages, cancellationToken);
+        if (reply.Refusal is { } refused)
+        {
+            return new ChatReply { Text = refused };
+        }
+
+        if (reply.Truncated)
+        {
+            return new ChatReply { Text = "That answer got too long for my little bubble. Ask me for a shorter version?" };
+        }
+
+        var parsed = ResponseParser.ParseChat(reply.Text);
+        return parsed.Ok
+            ? parsed.Value!
+            : throw new VisionModelException(VisionModelError.Malformed, $"The model's answer did not fit the chat format ({parsed.Error}).");
+    }
+
     /// <inheritdoc />
     public async Task<string> TestConnectionAsync(CancellationToken cancellationToken)
     {
@@ -229,20 +270,29 @@ public sealed class AnthropicVisionModel : IVisionModel, IConnectionTest
         }
     }
 
-    private async Task<Reply> SendAsync(
+    private Task<Reply> SendAsync(
         string system,
         Dictionary<string, JsonElement> schema,
         IReadOnlyList<ModelImage> images,
         IReadOnlyList<string> texts,
         CancellationToken cancellationToken)
     {
-        var client = _client ?? throw new VisionModelException(VisionModelError.NotConfigured, SetupProblem!);
         var content = new List<BetaContentBlockParam>(images.Count + texts.Count);
         content.AddRange(images.Select(image => (BetaContentBlockParam)new BetaImageBlockParam
         {
             Source = new BetaBase64ImageSource { Data = Convert.ToBase64String(image.Bytes), MediaType = image.MediaType },
         }));
         content.AddRange(texts.Select(t => (BetaContentBlockParam)new BetaTextBlockParam { Text = t }));
+        return SendAsync(system, schema, [new BetaUserMessageParam { Content = content }], cancellationToken);
+    }
+
+    private async Task<Reply> SendAsync(
+        string system,
+        Dictionary<string, JsonElement> schema,
+        List<BetaMessageParam> messages,
+        CancellationToken cancellationToken)
+    {
+        var client = _client ?? throw new VisionModelException(VisionModelError.NotConfigured, SetupProblem!);
 
         // The beta messages path. For the models that support server-side refusal fallback (AnthropicModels decides by id)
         // a policy decline is answered again by the fallback model the server picks for its category ("default"), inside
@@ -255,7 +305,7 @@ public sealed class AnthropicVisionModel : IVisionModel, IConnectionTest
             MaxTokens = _options.MaxTokens,
             System = new List<BetaTextBlockParam> { new() { Text = system, CacheControl = new BetaCacheControlEphemeral() } },
             OutputConfig = new BetaOutputConfig { Effort = Effort.Low, Format = new BetaJsonOutputFormat { Schema = schema } },
-            Messages = [new BetaUserMessageParam { Content = content }],
+            Messages = messages,
         };
         if (AnthropicModels.SupportsServerFallback(_options.Model))
         {

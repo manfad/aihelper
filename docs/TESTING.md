@@ -78,6 +78,23 @@ copy errors (none from code). Build into a side folder instead:
 - **Open app log**: the pet menu, the tray menu and Settings â†’ Privacy have "Open app log", which opens
   `%LOCALAPPDATA%\aihelper\logs\app.log` (created empty if it does not exist yet) in the program Windows associates
   with `.log` files, or Notepad.
+## Chat
+
+Needs a live provider (Anthropic or OpenAI-compatible). In Pet.App, with no task running:
+
+- [ ] "create me a poem, roses are red, violets are blue": the header says Thinking… and the pet thinks, then the poem
+  appears in the chat card as the pet's line (plain text, line breaks kept), your line right in a tinted bubble. Copy
+  copies it. No capture pill appears and the audit log gains a `chat` line with no images.
+- [ ] A follow-up ("make it about cats") uses the conversation: the answer is a cat version of the poem.
+- [ ] "help me change my wallpaper to a solid colour": the pet replies with one line and starts guidance by itself (the
+  chat card steps aside for the step card; the capture pill appears now, not before). When the task ends the chat card
+  comes back with the conversation.
+- [ ] "play some lofi": one line, then the music card (as `/play`).
+- [ ] Restart the pet: the conversation is still in the chat card. New chat (or `/new`) empties it and deletes
+  `%LOCALAPPDATA%\aihelper\chat.json`.
+- [ ] Type while it is still answering: "One moment, I'm still answering." and the text stays in the box.
+- [ ] Switch the provider to Replay: typing starts guidance directly, as before.
+
 ## Music (`/play`)
 
 Nothing to automate: it needs YouTube and speakers. In Pet.App:

@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using H.NotifyIcon;
 using Pet.App.Animation;
 using Pet.App.Behaviors;
+using Pet.App.Chat;
 using Pet.App.DebugScan;
 using Pet.App.Guidance;
 using Pet.App.Interop;
@@ -124,7 +125,8 @@ internal sealed class PetShell : IDisposable
             transcript,
             new ConsentPrompt(settings, () => _provider),
             _auditFile,
-            _music);
+            _music,
+            new ChatService(() => _provider.Current, audit, ChatHistory.Load(ChatHistory.DefaultPath)));
         _screenEvents = new ScreenEvents(
             tracker,
             detector,
