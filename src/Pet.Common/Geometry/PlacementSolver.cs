@@ -245,7 +245,7 @@ public static class PlacementSolver
             return true;
         }
 
-        var at = ScreenGeometry.PlaceBeside(pet, r.Bubble, r.WorkArea, r.GapMin);
+        var at = ScreenGeometry.PlaceBeside(pet, r.Bubble, r.WorkArea, r.GapMin, keepClear: r.Target);
         var bubble = PixelRect.At(at, r.Bubble);
         return !bubble.Intersects(r.Target) && !bubble.Intersects(pet);
     }
